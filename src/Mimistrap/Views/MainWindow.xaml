@@ -1,0 +1,61 @@
+<Window x:Class="Mimistrap.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Mimistrap" Width="760" Height="640" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="Mimistrap" FontSize="26" FontWeight="Bold"/>
+            <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" Text="Roblox: not installed yet"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,8,0,8">
+            <StackPanel Margin="0,0,10,0">
+
+                <TextBlock Style="{StaticResource Header}" Text="General"/>
+                <StackPanel Orientation="Horizontal" Margin="0,4">
+                    <TextBlock Text="Channel" VerticalAlignment="Center" Width="90"/>
+                    <TextBox x:Name="ChannelBox" Width="160"/>
+                </StackPanel>
+                <TextBlock x:Name="ProtocolText" Style="{StaticResource Hint}"/>
+                <WrapPanel Margin="0,6">
+                    <Button Content="Set as default Roblox launcher" Click="Register_Click"/>
+                    <Button Content="Open Mods folder" Click="OpenMods_Click"/>
+                    <Button Content="Open logs" Click="OpenLogs_Click"/>
+                </WrapPanel>
+                <CheckBox x:Name="ModsCheck" Content="Apply files from the Mods folder (old textures, cursors, sounds...)"/>
+
+                <TextBlock Style="{StaticResource Header}" Text="Discord Rich Presence"/>
+                <CheckBox x:Name="RpcCheck" Content="Show the game I'm playing on Discord"/>
+                <CheckBox x:Name="BrandingCheck" Content="Show that I'm using Mimistrap"/>
+                <CheckBox x:Name="CreatorCheck" Content="Show who made the game"/>
+                <CheckBox x:Name="GamePageCheck" Content="Show a &quot;See game page&quot; button"/>
+                <CheckBox x:Name="JoinCheck" Content="Allow friends to join my server (public servers only)"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6">
+                    <TextBlock Text="Discord app ID" VerticalAlignment="Center" Width="110"/>
+                    <TextBox x:Name="AppIdBox" Width="240"/>
+                </StackPanel>
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="Create an app at discord.com/developers named &quot;Roblox&quot;, upload art assets named &quot;roblox&quot; and &quot;mimistrap&quot;, and paste its Application ID here."/>
+
+                <TextBlock Style="{StaticResource Header}" Text="FastFlags"/>
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="JSON written to ClientAppSettings.json on every launch. Roblox only accepts allowlisted flags this way."/>
+                <TextBox x:Name="FlagsBox" AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas"
+                         MinHeight="160" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="2" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Save" Click="Save_Click"/>
+            <Button DockPanel.Dock="Left" Content="Save and launch Roblox" Click="Launch_Click"/>
+            <TextBlock x:Name="SavedText" DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+        </DockPanel>
+    </Grid>
+</Window>

@@ -136,6 +136,27 @@ public static class Flags
         return JsonValue.Create(text);
     }
 
+    private static readonly string[] Prefixes = ["FFlag", "DFFlag", "SFFlag", "FInt", "DFInt", "SFInt", "FString", "DFString", "SFString", "FLog", "DFLog"];
+
+    /// <summary>What is wrong with a flag typed by hand, or null. Same rules as Bloxstrap 2.9.1 (MIT).</summary>
+    public static string? Problem(string name, string value)
+    {
+        var prefix = Prefixes.FirstOrDefault(p => name.StartsWith(p, StringComparison.Ordinal));
+        if (prefix is null) return "The name must start with FFlag, DFInt, FString or another kind of flag.";
+        if (!name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) return "The name can only have letters, numbers and _.";
+        var (number, onOff) = (prefix.EndsWith("Int"), prefix.EndsWith("Flag"));
+        if (name.EndsWith("_PlaceFilter") || name.EndsWith("_DataCenterFilter"))
+        {
+            // the value, then the places it counts for: True;1818;2753915549
+            var parts = value.Split(';');
+            return parts.Length > 1 && parts[1..].All(p => p.Length > 0 && p.All(char.IsAsciiDigit)) && (Fits(parts[0]) || number && parts[0].Length == 0)
+                ? null : "A filter needs a value and then place numbers, like True;1818.";
+        }
+        return Fits(value) ? null : number ? "The value must be a whole number." : "The value must be True or False.";
+
+        bool Fits(string v) => number ? int.TryParse(v, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _) : !onOff || bool.TryParse(v, out _);
+    }
+
     public static bool Is(JsonObject flags, string name, string value) =>
         flags.TryGetPropertyValue(name, out var n) && string.Equals(Text(n), value, StringComparison.OrdinalIgnoreCase);
 

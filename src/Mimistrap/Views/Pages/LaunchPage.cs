@@ -97,6 +97,8 @@ public class LaunchPage : SettingsPage
             var free = new DriveInfo(Path.GetPathRoot(dlg.FolderName)!).AvailableFreeSpace;
             if (free < 2L << 30) { Ui.Warn("That drive has less than 2 GB free. Pick another one."); return; }
             set(dlg.FolderName);
+            if (!Paths.Same(Paths.HomeIn(dlg.FolderName), dlg.FolderName) && Paths.UsedByOthers(dlg.FolderName))
+                Ui.Warn($"Another program already keeps its files in that folder. So nothing gets mixed up, Blimpstrap goes into its own folder there:\n\n{Paths.HomeIn(dlg.FolderName)}");
         }
         catch (Exception ex) { Ui.Warn($"Blimpstrap can't write to that folder:\n\n{ex.Message}"); }
     }

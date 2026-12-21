@@ -17,16 +17,36 @@ public static class Paths
 
     public static string Versions => Path.Combine(HomeIn(RobloxRoot), "Versions");
     /// <summary>
-    /// The folder for the program and Roblox when the user picks <paramref name="root"/>. Always one of our own, so another
-    /// launcher's files in the same place are never touched.
+    /// The folder for the program and Roblox when the user picks <paramref name="root"/>: that folder itself. Only when it already
+    /// holds another launcher's files, or is a whole drive, does Blimpstrap make a folder of its own in it.
     /// </summary>
     public static string HomeIn(string? root)
     {
         if (string.IsNullOrWhiteSpace(root)) return Base;
         if (Path.GetFileName(Path.TrimEndingDirectorySeparator(root)).Equals("Blimpstrap", StringComparison.OrdinalIgnoreCase)) return root;
-        string now = Path.Combine(root, "Blimpstrap"), before = Path.Combine(root, "Mimistrap"); // its name up to 0.6
-        return !Directory.Exists(now) && Directory.Exists(Path.Combine(before, "Versions")) ? before : now;
+        // up to 0.8.0 there was always a folder in between; an installation that has one stays where it is
+        string own = Path.Combine(root, "Blimpstrap"), before = Path.Combine(root, "Mimistrap"); // its name up to 0.6
+        if (File.Exists(Path.Combine(own, "App", "Blimpstrap.exe")) || Directory.Exists(Path.Combine(own, "Versions"))) return own;
+        if (Directory.Exists(Path.Combine(before, "Versions"))) return before;
+        return Path.GetPathRoot(root) == root || UsedByOthers(root) ? own : root;
     }
+
+    /// <summary>Whether another program keeps files in the places Blimpstrap would use in this folder.</summary>
+    public static bool UsedByOthers(string root)
+    {
+        static bool Foreign(string folder, string ours) => Directory.Exists(folder) && !File.Exists(Path.Combine(folder, ours))
+            && Directory.EnumerateFileSystemEntries(folder).Any();
+        try { return Foreign(Path.Combine(root, "Versions"), VersionsMark) || Foreign(Path.Combine(root, "App"), "Blimpstrap.exe"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>The lock file. It stays in the Versions folder and shows that the folder is ours.</summary>
+    public const string VersionsMark = ".lock";
+
+    /// <summary>Whether Blimpstrap made this folder itself, so it may go when it is empty. A folder the user picked stays.</summary>
+    public static bool IsOwnFolder(string folder) => Same(folder, Base)
+        || Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) is var n && (n.Equals("Blimpstrap", StringComparison.OrdinalIgnoreCase) || n.Equals("Mimistrap", StringComparison.OrdinalIgnoreCase));
+
     public static string ModPacks => Path.Combine(Base, "ModPacks");
     public static string PresetFiles => Path.Combine(Base, "PresetFiles");
     /// <summary>Companion programs: Fleasion and the shader overlay.</summary>

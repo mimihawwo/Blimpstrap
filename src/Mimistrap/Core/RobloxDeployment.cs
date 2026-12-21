@@ -102,7 +102,7 @@ public static partial class RobloxDeployment
     private static FileStream? TryLock()
     {
         Directory.CreateDirectory(Paths.Versions);
-        try { return new FileStream(Path.Combine(Paths.Versions, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        try { return new FileStream(Path.Combine(Paths.Versions, Paths.VersionsMark), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
         catch (IOException) { return null; }
     }
 
@@ -258,6 +258,16 @@ public static partial class RobloxDeployment
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^version-[0-9a-f]{16}(\.partial)?(\.old)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex OwnFolder();
+
+    /// <summary>Removes every Roblox version in the folder, and the folder itself unless something else is in it.</summary>
+    public static void RemoveAll(string versions)
+    {
+        if (!Directory.Exists(versions)) return;
+        foreach (var dir in Directory.GetDirectories(versions))
+            if (OwnFolder().IsMatch(Path.GetFileName(dir))) Directory.Delete(dir, true);
+        File.Delete(Path.Combine(versions, Paths.VersionsMark));
+        if (!Directory.EnumerateFileSystemEntries(versions).Any()) Directory.Delete(versions);
+    }
 
     /// <summary>Removes old versions and leftovers. Skips anything Blimpstrap doesn't name itself, and does nothing during an install.</summary>
     public static void Cleanup(string keepVersionGuid)

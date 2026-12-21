@@ -189,11 +189,42 @@ public sealed class ExtrasTests : IDisposable
         var dir = Directory.CreateTempSubdirectory("mimi").FullName;
         try
         {
-            Assert.Equal(Path.Combine(dir, "Blimpstrap"), Paths.HomeIn(dir));
+            Assert.Equal(dir, Paths.HomeIn(dir));
             Assert.Equal(Path.Combine(dir, "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "Blimpstrap")));
             Directory.CreateDirectory(Path.Combine(dir, "Mimistrap", "Versions"));
             Assert.Equal(Path.Combine(dir, "Mimistrap"), Paths.HomeIn(dir));
             Assert.False(new Settings().MultiInstance);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Chosen_folder_is_used_unless_others_are_in_it()
+    {
+        var dir = Directory.CreateTempSubdirectory("mimi").FullName;
+        string In(params string[] parts) => Directory.CreateDirectory(Path.Combine([dir, .. parts])).FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(In("photos"), "holiday.jpg"), "");
+            Assert.Equal(Path.Combine(dir, "photos"), Paths.HomeIn(Path.Combine(dir, "photos")));
+            // another launcher's Roblox, or somebody's App folder
+            In("other", "Versions", "version-0123456789abcdef");
+            Assert.Equal(Path.Combine(dir, "other", "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "other")));
+            File.WriteAllText(Path.Combine(In("tool", "App"), "tool.exe"), "");
+            Assert.Equal(Path.Combine(dir, "tool", "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "tool")));
+            // our own, recognised by its mark
+            var ours = In("ours", "Versions");
+            In("ours", "Versions", "version-0123456789abcdef");
+            File.WriteAllText(Path.Combine(ours, Paths.VersionsMark), "");
+            Assert.Equal(Path.Combine(dir, "ours"), Paths.HomeIn(Path.Combine(dir, "ours")));
+            // installed by 0.8.0 or older
+            In("old", "Blimpstrap", "Versions");
+            Assert.Equal(Path.Combine(dir, "old", "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "old")));
+            Assert.Equal(@"Q:\Blimpstrap", Paths.HomeIn(@"Q:\"));
+
+            In("ours", "Versions", "my things");
+            RobloxDeployment.RemoveAll(ours);
+            Assert.Equal(["my things"], Directory.GetFileSystemEntries(ours).Select(Path.GetFileName));
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -230,25 +261,25 @@ public sealed class ExtrasTests : IDisposable
             using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Installation.RegistryKey))
                 Assert.Equal($"\"{Paths.InstalledExe}\" --uninstall", key!.GetValue("UninstallString"));
             Assert.Equal("-player", Shortcuts.Ours().Single().Arguments);
-            Assert.Equal(Path.Combine(dir, "games", "Blimpstrap", "App"), Paths.App);
+            Assert.Equal(Path.Combine(dir, "games", "App"), Paths.App);
 
             // another folder: the program moves there, and nothing of it stays behind
             var before = Paths.App;
             Paths.RobloxRoot = In("other");
             Installation.Install(from);
-            Assert.Equal(Path.Combine(dir, "other", "Blimpstrap", "App"), Paths.App);
+            Assert.Equal(Path.Combine(dir, "other", "App"), Paths.App);
             Assert.False(Directory.Exists(before));
             Assert.Equal("-player", Shortcuts.Ours().Single().Arguments);
             Paths.AppFolder = null;
             Installation.Locate(); // a new start
-            Assert.Equal(Path.Combine(dir, "other", "Blimpstrap", "App"), Paths.App);
+            Assert.Equal(Path.Combine(dir, "other", "App"), Paths.App);
             Paths.RobloxRoot = Path.Combine(dir, "games");
             Installation.Install(from);
 
             // things that belong to someone else, next to ours
             File.WriteAllText(Path.Combine(Shortcuts.Desktop, "Other.lnk"), "");
             File.WriteAllText(Path.Combine(Paths.RobloxRoot!, "mine.txt"), "");
-            Directory.CreateDirectory(Path.Combine(Paths.Versions, "version-1"));
+            using (RobloxDeployment.LockAsync(default).Result) Directory.CreateDirectory(Path.Combine(Paths.Versions, "version-0123456789abcdef"));
             File.WriteAllText(Paths.SettingsFile, "{}");
             File.WriteAllText(Path.Combine(Paths.Modifications, "a.png"), "");
 
@@ -256,10 +287,22 @@ public sealed class ExtrasTests : IDisposable
             Assert.False(File.Exists(link));
             Assert.True(File.Exists(Path.Combine(Shortcuts.Desktop, "Other.lnk")));
             Assert.True(File.Exists(Path.Combine(dir, "games", "mine.txt")));
-            Assert.False(Directory.Exists(Path.Combine(dir, "games", "Blimpstrap", "Versions")));
+            Assert.False(Directory.Exists(Path.Combine(dir, "games", "Versions")));
             Assert.Equal(!everything, File.Exists(Paths.SettingsFile));
             Assert.Equal(!everything, File.Exists(Path.Combine(Paths.Modifications, "a.png")));
             Assert.Null(Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Installation.RegistryKey));
+
+            // the last step, after the program has closed: only its own files go
+            var app = Paths.App;
+            Assert.True(File.Exists(Path.Combine(app, "Blimpstrap.exe")));
+            if (everything) File.WriteAllText(Path.Combine(app, "keep.txt"), "");
+            File.Delete(Path.Combine(dir, "games", "mine.txt"));
+            Installation.RemoveProgramAfterExit(everything);
+            for (int i = 0; i < 100 && (File.Exists(Path.Combine(app, "Blimpstrap.exe")) || (!everything && Directory.Exists(app))); i++) Thread.Sleep(100);
+            Thread.Sleep(500);
+            Assert.False(File.Exists(Path.Combine(app, "Blimpstrap.exe")));
+            Assert.Equal(everything, File.Exists(Path.Combine(app, "keep.txt")));
+            Assert.True(Directory.Exists(Path.Combine(dir, "games"))); // the user's folder stays, even empty
         }
         finally
         {

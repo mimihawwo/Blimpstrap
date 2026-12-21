@@ -125,8 +125,9 @@ public static class Installation
         foreach (var s in Shortcuts.Ours()) Try(s.File, () => File.Delete(s.File));
 
         // the chosen folder may hold other things, so only our own part of it goes
-        Folder(Paths.Versions);
-        if (Path.GetDirectoryName(Paths.Versions) is { } parent && !Paths.Same(parent, Paths.Base)) RemoveIfEmpty(parent);
+        string versions = Paths.Versions, home = Path.GetDirectoryName(versions)!;
+        if (!Paths.UsedByOthers(home)) Try(versions, () => RobloxDeployment.RemoveAll(versions));
+        if (Paths.IsOwnFolder(home) && !Paths.Same(home, Paths.Base)) RemoveIfEmpty(home);
         foreach (var f in new[] { Paths.Tools, Paths.Downloads, Paths.ModBackups }) Folder(f);
         if (everything)
         {
@@ -147,10 +148,12 @@ public static class Installation
         var start = new ProcessStartInfo("cmd.exe") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() };
         // as variables, so no character in a user name can turn into part of the command
         start.Environment["BLIMP_APP"] = Paths.App;
-        start.Environment["BLIMP_HOME"] = Path.GetDirectoryName(Paths.App);
+        var home = Path.GetDirectoryName(Paths.App)!;
+        start.Environment["BLIMP_HOME"] = home;
         start.Environment["BLIMP_LOGS"] = Paths.Logs;
         start.Environment["BLIMP_BASE"] = Paths.Base;
-        start.Arguments = "/d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"%BLIMP_APP%\" & rmdir \"%BLIMP_HOME%\"" + (everything ? " & rmdir /s /q \"%BLIMP_LOGS%\"" : "") + " & rmdir \"%BLIMP_BASE%\"";
+        start.Arguments = "/d /c ping -n 4 127.0.0.1 >nul & del /q \"%BLIMP_APP%\\Blimpstrap.*\" \"%BLIMP_APP%\\DiscordRPC.dll\" \"%BLIMP_APP%\\Newtonsoft.Json.dll\" & rmdir \"%BLIMP_APP%\""
+            + (Paths.IsOwnFolder(home) ? " & rmdir \"%BLIMP_HOME%\"" : "") + (everything ? " & rmdir /s /q \"%BLIMP_LOGS%\"" : "") + " & rmdir \"%BLIMP_BASE%\"";
         Process.Start(start)?.Dispose();
     }
 

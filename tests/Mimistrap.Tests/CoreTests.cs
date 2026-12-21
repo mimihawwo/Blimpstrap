@@ -208,7 +208,7 @@ public class SettingsTests
     public void Custom_install_folder_is_always_our_own_subfolder()
     {
         var old = Paths.RobloxRoot;
-        try { Paths.RobloxRoot = @"C:\Games\Roblox"; Assert.Equal(@"C:\Games\Roblox\Blimpstrap\Versions", Paths.Versions); }
+        try { Paths.RobloxRoot = @"C:\No such folder\Roblox"; Assert.Equal(@"C:\No such folder\Roblox\Versions", Paths.Versions); }
         finally { Paths.RobloxRoot = old; }
     }
 }

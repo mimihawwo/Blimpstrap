@@ -13,6 +13,11 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.8.1",
+        [
+            "Blimpstrap installs right into the folder you choose, without an extra Blimpstrap folder in it.",
+            "Uninstalling leaves the folder you chose, and everything else in it, alone.",
+        ]),
         ("0.8.0",
         [
             "Blimpstrap has its own title bar, and opens where you closed it, also when it filled the screen.",

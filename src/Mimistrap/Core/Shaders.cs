@@ -100,12 +100,13 @@ public static class Shaders
     }
 
     /// <summary>Goes up with every change to Assets/Shaders/Unishade.exe or the presets.</summary>
-    private const string Build = "2";
-    /// <summary>The presets of build 1 that build 2 replaces, as long as the user didn't change them.</summary>
+    private const string Build = "3";
+    /// <summary>Presets of older builds that were replaced, as long as the user didn't change them.</summary>
     private static readonly Dictionary<string, string> OldPresets = new()
     {
         ["RoShade Glossy.ini"] = "9d6ef2b9313f8e87c69ee9c2041b7c51288a1477906f384375a88f99a0ec780b",
         ["RoShade Very Glossy.ini"] = "4fad16dd94b7caf28613bca192ff1250911f71eb0379f24e53b62fd2f71bff12",
+        ["RoShade Cinematic (depth).ini"] = "ae62f5c8b0a7562d8184c3491cd740f29f4d4364eeb9cc029ba5b0d008d27278",
     };
 
     /// <summary>Brings an installation made by an older Blimpstrap up to date. Only while Unishade is closed.</summary>
@@ -117,6 +118,7 @@ public static class Shaders
             foreach (var (name, hash) in OldPresets)
                 if (Path.Combine(PresetFolder, name) is var file && File.Exists(file) && Hash(File.ReadAllBytes(file)) == hash) Unpack(name, file);
             if (InstalledVersion == "Mimi") Unpack("Unishade.exe", Exe);
+            if (InstalledVersion == "Mimi" && RoShadeMenu) RoShadeMenu = true; // puts the current look in
             Write("Menu", "Quiet", "1"); // no icon next to the clock and no window of its own. The official version ignores it
             Write("Menu", "ShowDebugInfo", "0"); // the numbers in the corner of the game
             Write("Blimpstrap", "Build", Build);
@@ -203,11 +205,13 @@ public static class Shaders
         {
             Write("Menu", "ReShadeMenu", value ? "1" : "0");
             var file = Path.Combine(Folder, "ReShade.ini");
-            if (value && File.Exists(file)) File.WriteAllText(file, WithRoShadeStyle(File.ReadAllText(file)));
+            if (!value || !File.Exists(file)) return;
+            Unpack("OpenSans-SemiBold.ttf", Path.Combine(Folder, "roshade", "OpenSans-SemiBold.ttf"));
+            File.WriteAllText(file, WithRoShadeStyle(File.ReadAllText(file)));
         }
     }
 
-    /// <summary>Colours measured from a RoShade screenshot: grey-black panels, dark blue buttons, no rounded corners.</summary>
+    /// <summary>The menu as RoShade's setup shipped it, with the names ReShade 6 uses now: panels, blue, round corners, font and size.</summary>
     public static string WithRoShadeStyle(string ini)
     {
         var lines = ini.Split("\r\n").ToList();
@@ -218,24 +222,8 @@ public static class Shaders
             lines.RemoveRange(at, (end < 0 ? lines.Count : end) - at);
         }
         while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
-        static string Color(int rgb, double alpha = 1) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
-            $"{(rgb >> 16) / 255.0:0.000000},{(rgb >> 8 & 255) / 255.0:0.000000},{(rgb & 255) / 255.0:0.000000},{alpha:0.000000}");
-        const int text = 0xE6E4E4, panel = 0x211F1F, field = 0x2B2829, fieldHover = 0x383536, line = 0x5B5657,
-            blue = 0x264383, blueHover = 0x3059B8, bright = 0x2E64D2, grab = 0x2B3F6C;
-        lines.AddRange(["", "[STYLE]", "StyleIndex=4", "EditorStyleIndex=0", @"Font=C:\Windows\Fonts\seguisb.ttf", "FontSize=14"]);
-        foreach (var (names, rgb, alpha) in new[]
-        {
-            ("Text", text, 1.0), ("TextDisabled", 0x8A8788, 1), ("WindowBg PopupBg DockingEmptyBg", panel, 1), ("ChildBg BorderShadow", 0, 0),
-            ("Border Separator", line, 1), ("FrameBg ScrollbarBg", field, 1), ("FrameBgHovered FrameBgActive", fieldHover, 1),
-            ("TitleBg TitleBgActive TitleBgCollapsed MenuBarBg", 0x254485, 1), ("CheckMark TextLink NavCursor", bright, 1),
-            ("ScrollbarGrab SliderGrab", grab, 1), ("ScrollbarGrabHovered ScrollbarGrabActive SliderGrabActive", blueHover, 1),
-            ("Button Header", blue, 1), ("ButtonHovered HeaderHovered", blueHover, 1), ("ButtonActive HeaderActive", bright, 1),
-            ("SeparatorHovered SeparatorActive ResizeGripHovered ResizeGripActive TabSelectedOverline", bright, 1), ("ResizeGrip", blue, 1),
-            ("Tab TabDimmed", 0x2D59C0, 1), ("TabHovered TabSelected TabDimmedSelected", bright, 1), ("DockingPreview TextSelectedBg", bright, 0.5), ("ModalWindowDimBg", 0, 0.6),
-        })
-            foreach (var name in names.Split(' ')) lines.Add($"{name}={Color(rgb, alpha)}");
-        foreach (var part in new[] { "Window", "Child", "Frame", "Popup", "Scrollbar", "Grab", "Tab" }) lines.Add(part + "Rounding=0.000000");
-        lines.Add("");
+        using var style = new StreamReader(typeof(Shaders).Assembly.GetManifestResourceStream("Shaders/RoShadeMenu.txt")!);
+        lines.AddRange(["", "[STYLE]", .. style.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), ""]);
         return string.Join("\r\n", lines);
     }
 

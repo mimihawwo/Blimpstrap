@@ -13,6 +13,11 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.10.4",
+        [
+            "The shader menu looks exactly like the old RoShade menu: its real blue, dark panels, round corners and font.",
+            "The Cinematic preset's blur uses its own settings. Before, ReShade ignored them and blurred too much.",
+        ]),
         ("0.10.3",
         [
             "Blimpstrap updates itself when you start Roblox, from a shortcut or from the website, and then the game opens. Under Settings you can choose to be asked first, or turn it off.",

@@ -160,7 +160,9 @@ public sealed class ExtrasTests : IDisposable
         var ini = Shaders.WithRoShadeStyle("[GENERAL]\r\nA=1\r\n[STYLE]\r\nFont=x\r\n[SCREENSHOT]\r\nB=2\r\n");
         Assert.StartsWith("[GENERAL]\r\nA=1\r\n[SCREENSHOT]\r\nB=2\r\n", ini);
         Assert.DoesNotContain("Font=x", ini);
-        Assert.Contains("\r\nButton=0.149020,0.262745,0.513725,1.000000\r\n", ini);
+        Assert.Contains("\r\nButton=0.164706,0.443137,1.000000,0.440000\r\n", ini);
+        Assert.Contains("\r\nFont=.\\roshade\\OpenSans-SemiBold.ttf\r\n", ini);
+        Assert.DoesNotContain("TabActive=", ini); // the old name, which ReShade 6 no longer reads
         Assert.Equal(ini, Shaders.WithRoShadeStyle(ini));
     }
 

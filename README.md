@@ -61,6 +61,7 @@ your own under Integrations, Discord, Advanced.
 - Old icon files come from Bloxstrap (MIT, see `src/Mimistrap/Assets/Icons/BLOXSTRAP-LICENSE.txt`). Classic cursors, sounds and the avatar background come from Bloxstrap and Fishstrap (MIT, see `src/Mimistrap/Assets/Mods/LICENSES.txt`). Roblox made the originals, and the old Roblox logos belong to Roblox.
 - The names and limits of Roblox's own settings, and borderless fullscreen, follow Fishstrap's code (MIT).
 - Unishade is MIT. The changed version and its patch are described in `tools/unishade`.
+- The shader menu's font is Open Sans by Ascender (Apache License 2.0), and its colours are RoShade's.
 - The RoShade presets in `src/Mimistrap/Assets/Shaders` came without a licence, and some pictures in `src/Mimistrap/Assets/Previews` are cut from public posts (each one is listed in `SOURCES.md` there).
 
 If something here is yours and you want it changed or removed, open an issue.

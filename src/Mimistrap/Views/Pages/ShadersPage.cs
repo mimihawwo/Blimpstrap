@@ -84,7 +84,7 @@ public class ShadersPage : SettingsPage
         _menu.IsEnabled = ready && !official;
         _speed.Control!.IsEnabled = ready;
         _menu.IsChecked = !official && (!ready || Shaders.RoShadeMenu);
-        _menuRow.Description = official ? "Only in Mimi's version." : "ReShade's own menu in dark blue. Off gives you Unishade's simpler menu. Applies the next time the shaders start.";
+        _menuRow.Description = official ? "Only in Mimi's version." : "ReShade's own menu with RoShade's real colours and font. Off gives you Unishade's simpler menu. Applies the next time the shaders start.";
         _filling = true;
         _preset.ItemsSource = Shaders.Presets();
         _preset.SelectedItem = Shaders.Preset;

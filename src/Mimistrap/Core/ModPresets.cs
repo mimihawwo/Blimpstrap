@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace Mimistrap.Core;
 
 /// <summary>
-/// The choices on the Classic Roblox page. <see cref="ModSettings.Presets"/> maps a slot to a built-in choice ("2013", "old")
+/// The choices on the Mods page. <see cref="ModSettings.Presets"/> maps a slot to a built-in choice ("2013", "old")
 /// or to a file name in <see cref="Paths.PresetFiles"/>. A slot that is missing means Roblox's own file.
 /// </summary>
 public static class ModPresets
@@ -81,7 +82,17 @@ public static class ModPresets
         return System.Text.Encoding.UTF8.GetBytes(family.ToJsonString());
     }
 
-    private static byte[] Asset(string name)
+    /// <summary>Where Roblox's own version of a file is in the installed client, also when a mod has replaced it. Null when there is none.</summary>
+    public static string? RobloxFile(string file)
+    {
+        if (!Directory.Exists(Paths.Versions)) return null;
+        return new DirectoryInfo(Paths.Versions).GetDirectories("version-*").Where(d => File.Exists(Path.Combine(d.FullName, "RobloxPlayerBeta.exe")))
+            .OrderByDescending(d => d.CreationTimeUtc)
+            .SelectMany(d => new[] { Path.Combine(d.FullName, ".mimistrap", "originals", file), Path.Combine(d.FullName, file) }) // see Modifications
+            .FirstOrDefault(File.Exists);
+    }
+
+    public static byte[] Asset(string name)
     {
         using var stream = typeof(ModPresets).Assembly.GetManifestResourceStream("Mods/" + name) ?? throw new FileNotFoundException(name);
         var memory = new MemoryStream();
@@ -124,6 +135,7 @@ public static class ModPresets
                 _ => null,
             };
             if (problem is not null) throw new InvalidDataException(problem);
+            if (slot == Cursor) data = FitCursor(data);
         }
         name = Guid.NewGuid().ToString("N")[..8] + "-" + name;
         Directory.CreateDirectory(Paths.PresetFiles);
@@ -132,7 +144,32 @@ public static class ModPresets
     }
 
     /// <summary>The name the user knows for a stored file.</summary>
-    public static string DisplayName(string value) => value.Length > 9 && value[8] == '-' ? value[9..] : value;
+    public static string DisplayName(string value)
+    {
+        var name = value.Length > 9 && value[8] == '-' ? value[9..] : value;
+        return name.EndsWith(".tex") ? name[..^4] : name; // a sky picture that was converted
+    }
+
+    /// <summary>Roblox wants 64 x 64. Any other size is scaled to fit, with empty space where the picture isn't square.</summary>
+    private static byte[] FitCursor(byte[] png)
+    {
+        const int size = 64;
+        BitmapSource picture = BitmapFrame.Create(new MemoryStream(png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        if (picture.PixelWidth == size && picture.PixelHeight == size) return png;
+        double scale = (double)size / Math.Max(picture.PixelWidth, picture.PixelHeight);
+        int Side(int length) => Math.Clamp((int)Math.Round(length * scale), 1, size);
+        int width = Side(picture.PixelWidth), height = Side(picture.PixelHeight);
+        // premultiplied, so the colour of invisible pixels doesn't bleed into the edges
+        picture = new TransformedBitmap(new FormatConvertedBitmap(picture, PixelFormats.Pbgra32, null, 0),
+            new ScaleTransform((double)width / picture.PixelWidth, (double)height / picture.PixelHeight));
+        var pixels = new byte[size * size * 4];
+        picture.CopyPixels(new System.Windows.Int32Rect(0, 0, width, height), pixels, size * 4, ((size - height) / 2 * size + (size - width) / 2) * 4);
+        var output = new MemoryStream();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(BitmapSource.Create(size, size, 96, 96, PixelFormats.Pbgra32, null, pixels, size * 4), PixelFormats.Bgra32, null, 0)));
+        encoder.Save(output);
+        return output.ToArray();
+    }
 
     private static bool IsPng(byte[] data)
     {

@@ -26,7 +26,7 @@ public class SessionWatcher
     private static bool DiscordWanted(Settings s) => s.DiscordMode != "Off" && !string.IsNullOrWhiteSpace(s.DiscordAppId);
 
     public static bool IsNeeded(Settings s) =>
-        DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.KeepHistory || s.ExitOnLeave
+        DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.Borderless || s.KeepHistory || s.ExitOnLeave
         || s.MultiInstance || s.ShadersEnabled || s.Programs.Any(p => p.CloseAfter); // all last as long as the window does
 
     public async Task RunAsync()
@@ -36,6 +36,7 @@ public class SessionWatcher
         _watcher.GameJoined += s => _work.Add(Guard(OnJoinedAsync(s, window)));
         _watcher.GameLeft += () => _work.Add(Guard(OnLeftAsync(window)));
         _work.Add(Guard(_watcher.WatchAsync(_launch.LogsBefore, _cts.Token)));
+        if (_settings.Borderless) _work.Add(Guard(window.FillScreenAsync(_cts.Token)));
         if (DiscordWanted(_settings)) _work.Add(Guard(OwnPresenceAsync()));
 
         await _roblox.WaitForExitAsync();

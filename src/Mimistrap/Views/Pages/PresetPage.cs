@@ -74,7 +74,7 @@ public class GraphicsPage : PresetPage
             foreach (var (id, option) in EnginePresets.OlderPc) EnginePresets.All.First(p => p.Id == id).Set(Settings.FastFlags, option);
             OnShown();
         }), "low end laptop performance fps preset");
-        Row("Frame rate", "Set it inside Roblox: Esc, then Settings. It goes up to 240.", null, "fps unlocker cap");
+        Row("Frame rate", "The limit is on the Roblox settings page.", Ui.Button("Open", () => (Window.GetWindow(this) as MainWindow)?.GoToPage("Roblox settings")), "fps unlocker cap");
         Section("Picture");
         AddPresets("Graphics");
         Row("Lighting, shadows and effects", "Roblox deleted the flags for choosing the lighting and for turning off shadows and post-processing. A low graphics quality still turns most of it off.", null, "voxel shadow map future post processing bloom texture");
@@ -96,6 +96,8 @@ public class RobloxWindowPage : PresetPage
             () => Settings.GameIconOnWindow, v => Settings.GameIconOnWindow = v, "taskbar");
         Section("Screen");
         AddPresets("Screen");
+        Toggle("Borderless fullscreen", "Fills the screen without real fullscreen, so switching to other windows is instant. Don't press F11 with it.",
+            () => Settings.Borderless, v => Settings.Borderless = v, "windowed alt tab");
     }
 }
 

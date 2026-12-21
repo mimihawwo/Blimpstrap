@@ -38,6 +38,11 @@ public static class Screenshots
         await Settle(400);
         Save((FrameworkElement)terms.Content, Path.Combine(folder, "terms.png"), theme);
         terms.Hide();
+        var uninstall = new UninstallWindow { ShowActivated = false };
+        uninstall.Show();
+        await Settle(300);
+        Save((FrameworkElement)uninstall.Content, Path.Combine(folder, "uninstall.png"), theme);
+        uninstall.Hide();
         var setup = new SetupWindow(new Settings()) { ShowActivated = false };
         setup.Show();
         for (int i = 0; i < setup.PageCount; i++)

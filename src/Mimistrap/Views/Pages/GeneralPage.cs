@@ -16,6 +16,8 @@ public class GeneralPage : SettingsPage
             new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") },
             () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); }, "dark mode appearance");
 
+        Toggle("Opening scene", "The blimp flies in when this window opens. Click to skip it.", () => Settings.OpeningScene, v => Settings.OpeningScene = v, "splash loading screen animation intro");
+
         Section("Cleaner", "Never touches your mods, settings or the installed Roblox.");
         Choice("Delete old files", "Runs after Roblox starts.",
             new[] { ("0", "Never"), ("1", "After 1 day"), ("7", "After 1 week"), ("14", "After 2 weeks"), ("30", "After 1 month") },
@@ -25,6 +27,11 @@ public class GeneralPage : SettingsPage
         Toggle("Roblox logs", "", () => Settings.CleanRobloxLogs, v => Settings.CleanRobloxLogs = v, "cleaner");
         Row("Clean now", "Shows what would be deleted first.", Ui.Button("Clean now", CleanNow), "cleaner");
 
+        Section("This program");
+        _install = Row("Install Blimpstrap", "", Ui.Button("Install", () => InstallHere(this)), "setup windows apps list");
+        Row("Uninstall Blimpstrap", "Removes it with its shortcuts and the Roblox it installed. You can also do this in Windows, under Installed apps.",
+            Ui.Button("Uninstall", () => new UninstallWindow { Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog()), "remove delete");
+
         Section("Files");
         Row("Backup", "Saves every setting and FastFlag to one file. Mod files are not in it. Loading one keeps your install folder and the programs that start with Roblox.",
             Ui.Across(Ui.Button("Save backup", SaveBackup), Ui.Button("Load backup", LoadBackup)), "export import settings transfer");
@@ -32,6 +39,29 @@ public class GeneralPage : SettingsPage
         Row("Logs", "Useful when something goes wrong.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Logs); }), "log support");
         Row("Blimpstrap data", "Settings, mods and icons.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Base); }), "folder");
         Row("Reset all settings", "Your mods, history and installed Roblox stay.", Ui.Button("Reset", Reset), "default");
+    }
+
+    private readonly SettingRow _install;
+
+    public override void OnShown()
+    {
+        _install.Description = Installation.IsInstalled ? "Installed. It is in Windows' list of apps." : "Not installed yet. Adds it to Windows' list of apps and to the Start menu.";
+        ((System.Windows.Controls.Button)_install.Control!).Content = Installation.IsInstalled ? "Repair" : "Install";
+    }
+
+    /// <summary>Copies the program to its own folder. Also used by the Launch page.</summary>
+    public static void InstallHere(SettingsPage page)
+    {
+        try
+        {
+            var first = !Installation.IsInstalled;
+            Installation.Install();
+            if (first && !Shortcuts.Ours().Any(s => s.Arguments.Length == 0 && Paths.Same(s.Folder, Shortcuts.StartMenu)))
+                Shortcuts.Create(Shortcuts.StartMenu, "Blimpstrap", "", Loaders.IconLibrary.IcoFile("mimistrap"));
+            page.OnShown();
+            MessageBox.Show("Blimpstrap is installed. You can find it in the Start menu, and uninstall it in Windows under Installed apps.", "Blimpstrap");
+        }
+        catch (Exception ex) { Logger.Write(ex, "Install failed"); Ui.Warn($"Blimpstrap could not be installed:\n\n{ex.Message}"); }
     }
 
     private void SaveBackup()

@@ -1,0 +1,122 @@
+using System.Diagnostics;
+using Microsoft.Win32;
+
+namespace Mimistrap.Core;
+
+/// <summary>
+/// Puts Blimpstrap into its own folder and into Windows' list of apps, and takes it out again. Everything is for the current
+/// user only, so it never needs admin rights.
+/// </summary>
+public static class Installation
+{
+    /// <summary>Settable so tests never touch the real entry.</summary>
+    public static string RegistryKey { get; set; } = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Blimpstrap";
+
+    public static bool IsInstalled => File.Exists(Paths.InstalledExe);
+    public static bool RunsInstalled => Paths.Same(Environment.ProcessPath, Paths.InstalledExe);
+
+    /// <summary>Copies the program, adds it to Windows' list, and moves existing shortcuts and website links over to the copy.</summary>
+    /// <param name="source">Folder of the running program. Only its own files are copied, whatever else is in there.</param>
+    public static void Install(string? source = null)
+    {
+        source ??= Path.GetDirectoryName(Environment.ProcessPath)!;
+        var opensLinks = ProtocolHandler.IsRegistered();
+        var shortcuts = Shortcuts.Ours();
+        if (!Paths.Same(source, Paths.App))
+        {
+            Directory.CreateDirectory(Paths.App);
+            foreach (var file in ProgramFiles(source)) File.Copy(file, Path.Combine(Paths.App, Path.GetFileName(file)), true);
+        }
+
+        using (var key = Registry.CurrentUser.CreateSubKey(RegistryKey))
+        {
+            key.SetValue("DisplayName", "Blimpstrap");
+            key.SetValue("DisplayIcon", $"{Paths.InstalledExe},0");
+            key.SetValue("DisplayVersion", typeof(Installation).Assembly.GetName().Version!.ToString(3));
+            key.SetValue("Publisher", "Blimpstrap");
+            key.SetValue("InstallLocation", Paths.App);
+            key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+            key.SetValue("EstimatedSize", (int)(new DirectoryInfo(Paths.App).EnumerateFiles().Sum(f => f.Length) / 1024), RegistryValueKind.DWord);
+            key.SetValue("UninstallString", $"\"{Paths.InstalledExe}\" --uninstall");
+            key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+            key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        }
+        foreach (var s in shortcuts) Shortcuts.Retarget(s);
+        if (opensLinks) ProtocolHandler.Register();
+        Logger.Write("Blimpstrap installed");
+    }
+
+    private static IEnumerable<string> ProgramFiles(string folder) => Directory.GetFiles(folder)
+        .Where(f => Path.GetFileName(f) is var n && (n.StartsWith("Blimpstrap.", StringComparison.OrdinalIgnoreCase) || n is "DiscordRPC.dll" or "Newtonsoft.Json.dll"));
+
+    /// <summary>Starting a newer copy from somewhere else brings the installed one up to date.</summary>
+    public static void UpdateIfNewer()
+    {
+        if (!IsInstalled || RunsInstalled) return;
+        try
+        {
+            var mine = Path.GetDirectoryName(Environment.ProcessPath)!;
+            static Version Of(string exe) => Version.TryParse(FileVersionInfo.GetVersionInfo(exe).FileVersion, out var v) ? v : new Version();
+            if (Of(Environment.ProcessPath!) < Of(Paths.InstalledExe)) return;
+            if (ProgramFiles(mine).All(f => new FileInfo(Path.Combine(Paths.App, Path.GetFileName(f))) is { Exists: true } there && there.LastWriteTimeUtc >= File.GetLastWriteTimeUtc(f))) return;
+            Install();
+        }
+        catch (Exception ex) { Logger.Write(ex, "The installed copy could not be updated"); } // it may be open right now
+    }
+
+    /// <summary>Removes everything Blimpstrap made. Returns what could not be removed.</summary>
+    /// <param name="everything">Also settings, mods, own files and history.</param>
+    public static List<string> Uninstall(bool everything)
+    {
+        var left = new List<string>();
+        void Try(string what, Action action)
+        {
+            try { action(); }
+            catch (Exception ex) { Logger.Write(ex, $"Uninstall: {what}"); left.Add(what); }
+        }
+        void Folder(string path) => Try(path, () => { if (Directory.Exists(path)) Directory.Delete(path, true); });
+        void Files(string pattern) => Try(pattern, () => { if (Directory.Exists(Paths.Base)) foreach (var f in Directory.GetFiles(Paths.Base, pattern)) File.Delete(f); });
+
+        Try("Shaders", Shaders.Stop);
+        Try("FastFlags in Fleasion", () =>
+        {
+            var state = State.Load();
+            if (state.FleasionFlags.Count > 0 && File.Exists(Fleasion.SettingsFile)) Fleasion.SyncFlags(new(), state.FleasionFlags);
+        });
+        Try("Website links", ProtocolHandler.GiveBack);
+        foreach (var s in Shortcuts.Ours()) Try(s.File, () => File.Delete(s.File));
+
+        // the chosen folder may hold other things, so only our own part of it goes
+        Folder(Paths.Versions);
+        if (Path.GetDirectoryName(Paths.Versions) is { } parent && !Paths.Same(parent, Paths.Base)) RemoveIfEmpty(parent);
+        foreach (var f in new[] { Paths.Tools, Paths.Downloads, Paths.ModBackups }) Folder(f);
+        if (everything)
+        {
+            foreach (var f in new[] { Paths.Modifications, Paths.ModPacks, Paths.PresetFiles, Paths.Icons }) Folder(f);
+            Files("Settings*.json");
+            Files("History.json");
+        }
+        Files("State.json");
+        Try("Windows' list of apps", () => Registry.CurrentUser.DeleteSubKeyTree(RegistryKey, false));
+        Logger.Write($"Blimpstrap uninstalled, left over: {left.Count}");
+        return left;
+    }
+
+    /// <summary>A running program can't delete itself, so a hidden command does it a moment after it has closed.</summary>
+    public static void RemoveProgramAfterExit(bool everything)
+    {
+        var start = new ProcessStartInfo("cmd.exe") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() };
+        // as variables, so no character in a user name can turn into part of the command
+        start.Environment["BLIMP_APP"] = Paths.App;
+        start.Environment["BLIMP_LOGS"] = Paths.Logs;
+        start.Environment["BLIMP_BASE"] = Paths.Base;
+        start.Arguments = "/d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"%BLIMP_APP%\"" + (everything ? " & rmdir /s /q \"%BLIMP_LOGS%\"" : "") + " & rmdir \"%BLIMP_BASE%\"";
+        Process.Start(start)?.Dispose();
+    }
+
+    private static void RemoveIfEmpty(string folder)
+    {
+        try { if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); }
+        catch (Exception ex) { Logger.Write(ex, "An empty folder stayed"); }
+    }
+}

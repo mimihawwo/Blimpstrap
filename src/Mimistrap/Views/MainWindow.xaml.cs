@@ -25,9 +25,9 @@ public partial class MainWindow : Window
         var flags = new FlagEditor(settings, () => { }); // shared, so Undo covers changes from every page
         _pages = new()
         {
-            new LaunchPage(settings), new GamesPage(settings), new DiscordPage(settings),
+            new LaunchPage(settings), new ShortcutsPage(settings), new GamesPage(settings), new DiscordPage(settings),
             new LoaderPage(settings), new RobloxWindowPage(settings, flags),
-            new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
+            new RobloxSettingsPage(settings), new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
             new ClassicPage(settings, flags), new ModsPage(settings), new FleasionPage(settings), new ShadersPage(settings),
             new GeneralPage(settings), new AboutPage(settings),
         };
@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
 
         Logo.MouseEnter += (_, _) => Look.Pop(Logo);
+        if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyColors);
         Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
         PreviewKeyDown += (_, e) =>

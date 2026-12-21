@@ -24,6 +24,22 @@ public sealed class RobloxWindow : IDisposable
         return _hwnd != IntPtr.Zero;
     }
 
+    /// <summary>
+    /// Takes the frame off and fills the screen the window is on. The idea and the extra line of pixels,
+    /// without which Windows treats it as real fullscreen, come from Fishstrap (MIT).
+    /// </summary>
+    public async Task FillScreenAsync(CancellationToken ct)
+    {
+        for (int i = 0; i < 120 && !(Attach() && IsWindowVisible(_hwnd)); i++) await Task.Delay(500, ct);
+        if (!Attach()) return;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(_hwnd, 2 /* nearest */), ref info)) return;
+        const int style = -16, frame = 0x00C00000 | 0x00040000 | 0x00020000 | 0x00010000 | 0x00080000; // caption, border, buttons, menu
+        SetWindowLong(_hwnd, style, GetWindowLong(_hwnd, style) & ~frame);
+        var r = info.Screen;
+        SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top + 1, 0x0020 | 0x0040 /* frame changed, show */);
+    }
+
     public void SetTitle(string title)
     {
         if (!Attach()) return;
@@ -107,6 +123,14 @@ public sealed class RobloxWindow : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
     [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, int flags, int timeout, out IntPtr result);
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr CreateIconFromResourceEx(byte[] data, int size, bool icon, int ver, int cx, int cy, int flags);
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public Rect Screen, Work; public int Flags; }
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr h, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern int SetWindowLong(IntPtr h, int index, int value);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, int flags);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr h, int flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr icon);
 }

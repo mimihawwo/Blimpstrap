@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Blimpstrap" Icon="/Assets/mimistrap.ico" Width="1080" Height="760" MinWidth="720" MinHeight="460"
         WindowStartupLocation="CenterScreen">
-    <Grid Background="{DynamicResource SkyBrush}">
+    <Grid x:Name="Root" Background="{DynamicResource SkyBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="53"/>
@@ -25,7 +25,7 @@
                 <TextBlock x:Name="SearchHint" Text="Search settings (Ctrl+F)" IsHitTestVisible="False" Margin="11,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
             </Grid>
-            <ListBox x:Name="Nav" AutomationProperties.Name="Pages" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_Changed"
+            <ListBox x:Name="Nav" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Pages" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_Changed"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource NavItem}"/>
         </DockPanel>
 

@@ -30,6 +30,8 @@ public class Settings
     public bool GameNameInTitle { get; set; } = false;
     /// <summary>Use the experience icon for the window and taskbar while in a game.</summary>
     public bool GameIconOnWindow { get; set; } = false;
+    /// <summary>Removes the window frame and fills the screen.</summary>
+    public bool Borderless { get; set; } = false;
 
     // --- Appearance ---
     public string Theme { get; set; } = "System"; // System, Light, Dark
@@ -43,6 +45,10 @@ public class Settings
     public bool LoaderSpin { get; set; } = false;
     /// <summary>Shows the release channel and Roblox version in the top corners.</summary>
     public bool LoaderShowBuild { get; set; } = false;
+    /// <summary>Colours of the Blimp sky, a <see cref="Views.Sky"/> palette id.</summary>
+    public string SkyColors { get; set; } = "dusk";
+    /// <summary>Short blimp scene when the settings window opens.</summary>
+    public bool OpeningScene { get; set; } = true;
     public string? LoaderSoundPath { get; set; }
     public double LoaderSoundVolume { get; set; } = 0.4;
 
@@ -125,6 +131,7 @@ public class Settings
         s.LoaderStyle ??= d.LoaderStyle;
         s.LoaderTitle ??= d.LoaderTitle;
         s.LoaderIcon ??= d.LoaderIcon;
+        s.SkyColors ??= d.SkyColors;
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
@@ -205,6 +212,8 @@ public class State
     public string? InstalledVersion { get; set; }
     /// <summary>Set by Repair: the next launch installs Roblox again even if it looks complete.</summary>
     public bool Reinstall { get; set; }
+    /// <summary>Who opened Roblox links before Blimpstrap did.</summary>
+    public Dictionary<string, string> PreviousLinks { get; set; } = new();
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>
     public List<string> FleasionFlags { get; set; } = new();
     /// <summary>Written up to 0.2. <see cref="Modifications"/> takes it over once.</summary>

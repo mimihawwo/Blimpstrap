@@ -33,8 +33,14 @@ public partial class App : Application
             _ = LaunchAsync(settings, null);
         else if (arg == "--screenshots" && e.Args.Length > 1)
             _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
+        else if (arg == "--uninstall")
+        {
+            new UninstallWindow().ShowDialog();
+            Shutdown();
+        }
         else
         {
+            Installation.UpdateIfNewer();
             if (!TermsWindow.Ask(settings)) { Shutdown(); return; }
             if (!settings.SetupDone) new SetupWindow(settings).ShowDialog();
             new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();

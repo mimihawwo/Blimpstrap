@@ -8,7 +8,7 @@ using Mimistrap.Views.Pages;
 
 namespace Mimistrap.Views;
 
-/// <summary>First run: a short welcome and a few choices. Every step can be skipped and nothing is installed.</summary>
+/// <summary>First run: a short welcome and a few choices. Every step can be skipped, and nothing is installed or created before the last button.</summary>
 public class SetupWindow : Window
 {
     private readonly Settings _target;
@@ -18,13 +18,13 @@ public class SetupWindow : Window
     private readonly Button _back, _next, _skip;
     private readonly Func<FrameworkElement>[] _pages;
     private int _index;
-    private bool _robloxShortcut, _appShortcut, _startMenu; // only created at the last step
+    private bool _install = true, _robloxShortcut, _appShortcut, _startMenu; // only created at the last step
 
     public SetupWindow(Settings settings)
     {
         _target = settings;
         _settings = settings.Clone();
-        _robloxShortcut = _appShortcut = !settings.SetupDone; // running setup again shouldn't bring back deleted shortcuts
+        _robloxShortcut = _appShortcut = _startMenu = !settings.SetupDone; // running setup again shouldn't bring back deleted shortcuts
         Closed += (_, _) => { if (!Finished) Ui.ApplyTheme(_target.Theme); };
         Title = "Welcome to Blimpstrap";
         Icon = IconLibrary.Load("mimistrap");
@@ -34,7 +34,7 @@ public class SetupWindow : Window
         ThemeMode = ThemeMode.Dark; // the backdrop is dark, so the controls must be too
 
         _pages = new Func<FrameworkElement>[] { Welcome, Look, Place, Play, Extras, Ready };
-        _skip = Ui.Button("Skip setup", () => { _robloxShortcut = _appShortcut = false; Finish(); });
+        _skip = Ui.Button("Skip setup", () => { _install = _robloxShortcut = _appShortcut = false; Finish(); });
         _back = Ui.Button("Back", () => Go(_index - 1));
         _next = Ui.Button("Next", () => { if (_index == _pages.Length - 1) Finish(); else Go(_index + 1); }, accent: true);
         _next.IsDefault = true;
@@ -88,6 +88,9 @@ public class SetupWindow : Window
         (_target.MultiInstance, _target.FleasionMode) = (_settings.MultiInstance, _settings.FleasionMode);
         (_target.DiscordMode, _target.KeepHistory, _target.ExitOnLeave, _target.SetupDone) = (_settings.DiscordMode, _settings.KeepHistory, _settings.ExitOnLeave, true);
         _target.RobloxRoot = _settings.RobloxRoot;
+        if (_install)
+            try { Installation.Install(); }
+            catch (Exception ex) { Logger.Write(ex, "Setup could not install"); Ui.Warn($"Blimpstrap could not be installed. You can try again under Settings.\n\n{ex.Message}"); }
         CreateShortcuts();
         Finished = true;
         Close();
@@ -178,11 +181,12 @@ public class SetupWindow : Window
 
     private FrameworkElement Place()
     {
-        var p = Page("Folder and shortcuts", "Where Roblox is installed, and how you open it.");
+        var p = Page("Install and shortcuts", "Where everything goes, and how you open it.");
         var path = new TextBox { Width = 330, IsReadOnly = true };
         void SetRoot(string? root) { _settings.RobloxRoot = root; path.Text = LaunchPage.VersionsIn(root); }
         SetRoot(_settings.RobloxRoot);
-        p.Children.Add(Line("Install folder", "Roblox needs about 1 GB.", Ui.Across(path, Ui.Button("Browse", () => LaunchPage.Browse(SetRoot)), Ui.Button("Default", () => SetRoot(null)))));
+        p.Children.Add(Line("Install Blimpstrap", "Adds it to Windows' list of apps, where you can also uninstall it.", Switch(_install, v => _install = v)));
+        p.Children.Add(Line("Roblox folder", "Roblox needs about 1 GB.", Ui.Across(path, Ui.Button("Browse", () => LaunchPage.Browse(SetRoot)), Ui.Button("Default", () => SetRoot(null)))));
         p.Children.Add(Line("Roblox shortcut", "On the desktop. Starts Roblox with the icon you picked.", Switch(_robloxShortcut, v => _robloxShortcut = v)));
         p.Children.Add(Line("Blimpstrap shortcut", "On the desktop. Opens these settings.", Switch(_appShortcut, v => _appShortcut = v)));
         p.Children.Add(Line("Also in the Start menu", "Adds the same shortcuts there.", Switch(_startMenu, v => _startMenu = v)));
@@ -210,7 +214,7 @@ public class SetupWindow : Window
 
     private FrameworkElement Ready()
     {
-        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Blimpstrap the default, and make more shortcuts.");
+        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Blimpstrap the default. More shortcuts are under Shortcuts.");
         return p;
     }
 

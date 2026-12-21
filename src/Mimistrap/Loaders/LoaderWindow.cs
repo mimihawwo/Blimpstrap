@@ -6,10 +6,10 @@ using Mimistrap.Core;
 namespace Mimistrap.Loaders;
 
 /// <summary>What a launch window needs to know. Built from settings, also from unsaved ones for previews.</summary>
-public record LoaderOptions(string Title, ImageSource Icon, bool Spin, bool ShowBuild = false)
+public record LoaderOptions(string Title, ImageSource Icon, bool Spin, bool ShowBuild = false, string SkyColors = "dusk")
 {
     public static LoaderOptions From(Settings s) =>
-        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild);
+        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild, s.SkyColors);
 }
 
 /// <summary>
@@ -61,7 +61,7 @@ public record LoaderStyle(string Id, string Name, string Era, Func<LoaderOptions
 
 public static partial class LoaderCatalog
 {
-    public static LoaderStyle Get(string id) => All.FirstOrDefault(s => s.Id == id) ?? All[0];
+    public static LoaderStyle Get(string id) => All.FirstOrDefault(s => s.Id == id) ?? All.First(s => s.Id == "classic-light");
 
     /// <summary>Roblox calls its normal release channel LIVE; players know it as production.</summary>
     public static string ChannelName(string channel) => channel.Equals("LIVE", StringComparison.OrdinalIgnoreCase) ? "production" : channel;

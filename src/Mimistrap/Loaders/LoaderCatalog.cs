@@ -4,6 +4,7 @@ public static partial class LoaderCatalog
 {
     public static IReadOnlyList<LoaderStyle> All { get; } = new LoaderStyle[]
     {
+        new("sky", "Blimp sky", "Blimpstrap", o => new SkyLoader(o)),
         new("classic-light", "Classic white", "2014–2025", o => new ClassicLoader(o, dark: false)),
         new("classic-dark", "Classic dark", "2014–2025", o => new ClassicLoader(o, dark: true)),
         new("black", "Black", "~2025", o => new BlackLoader(o)),

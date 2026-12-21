@@ -12,15 +12,16 @@ public class AboutPage : SettingsPage
 
     public AboutPage(Settings settings) : base(settings, "", header: false)
     {
-        Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}"));
+        Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}", settings.SkyColors));
 
         Section("New in this version");
         foreach (var (glyph, group, title, text) in new[]
         {
-            ("\uE706", "Mods", "RoShade is back", "Eight presets and the dark blue menu, in one click on the ReShade page."),
-            ("\uE768", "Play", "More when you launch", "Programs that open with Roblox, priority, and your own install folder during setup."),
-            ("\uE7C1", "Game", "FastFlag profiles", "Save sets of flags and switch between them."),
-            ("\uE790", "Look", "A new look", "Blimp colours, animations and this page. Click the blimp."),
+            ("\uE71B", "Play", "Shortcuts with one switch", "On the desktop, in the Start menu, or straight into a game with its own picture."),
+            ("\uE790", "Look", "Blimp sky", "This sky as a launch window, in seven colours. Pick it under Launch window."),
+            ("\uE8D2", "Mods", "Any font in Roblox", "See a sample first, then use a font from your PC or your own file."),
+            ("\uE9E9", "Game", "Roblox settings", "Frame rate limit, volume, mouse, text size and more, without starting a game."),
+            ("\uE74D", "App", "Install and uninstall", "Blimpstrap is in Windows' list of apps now, and leaves cleanly."),
         })
         {
             var badge = Look.Badge(glyph, group, 34);
@@ -33,7 +34,7 @@ public class AboutPage : SettingsPage
 
         Section("Thanks to", "Blimpstrap uses work from these projects.");
         void Credit(string name, string what, string url) => Row(name, what, Ui.Button("Open", () => Ui.Open(url)), "credits licence license");
-        Credit("Bloxstrap and Fishstrap", "Old icons, cursors, sounds and the idea of it all (MIT licence).", "https://github.com/bloxstraplabs/bloxstrap");
+        Credit("Bloxstrap and Fishstrap", "Old icons, cursors, sounds, how Roblox's own settings work, and the idea of it all (MIT licence).", "https://github.com/bloxstraplabs/bloxstrap");
         Credit("Unishade", "Draws ReShade over the game (MIT licence).", "https://github.com/" + Shaders.Repo);
         Credit("ReShade", "Runs the effects (BSD 3-Clause licence).", "https://github.com/crosire/reshade");
         Credit("Fleasion", "Swaps game files while you play (GPL-3.0). A separate program.", "https://github.com/" + Fleasion.Repo);

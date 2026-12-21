@@ -182,4 +182,109 @@ public sealed class ExtrasTests : IDisposable
         var s = Settings.Parse("{\"DiscordMode\":\"Off\",\"Priority\":\"Realtime\",\"Programs\":[null,{\"Path\":\"\"},{\"Path\":\"a.exe\",\"Arguments\":null}],\"FlagProfiles\":null}");
         Assert.Equal(("Normal", 1, "", 0), (s.Priority, s.Programs.Count, s.Programs[0].Arguments, s.FlagProfiles.Count));
     }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void Install_and_uninstall_touch_only_our_own_things(bool everything)
+    {
+        var oldDesktop = Shortcuts.Desktop; var oldStart = Shortcuts.StartMenu; var oldKey = Installation.RegistryKey; var oldBase = Paths.Base;
+        var dir = Directory.CreateTempSubdirectory("mimi").FullName;
+        string In(string name) => Directory.CreateDirectory(Path.Combine(dir, name)).FullName;
+        try
+        {
+            Paths.Base = In("base"); Paths.RobloxRoot = In("games");
+            Shortcuts.Desktop = In("desktop"); Shortcuts.StartMenu = In("start");
+            Installation.RegistryKey = @"Software\BlimpstrapTest-" + Guid.NewGuid().ToString("N");
+            Paths.EnsureCreated();
+            var from = In("download");
+            foreach (var f in new[] { "Blimpstrap.exe", "Blimpstrap.dll", "DiscordRPC.dll", "holiday.jpg" }) File.WriteAllText(Path.Combine(from, f), "x");
+            // made before installing, so it points at the program that runs now
+            var link = Shortcuts.Create(Shortcuts.Desktop, "Roblox", "-player", "x.ico");
+            Assert.Throws<IOException>(() => Shortcuts.Create(Shortcuts.Desktop, "Roblox", "", "x.ico"));
+
+            Installation.Install(from);
+            Assert.True(Installation.IsInstalled);
+            Assert.False(File.Exists(Path.Combine(Paths.App, "holiday.jpg")));
+            using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Installation.RegistryKey))
+                Assert.Equal($"\"{Paths.InstalledExe}\" --uninstall", key!.GetValue("UninstallString"));
+            Assert.Equal("-player", Shortcuts.Ours().Single().Arguments);
+
+            // things that belong to someone else, next to ours
+            File.WriteAllText(Path.Combine(Shortcuts.Desktop, "Other.lnk"), "");
+            File.WriteAllText(Path.Combine(Paths.RobloxRoot!, "mine.txt"), "");
+            Directory.CreateDirectory(Path.Combine(Paths.Versions, "version-1"));
+            File.WriteAllText(Paths.SettingsFile, "{}");
+            File.WriteAllText(Path.Combine(Paths.Modifications, "a.png"), "");
+
+            Assert.Empty(Installation.Uninstall(everything));
+            Assert.False(File.Exists(link));
+            Assert.True(File.Exists(Path.Combine(Shortcuts.Desktop, "Other.lnk")));
+            Assert.True(File.Exists(Path.Combine(dir, "games", "mine.txt")));
+            Assert.False(Directory.Exists(Path.Combine(dir, "games", "Mimistrap")));
+            Assert.Equal(!everything, File.Exists(Paths.SettingsFile));
+            Assert.Equal(!everything, File.Exists(Path.Combine(Paths.Modifications, "a.png")));
+            Assert.Null(Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Installation.RegistryKey));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Installation.RegistryKey, false);
+            (Shortcuts.Desktop, Shortcuts.StartMenu, Installation.RegistryKey, Paths.Base, Paths.RobloxRoot) = (oldDesktop, oldStart, oldKey, oldBase, null);
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void Link_commands_and_installed_fonts_are_read()
+    {
+        Assert.Equal(@"C:\Games\a b\Fishstrap.exe", ProtocolHandler.Program("\"C:\\Games\\a b\\Fishstrap.exe\" -player \"%1\""));
+        Assert.Equal(@"C:\x.exe", ProtocolHandler.Program(@"C:\x.exe %1"));
+        Assert.Null(ProtocolHandler.Program(""));
+        var arial = InstalledFonts.GetAsync().Result.First(f => f.Name == "Arial");
+        Assert.True(File.Exists(arial.File));
+        Assert.NotNull(InstalledFonts.FromFile(arial.File));
+    }
+
+    [Fact]
+    public void Roblox_settings_change_one_value_and_keep_the_rest()
+    {
+        var old = RobloxSettings.Folder;
+        RobloxSettings.Folder = Path.Combine(_dir, "Roblox");
+        try
+        {
+            // no file yet: defaults are shown, and the first change makes a file with only that value
+            Assert.Equal("-1", RobloxSettings.Load().Get(RobloxSettings.FrameRate));
+            RobloxSettings.Set(RobloxSettings.FrameRate, "144");
+            Assert.EndsWith("GlobalBasicSettings_13.xml", RobloxSettings.FilePath);
+            Assert.Equal("144", RobloxSettings.Load().Get(RobloxSettings.FrameRate));
+            Assert.DoesNotContain("SavedQualityLevel", File.ReadAllText(RobloxSettings.FilePath));
+            Assert.False(RobloxSettings.HasBackup);
+
+            // the highest number is the one Roblox uses; Studio's file is not ours
+            const string original = "<roblox version=\"4\">\n\t<Item class=\"UserGameSettings\" referent=\"R\">\n\t\t<Properties>\n\t\t\t<int name=\"FramerateCap\">60</int>\n\t\t\t<string name=\"Other\">a &amp; b</string>\n\t\t</Properties>\n\t</Item>\n</roblox>";
+            var file = Path.Combine(RobloxSettings.Folder, "GlobalBasicSettings_14.xml");
+            File.WriteAllText(file, original);
+            File.WriteAllText(Path.Combine(RobloxSettings.Folder, "GlobalBasicSettings_99_Studio.xml"), "x");
+            RobloxSettings.Locked = true;
+            RobloxSettings.Set(RobloxSettings.FrameRate, "0"); // would break Roblox's renderer
+            RobloxSettings.Set(RobloxSettings.Volume, 0.35);
+            RobloxSettings.Set(RobloxSettings.ReducedMotion, true);
+            var now = RobloxSettings.Load();
+            Assert.Equal("-1", now.Get(RobloxSettings.FrameRate));
+            Assert.Equal(0.35, now.Number(RobloxSettings.Volume));
+            Assert.True(now.On(RobloxSettings.ReducedMotion));
+            Assert.True(RobloxSettings.Locked);
+            Assert.Contains("\t\t\t<string name=\"Other\">a &amp; b</string>", File.ReadAllText(file));
+            Assert.Equal(3, Directory.GetFiles(RobloxSettings.Folder).Length); // no leftovers
+
+            RobloxSettings.RestoreOriginal();
+            Assert.Equal(original, File.ReadAllText(file));
+            Assert.True(RobloxSettings.Locked);
+            RobloxSettings.Locked = false;
+
+            // a file in another shape is left alone
+            File.WriteAllText(file, "<roblox/>");
+            Assert.Throws<InvalidDataException>(() => RobloxSettings.Set(RobloxSettings.Volume, 1));
+            Assert.Equal("<roblox/>", File.ReadAllText(file));
+        }
+        finally { RobloxSettings.Folder = old; }
+    }
 }

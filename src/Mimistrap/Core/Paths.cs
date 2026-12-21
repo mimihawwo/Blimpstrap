@@ -29,7 +29,14 @@ public static class Paths
     public static string RobloxLogs => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs");
 
-    public static string Executable => Environment.ProcessPath!;
+    /// <summary>The installed program. See <see cref="Installation"/>.</summary>
+    public static string App => Path.Combine(Base, "App");
+    public static string InstalledExe => Path.Combine(App, "Blimpstrap.exe");
+    /// <summary>What shortcuts and links should open: the installed program, or this one while it isn't installed.</summary>
+    public static string Executable => File.Exists(InstalledExe) ? InstalledExe : Environment.ProcessPath!;
+
+    public static bool Same(string? a, string? b) => !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b)
+        && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
 
     public static void EnsureCreated()
     {

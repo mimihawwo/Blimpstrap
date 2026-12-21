@@ -12,12 +12,14 @@ public class LaunchPage : SettingsPage
     public override string Group => "Play";
     public override string Glyph => "\uE768";
 
-    private readonly SettingRow _version, _links;
+    private readonly SettingRow _version, _links, _notInstalled;
     private readonly Button _check;
     private readonly StackPanel _programs = new();
 
     public LaunchPage(Settings settings) : base(settings, "Install, update and start Roblox.")
     {
+        _notInstalled = Row("Blimpstrap isn't installed yet", "Install it to find it in the Start menu and in Windows' list of apps, where you can also uninstall it.",
+            Ui.Button("Install Blimpstrap", () => GeneralPage.InstallHere(this), accent: true), "uninstall setup");
         Section("Roblox");
         _version = Row("Roblox Player", "", Ui.Across(_check = Ui.Button("Check for updates", CheckUpdate), Ui.Button("Repair", Repair)), "install update repair version");
         _links = Row("Website links", "", Ui.Button("Make default", Register), "default launcher protocol play button browser");
@@ -38,13 +40,6 @@ public class LaunchPage : SettingsPage
         Add(_programs);
         ShowPrograms();
 
-        Section("Shortcuts", "Nothing is added until you press a button. Each shortcut keeps its own name and icon.");
-        ShortcutRow("Launch Roblox", "Opens the Roblox app without the website.", "Roblox", () => "-player", null);
-        var game = new TextBox { Width = 230 };
-        ShortcutRow("Launch a game", "Paste a roblox.com game link or a place ID. Private server codes are not saved.", "My game",
-            () => Core.Shortcuts.ParsePlaceId(game.Text) is { } id ? $"\"{Core.Shortcuts.GameUri(id)}\"" : throw new ArgumentException("That is not a Roblox game link or place ID."), game);
-        ShortcutRow("Blimpstrap settings", "Opens this window.", "Blimpstrap", () => "", null, "mimistrap");
-
         Section("Install location");
         var path = new TextBox { Width = 330, IsReadOnly = true, Text = Paths.Versions };
         void SetRoot(string? root)
@@ -58,6 +53,7 @@ public class LaunchPage : SettingsPage
 
     public override void OnShown()
     {
+        _notInstalled.Visibility = Installation.IsInstalled ? Visibility.Collapsed : Visibility.Visible;
         var state = State.Load();
         _version.Description = state.InstalledVersion is { } v && state.InstalledVersionGuid is { } id && RobloxDeployment.IsInstalled(id) ? $"Installed: {v}" : "Not installed yet. It installs on the first launch.";
         var ours = ProtocolHandler.IsRegistered();
@@ -144,33 +140,6 @@ public class LaunchPage : SettingsPage
         }
         catch (Exception ex) { Ui.Warn($"Blimpstrap can't write to that folder:\n\n{ex.Message}"); }
     }
-
-    private void ShortcutRow(string title, string description, string name, Func<string> args, TextBox? extra, string icon = "late-2015")
-    {
-        var nameBox = new TextBox { Width = 130, Text = name };
-        System.Windows.Automation.AutomationProperties.SetName(nameBox, $"{title}: shortcut name");
-        var icons = IconPicker.Create(icon, null, out var selected);
-        var place = new ComboBox { ItemsSource = new[] { "Desktop", "Start menu" }, SelectedIndex = 0, MinWidth = 112 };
-        System.Windows.Automation.AutomationProperties.SetName(place, $"{title}: where");
-        var create = Ui.Button("Create", () =>
-        {
-            try
-            {
-                var (id, custom) = selected();
-                var file = Core.Shortcuts.Create(place.SelectedIndex == 0 ? Core.Shortcuts.Desktop : Core.Shortcuts.StartMenu,
-                    nameBox.Text, args(), IconLibrary.IcoFile(id, custom));
-                MessageBox.Show($"Created \"{Path.GetFileNameWithoutExtension(file)}\".", "Blimpstrap");
-            }
-            catch (Exception ex) { Ui.Warn(ex.Message); }
-        });
-        var controls = Ui.Across(nameBox, icons, place, create);
-        if (extra is null) { Row(title, description, controls, "shortcut icon desktop start menu"); return; }
-        System.Windows.Automation.AutomationProperties.SetName(extra, $"{title}: link or place ID");
-        extra.HorizontalAlignment = HorizontalAlignment.Stretch;
-        extra.Width = double.NaN;
-        extra.Margin = new Thickness(0, 0, 0, 8);
-        Row(title, description, new StackPanel { Children = { extra, controls } }, "shortcut icon desktop start menu place game experience");
-    }
 }
 
 /// <summary>Icon drop-down with thumbnails.</summary>
@@ -213,7 +182,12 @@ public static class IconPicker
             last = combo.SelectedIndex;
             changed?.Invoke(pick, custom);
         };
+        combo.Tag = new Action<string, string?>((i, path) => { if (i == "custom") custom = path; last = Index(i); combo.SelectedIndex = last; });
         selected = () => (((Item)combo.SelectedItem).Id, custom);
         return combo;
     }
+
+    /// <summary>Shows an icon that is already in use, without reporting it as a change.</summary>
+    public static void Select(ComboBox picker, string id, string? path) =>
+        ((Action<string, string?>)picker.Tag)(IconLibrary.All.Any(i => i.Id == id) ? id : "custom", path);
 }

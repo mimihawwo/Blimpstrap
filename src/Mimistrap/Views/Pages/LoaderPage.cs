@@ -16,6 +16,8 @@ public class LoaderPage : SettingsPage
         Choice("Style", "The era each look comes from is in brackets.",
             LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")),
             () => Settings.LoaderStyle, v => Settings.LoaderStyle = v, "bootstrapper loader legacy classic year");
+        Choice("Sky colours", "For the Blimp sky style, the opening scene and the About page.", Sky.Palettes.Select(p => (p.Id, p.Name)),
+            () => Settings.SkyColors, v => Settings.SkyColors = v, "gradient background color blimp");
         Row("Icon", "Also used in the title bar and taskbar.",
             IconPicker.Create(Settings.LoaderIcon, Settings.LoaderIconPath, out _, (id, path) => { Settings.LoaderIcon = id; Settings.LoaderIconPath = path; }), "logo bootstrapper");
         Input("Title", "The name on the launch window.", () => Settings.LoaderTitle, v => Settings.LoaderTitle = v, 190, "name identity");

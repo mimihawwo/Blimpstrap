@@ -31,8 +31,9 @@ public class ClassicPage : PresetPage
             [("old", "Old")], null, "footsteps jump walk swim");
 
         Section("Text");
-        Pick("Font", "Your font replaces every Roblox font. Fonts that a game uploaded itself stay.", ModPresets.Font,
-            [], "Fonts (*.ttf;*.otf)|*.ttf;*.otf", "typeface ttf otf");
+        var font = new FontPicker(Settings.Mods);
+        Row("Font", "Replaces every Roblox font. Fonts that a game uploaded itself stay.", font, "typeface ttf otf installed preview custom");
+        Refresh += font.Refresh;
         Pick("Emoji", "The Windows sets are downloaded once, from GitHub.", ModPresets.Emoji,
             [("windows11.ttf", "Windows 11"), ("windows10.ttf", "Windows 10"), ("windows8.ttf", "Windows 8")], "Fonts (*.ttf)|*.ttf", "emoticon smiley");
 

@@ -11,6 +11,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [-] Lighting choice, no player shadows, no post-processing: the flags are gone from Roblox
 - [x] FastFlags: import file, paste, export, search, undo, status per flag, read from other launchers
 - [~] Several Roblox windows
+- [~] Roblox's own settings (frame rate limit, quality, volume, mouse, text size and more), with lock and undo. Tested on files, not yet seen in Roblox
 - [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Classic Roblox: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
 - [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it and a fix is coming
 - [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
@@ -20,6 +21,9 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 
 ## 2. Look and feel
 - [x] New settings app: pages, search, native window, light and dark. Own colours, animations and an About page
+- [x] Opening scene, and the same sky as a launch window with seven colour sets
+- [~] Borderless fullscreen
+- [x] Font: sample text, installed fonts or your own file
 - [x] Eight launch window styles by era, with preview (built by GPT-6.3 Astra; the 2008 one is an approximation)
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window
@@ -27,7 +31,8 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] First-run setup with live preview, install folder and shortcuts
 
 ## 3. Everyday
-- [x] Shortcuts with own name and icon, also straight into a game
+- [x] Install, update and uninstall like any Windows program
+- [x] Shortcuts with own name and icon, one switch each, also straight into a game
 - [x] Install folder of your choice, repair
 - [~] Discord: off, Roblox or Blimpstrap badge, with preview
 - [~] Recent games

@@ -92,13 +92,15 @@ public class Sky : Grid
     /// <summary>Settable, so any hour can be looked at.</summary>
     public static Func<double> Hour { get; set; } = () => DateTime.Now.TimeOfDay.TotalHours;
 
-    private readonly double _width, _height, _size;
+    private double _width, _height;
+    private readonly double _size;
+    private readonly List<(UIElement What, double X, double Y, double Up)> _places = new(); // as parts of the sky, for another size
     private readonly GradientStop[] _stops = Enumerable.Range(0, 4).Select(i => new GradientStop(Colors.Black, i / 3.0)).ToArray();
     private readonly Canvas _stars = new() { CacheMode = new BitmapCache(1.5) };
     private readonly Canvas _sun = new() { CacheMode = new BitmapCache(1.5) }, _moon = new() { CacheMode = new BitmapCache(1.5) };
     private readonly SolidColorBrush _lines = new();
     private readonly List<(GradientStop Stop, double Strength)> _shades = new();
-    private readonly List<(TranslateTransform Move, double X, double Speed)> _clouds = new();
+    private readonly List<(TranslateTransform Move, double X, double Seconds)> _clouds = new();
     private readonly Airship _airship;
     private readonly TranslateTransform _move = new();
     private readonly RotateTransform _tilt = new();
@@ -138,7 +140,8 @@ public class Sky : Grid
         {
             var star = new Ellipse { Width = 1 + random.NextDouble() * 1.8, Fill = Brushes.White, Opacity = 0.2 + random.NextDouble() * 0.6 };
             star.Height = star.Width;
-            Put(_stars, star, random.NextDouble() * width, random.NextDouble() * height * 0.5);
+            _stars.Children.Add(star);
+            _places.Add((star, random.NextDouble(), random.NextDouble() * 0.5, 0));
         }
         back.Children.Add(_stars);
 
@@ -160,16 +163,16 @@ public class Sky : Grid
                 Fill = Brushes.White, Opacity = Cloud, LayoutTransform = new ScaleTransform(size * 1.3, size * 1.3),
                 RenderTransform = drift, CacheMode = new BitmapCache(1.5), // moving a finished picture is cheap
             };
-            Put(back, cloud, 0, fy * height - 16 * size * 1.3); // its top is 16 lower inside the shape, or it would be cut off
-            _clouds.Add((drift, fx * width, (width + 230) / seconds));
+            back.Children.Add(cloud);
+            _places.Add((cloud, 0, fy, 16 * size * 1.3)); // its top is 16 lower inside the shape, or it would be cut off
+            _clouds.Add((drift, fx, seconds));
         }
         Children.Add(back);
 
         _airship = new Airship(blimp, _lines) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { _tilt, _distance, _move } } };
         Blimp = new Grid { Children = { _airship }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Children.Add(Blimp);
-        Paint();
-        Pose();
+        Resize(width, height);
 
         Look.WhileActive(this, on =>
         {
@@ -194,6 +197,19 @@ public class Sky : Grid
         Children.Insert(1, shade);
         Paint();
         return shade;
+    }
+
+    /// <summary>Spreads the sky over another size. Stars, clouds and the blimp keep theirs.</summary>
+    public void Resize(double width, double height)
+    {
+        (_width, _height) = (width, height);
+        foreach (var (what, x, y, up) in _places)
+        {
+            Canvas.SetLeft(what, x * width);
+            Canvas.SetTop(what, y * height - up);
+        }
+        Paint();
+        Pose();
     }
 
     private static void Put(Canvas on, UIElement e, double x, double y)
@@ -224,7 +240,7 @@ public class Sky : Grid
     public void Pose()
     {
         const double lead = 200;
-        foreach (var (move, x, speed) in _clouds) move.X = (x + lead + _drift * speed) % (_width + lead + 30) - lead;
+        foreach (var (move, x, seconds) in _clouds) move.X = (x * _width + lead + _drift * (_width + lead + 30) / seconds) % (_width + lead + 30) - lead;
         _airship.Pose(Heading, _turns);
         _move.X = Away;
         _move.Y = -_size * (0.035 * Math.Sin(_age * 1.2) + 0.2 * Far);
@@ -286,22 +302,33 @@ public static class OpeningScene
     {
         var sky = new Sky(window.Width, window.Height, palette, 230, always: true) { Power = 0.5 };
         sky.Shade(0.15, 0.62);
-        var fly = arrive ? new TranslateTransform(-window.Width * 0.75, 40) : new TranslateTransform();
+        var fly = new TranslateTransform();
         sky.Blimp.RenderTransform = fly;
-        sky.Blimp.Margin = new Thickness(0, 0, 0, 130);
         var name = new TextBlock
         {
-            Text = "Blimpstrap", FontSize = 46, FontWeight = FontWeights.Bold, Foreground = Brushes.White, Opacity = 0,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 170, 0, 0),
+            Text = "Blimpstrap", FontSize = 46, FontWeight = FontWeights.Bold, Foreground = Brushes.White, Opacity = Look.Moves ? 0 : 1,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         sky.Children.Add(name);
-        // the scene is made for the normal size and grows when the window fills the screen
-        (sky.Width, sky.Height) = (window.Width, window.Height);
-        var stage = new Viewbox { Child = sky, Stretch = Stretch.UniformToFill };
-        Grid.SetRowSpan(stage, 9);
-        Grid.SetColumnSpan(stage, 9);
-        Panel.SetZIndex(stage, 100);
-        over.Children.Add(stage);
+        Grid.SetRowSpan(sky, 9);
+        Grid.SetColumnSpan(sky, 9);
+        Panel.SetZIndex(sky, 100);
+        double wide = 0;
+        void Fit(double width, double height)
+        {
+            if (width <= 0 || height <= 0) return;
+            wide = width;
+            sky.Resize(width, height);
+            // the sky gets more room on a large window, the blimp and the name only grow a little
+            double grow = Math.Clamp(Math.Min(width / 1080, height / 770), 0.7, 1.25);
+            sky.Blimp.LayoutTransform = name.LayoutTransform = new ScaleTransform(grow, grow);
+            sky.Blimp.Margin = new Thickness(0, 0, 0, 130 * grow);
+            name.Margin = new Thickness(0, 170 * grow, 0, 0);
+        }
+        Fit(window.Width, window.Height);
+        sky.SizeChanged += (_, e) => Fit(e.NewSize.Width, e.NewSize.Height); // a maximized window only knows its size once it is open
+        if (arrive) sky.Blimp.Opacity = 0; // until it is outside of the window's real size
+        over.Children.Add(sky);
 
         bool leaving = false;
         void Leave()
@@ -311,9 +338,9 @@ public static class OpeningScene
             sky.IsHitTestVisible = false;
             var time = TimeSpan.FromMilliseconds(380);
             var fade = new DoubleAnimation(1, 0, time);
-            fade.Completed += (_, _) => over.Children.Remove(stage);
+            fade.Completed += (_, _) => over.Children.Remove(sky);
             sky.BeginAnimation(UIElement.OpacityProperty, fade);
-            fly.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(window.Width * 0.8, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+            fly.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(wide * 0.8, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
         }
         sky.MouseDown += (_, _) => Leave();
         window.PreviewKeyDown += (_, _) => Leave();
@@ -322,6 +349,8 @@ public static class OpeningScene
             var time = TimeSpan.FromMilliseconds(950);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             if (!arrive) { Look.Later(250, Leave); return; }
+            sky.Blimp.Opacity = 1;
+            (fly.X, fly.Y) = (-wide * 0.5 - 230, 40);
             fly.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, time) { EasingFunction = ease });
             fly.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, time) { EasingFunction = ease });
             Look.Enter(name, 0, 16, 300, 450);

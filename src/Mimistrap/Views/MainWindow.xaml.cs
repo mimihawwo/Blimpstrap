@@ -17,7 +17,8 @@ public partial class MainWindow : Window
     private string _savedJson;
 
     /// <param name="fromSetup">The setup hands over: its sky covers this window for a moment.</param>
-    public MainWindow(Settings settings, string? page = null, bool fromSetup = false)
+    /// <param name="updated">Just updated: starts on the changelog.</param>
+    public MainWindow(Settings settings, string? page = null, bool fromSetup = false, bool updated = false)
     {
         _settings = settings;
         _savedJson = settings.ToJson();
@@ -40,7 +41,9 @@ public partial class MainWindow : Window
             if (Nav.Items.Count > 0) Nav.Items.Add(NavLine());
             foreach (var p in group.Where(p => p.ParentPage is null)) Nav.Items.Add(NavItem(p));
         }
-        Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
+        Select(_pages.Find(p => p.Title.Equals(updated ? "Changelog" : page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
+
+        if (updated) StatusText.Text = $"Blimpstrap was updated to {VersionText.Text[1..]}.";
 
         ShowPicture();
         Chrome.Attach(this);

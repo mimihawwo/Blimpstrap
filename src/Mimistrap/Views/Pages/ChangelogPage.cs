@@ -13,6 +13,12 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.10.1",
+        [
+            "Opening a newer Blimpstrap asks to update the installed one, shows what is new, and then continues in the updated one.",
+            "An update never replaces only half of the files when Blimpstrap is still open.",
+            "The opening scene fits a maximized window instead of being blown up.",
+        ]),
         ("0.10.0",
         [
             "Roblox versions: install older builds back to April 2024 from a list, by name or by link, and choose which one every shortcut and Play button starts.",

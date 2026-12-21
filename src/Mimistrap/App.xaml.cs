@@ -42,7 +42,14 @@ public partial class App : Application
         }
         else
         {
-            Installation.UpdateIfNewer();
+            if (Installation.OlderInstalled() is { } older)
+            {
+                var update = Ui.InFront(new UpdateWindow(older));
+                update.ShowDialog();
+                if (update.Updated) { System.Diagnostics.Process.Start(Paths.InstalledExe, "--updated").Dispose(); Shutdown(); return; }
+                if (!update.GoOn) { Shutdown(); return; }
+            }
+            else Installation.RefreshSameVersion();
             if (!TermsWindow.Ask(settings)) { Shutdown(); return; }
             if (!settings.SetupDone || arg == "--setup")
             {
@@ -53,7 +60,7 @@ public partial class App : Application
                 return;
             }
             // naming a page skips the opening scene
-            Ui.InFront(new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null)).Show();
+            Ui.InFront(new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null, updated: arg == "--updated")).Show();
         }
     }
 

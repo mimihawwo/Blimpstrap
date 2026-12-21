@@ -59,6 +59,15 @@ public sealed class VersionsTests100 : IDisposable
     }
 
     [Fact]
+    public void An_update_shows_only_what_is_new()
+    {
+        var all = Mimistrap.Views.Pages.ChangelogPage.Versions;
+        Assert.Equal(Installation.Mine.ToString(3), all[0].Version);
+        Assert.Equal(["0.10.1", "0.10.0"], Mimistrap.Views.UpdateWindow.News(new Version(0, 9, 1, 0)).Select(v => v.Version));
+        Assert.Empty(Mimistrap.Views.UpdateWindow.News(Installation.Mine));
+    }
+
+    [Fact]
     public void Remove_leaves_what_blimpstrap_did_not_install()
     {
         var a = Put(A);

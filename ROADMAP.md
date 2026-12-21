@@ -30,7 +30,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] Opening scene, and the same sky as a launch window with seven colour sets
 - [~] Borderless fullscreen
 - [x] Font: sample text, installed fonts or your own file
-- [x] Eight launch window styles by era, with preview (built by GPT-6.3 Astra; the 2008 one is an approximation)
+- [x] Eight launch window styles by era, with preview (the 2008 one is an approximation)
 - [x] Old menu fonts without Fleasion; older Home screen with it (not tried in a running client yet)
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window
@@ -38,7 +38,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] First-run setup: terms, animation, live preview, one folder for everything, "Install and play" or "Install and configure"
 
 ## 3. Everyday
-- [x] Install, update and uninstall like any Windows program
+- [x] Install, update (opening a newer copy asks) and uninstall like any Windows program
 - [x] Shortcuts with own name and icon, one switch each, also straight into a game
 - [x] Install folder of your choice, repair
 - [~] Roblox versions: install builds back to April 2024, choose the default one. Not yet tried whether Roblox lets an old one join games
@@ -57,7 +57,7 @@ Everything marked `[~]`, plus: cancel during install, a slow teleport with "Clos
 - [ ] Play time per game
 - [ ] "Join server" button on Discord: needs log lines that prove a server is public
 - [ ] Roblox Studio: own install and shortcut
-- [ ] Update notice for Blimpstrap itself (needs a place to publish releases)
+- [ ] Blimpstrap finds its own updates online (needs the GitHub page)
 
 ## Left out on purpose
 Autostart, tray, analytics, shop, hosted mod browser, clients older than Roblox still offers, Snap Tap, packet and driver tuning,

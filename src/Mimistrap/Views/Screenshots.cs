@@ -48,6 +48,23 @@ public static class Screenshots
         await Settle(300);
         Save((FrameworkElement)uninstall.Content, Path.Combine(folder, "uninstall.png"), theme);
         uninstall.Hide();
+        var update = new UpdateWindow(new Version(0, 9, 1)) { ShowActivated = false };
+        Away(update).Show();
+        await Settle(300);
+        Save((FrameworkElement)update.Content, Path.Combine(folder, "update.png"), theme);
+        update.Hide();
+        foreach (var (w, h) in new[] { (1080.0, 770.0), (1920.0, 1032.0) }) // the normal window, and a full screen
+        {
+            var ground = new System.Windows.Controls.Grid { Width = w, Height = h };
+            var opening = new Window { Content = ground, SizeToContent = SizeToContent.WidthAndHeight, Width = 1080, Height = 770, ShowActivated = false };
+            OpeningScene.Play(ground, opening, "dusk");
+            Away(opening).Show();
+            await Settle(350);
+            Save(ground, Path.Combine(folder, $"opening-{w}-a.png"), "Dark");
+            await Settle(900);
+            Save(ground, Path.Combine(folder, $"opening-{w}-b.png"), "Dark");
+            opening.Hide();
+        }
         var setup = new SetupWindow(new Settings()) { ShowActivated = false };
         Away(setup).Show();
         for (int i = 0; i < setup.PageCount; i++)

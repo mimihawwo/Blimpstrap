@@ -277,6 +277,19 @@ public sealed class ExtrasTests : IDisposable
             Paths.RobloxRoot = Path.Combine(dir, "games");
             Installation.Install(from);
 
+            // an update while one of the files is open changes nothing, also not the files before it
+            foreach (var f in new[] { "Blimpstrap.exe", "Blimpstrap.dll", "DiscordRPC.dll" }) File.WriteAllText(Path.Combine(from, f), "new");
+            using (File.Open(Path.Combine(Paths.App, "DiscordRPC.dll"), FileMode.Open, FileAccess.Read, FileShare.Read)) Assert.ThrowsAny<IOException>(() => Installation.Install(from));
+            Assert.All(Directory.GetFiles(Paths.App), f => Assert.Equal("x", File.ReadAllText(f)));
+            Installation.Install(from);
+            Assert.All(Directory.GetFiles(Paths.App), f => Assert.Equal("new", File.ReadAllText(f)));
+            // BLIMP_OLDEXE: a real older Blimpstrap.exe
+            if (Environment.GetEnvironmentVariable("BLIMP_OLDEXE") is { Length: > 0 } older)
+            {
+                File.Copy(older, Paths.InstalledExe, true);
+                Assert.Equal("0.10.0", Installation.OlderInstalled()?.ToString(3));
+            }
+
             // things that belong to someone else, next to ours
             File.WriteAllText(Path.Combine(Shortcuts.Desktop, "Other.lnk"), "");
             File.WriteAllText(Path.Combine(Paths.RobloxRoot!, "mine.txt"), "");

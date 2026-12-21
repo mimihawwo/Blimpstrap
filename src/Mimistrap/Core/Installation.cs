@@ -27,6 +27,8 @@ public static class Installation
         if (!Paths.Same(source, target))
         {
             Directory.CreateDirectory(target);
+            foreach (var file in ProgramFiles(source)) // before anything changes, so a copy that is open is never half replaced
+                if (File.Exists(Path.Combine(target, Path.GetFileName(file)))) File.Open(Path.Combine(target, Path.GetFileName(file)), FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
             foreach (var file in ProgramFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
         }
         Paths.AppFolder = target;
@@ -89,15 +91,39 @@ public static class Installation
     private static IEnumerable<string> ProgramFiles(string folder) => Directory.GetFiles(folder)
         .Where(f => Path.GetFileName(f) is var n && (n.StartsWith("Blimpstrap.", StringComparison.OrdinalIgnoreCase) || n is "DiscordRPC.dll" or "Newtonsoft.Json.dll"));
 
-    /// <summary>Starting a newer copy from somewhere else brings the installed one up to date.</summary>
-    public static void UpdateIfNewer()
+    public static Version Mine => typeof(Installation).Assembly.GetName().Version!;
+    private static Version Of(string exe) => Version.TryParse(FileVersionInfo.GetVersionInfo(exe).FileVersion, out var v) ? v : new Version();
+
+    /// <summary>The installed version when it is older than this program, otherwise null.</summary>
+    public static Version? OlderInstalled() => IsInstalled && !RunsInstalled && Of(Paths.InstalledExe) is var there && there < Mine ? there : null;
+
+    /// <summary>Asks open windows of the installed program to close, which may let the user save first. False while one stays open.</summary>
+    public static async Task<bool> CloseInstalledAsync(TimeSpan wait)
+    {
+        var open = Process.GetProcessesByName("Blimpstrap").Where(p =>
+        {
+            try { return p.Id != Environment.ProcessId && Paths.Same(p.MainModule?.FileName, Paths.InstalledExe); }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        }).ToList();
+        try
+        {
+            foreach (var p in open) p.CloseMainWindow();
+            using var limit = new CancellationTokenSource(wait);
+            foreach (var p in open) await p.WaitForExitAsync(limit.Token);
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        finally { foreach (var p in open) p.Dispose(); }
+    }
+
+    /// <summary>The same version built again also replaces the installed one, without asking. See <see cref="Views.UpdateWindow"/> for a new version.</summary>
+    public static void RefreshSameVersion()
     {
         if (!IsInstalled || RunsInstalled) return;
         try
         {
             var mine = Path.GetDirectoryName(Environment.ProcessPath)!;
-            static Version Of(string exe) => Version.TryParse(FileVersionInfo.GetVersionInfo(exe).FileVersion, out var v) ? v : new Version();
-            if (Of(Environment.ProcessPath!) < Of(Paths.InstalledExe)) return;
+            if (Of(Environment.ProcessPath!) != Of(Paths.InstalledExe)) return;
             if (ProgramFiles(mine).All(f => new FileInfo(Path.Combine(Paths.App, Path.GetFileName(f))) is { Exists: true } there && there.LastWriteTimeUtc >= File.GetLastWriteTimeUtc(f))) return;
             Install();
         }

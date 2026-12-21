@@ -28,7 +28,7 @@ public partial class MainWindow : Window
             new LaunchPage(settings), new GamesPage(settings), new DiscordPage(settings),
             new LoaderPage(settings), new RobloxWindowPage(settings, flags),
             new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
-            new ModsPage(settings), new FleasionPage(settings), new ShadersPage(settings),
+            new ClassicPage(settings, flags), new ModsPage(settings), new FleasionPage(settings), new ShadersPage(settings),
             new GeneralPage(settings),
         };
         foreach (var group in _pages.GroupBy(p => p.Group))

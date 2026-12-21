@@ -64,7 +64,7 @@ public class Settings
     public bool ShadersEnabled { get; set; } = false;
 
     // --- Mods ---
-    /// <summary>Off by default: replacing client files breaks Roblox's Terms of Use (notice of 11 December 2026).</summary>
+    /// <summary>Use the loose files in the Modifications folder.</summary>
     public bool ApplyModifications { get; set; } = false;
     public ModSettings Mods { get; set; } = new();
 
@@ -123,6 +123,7 @@ public class Settings
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         s.Mods ??= d.Mods;
+        s.Mods.Repair();
         if (!double.IsFinite(s.LoaderSoundVolume)) s.LoaderSoundVolume = d.LoaderSoundVolume;
 
         if (!root.TryGetProperty("DiscordMode", out _)) // written by v0.1
@@ -144,13 +145,27 @@ public class Settings
     }
 }
 
-/// <summary>Everything the Mods page controls. Owned by Core/ModManager.</summary>
+/// <summary>Everything the Mod packs and Classic Roblox pages control.</summary>
 public class ModSettings
 {
-    /// <summary>Enabled pack ids. Later packs win when two packs touch the same file.</summary>
-    public List<string> EnabledPacks { get; set; } = new();
-    /// <summary>Preset slot (death-sound, cursor-arrow, emoji-font...) to source file path.</summary>
+    /// <summary>In order. Later packs win when two packs contain the same file.</summary>
+    public List<ModPack> Packs { get; set; } = new();
+    /// <summary>See <see cref="ModPresets"/>.</summary>
     public Dictionary<string, string> Presets { get; set; } = new();
+    /// <summary>Pack ids and preset files to delete at the next launch.</summary>
+    public List<string> Removed { get; set; } = new();
+
+    public static bool IsPackId(string? id) => Guid.TryParseExact(id, "N", out _);
+
+    /// <summary>Drops damaged entries, and removed files that are already gone.</summary>
+    internal void Repair()
+    {
+        Packs = (Packs ?? new()).Where(p => IsPackId(p?.Id)).DistinctBy(p => p.Id).ToList();
+        foreach (var p in Packs) p.Name ??= "";
+        Presets = (Presets ?? new()).Where(p => p.Value is not null).ToDictionary();
+        Removed = (Removed ?? new()).Where(n => n is not null
+            && (Directory.Exists(Path.Combine(Paths.ModPacks, n)) || File.Exists(Path.Combine(Paths.PresetFiles, n)))).ToList();
+    }
 }
 /// <summary>Launcher state that is not user-facing (installed version, applied mods...).</summary>
 public class State
@@ -161,6 +176,7 @@ public class State
     public bool Reinstall { get; set; }
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>
     public List<string> FleasionFlags { get; set; } = new();
+    /// <summary>Written up to 0.2. <see cref="Modifications"/> takes it over once.</summary>
     public List<string> AppliedModFiles { get; set; } = new();
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };

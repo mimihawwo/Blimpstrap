@@ -1,4 +1,4 @@
-# Mimistrap roadmap
+# Blimpstrap roadmap
 
 From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sketches:
 `Documents\Mimistrap-video\analysis\spec.md`. What Roblox allows today: `feasibility.md` next to it.
@@ -6,14 +6,16 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 `[x]` built and tested, `[~]` built but needs a real game to confirm, `[?]` waits for Mimi's decision, `[-]` not possible now.
 
 ## 1. Most important
-- [~] Engine settings Roblox still accepts: texture level, MSAA, DPI, gray sky, grass, renderer, older-PC preset
-- [-] No title bar in fullscreen, hide GUI, lighting choice, no shadows, no post-processing, no terrain textures: not on Roblox's flag list
+- [~] Graphics: quality level, MSAA, DPI, gray sky, grass, renderer, older-PC preset
+- [~] Through Fleasion only: no title bar in fullscreen, hide GUI, terrain textures
+- [-] Lighting choice, no player shadows, no post-processing: the flags are gone from Roblox
 - [x] FastFlags: import file, paste, export, search, undo, status per flag, read from other launchers
-- [?] Several Roblox windows: forbidden by Roblox since 11 December 2026, removed
-- [?] Mods (several packs, ZIP import), cursors, fonts, emoji, death sound: replacing files is forbidden. Simple folder kept, off by default
-- [?] Fleasion: patched, and asset swapping is forbidden
-- [?] ReShade: reported broken, no approval from Roblox
-- [-] Old escape menu, top bar, leaderboard: Lua code inside the client, pictures alone can't bring them back
+- [~] Several Roblox windows
+- [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Classic Roblox: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
+- [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it and a fix is coming
+- [~] ReShade over the game (not native, no depth effects). Drawing over a test window works
+- [~] Old escape menu, top bar, leaderboard, chat box, joining screen: from 2020 to 2025, needs Fleasion
+- [-] Menus from before 2020: no flag left in Roblox
 
 ## 2. Look and feel
 - [x] New settings app: pages, search, native window, light and dark
@@ -25,7 +27,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 ## 3. Everyday
 - [x] Shortcuts with own name and icon, also straight into a game
 - [x] Install folder of your choice, repair
-- [~] Discord: off, Roblox or Mimistrap badge, with preview
+- [~] Discord: off, Roblox or Blimpstrap badge, with preview
 - [~] Recent games
 - [~] Close Roblox when leaving a game
 - [x] Cleaner
@@ -36,7 +38,7 @@ Everything marked `[~]`, plus: cancel during install, a slow teleport with "Clos
 ## Later
 - [ ] "Join server" button on Discord: needs log lines that prove a server is public
 - [ ] Roblox Studio: own install and shortcut
-- [ ] Update notice for Mimistrap itself (needs a place to publish releases)
+- [ ] Update notice for Blimpstrap itself (needs a place to publish releases)
 
 ## Left out on purpose
 Autostart, tray, analytics, shop, hosted mod browser, old client archive, Snap Tap, packet and driver tuning,

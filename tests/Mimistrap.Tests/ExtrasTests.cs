@@ -119,4 +119,14 @@ public sealed class ExtrasTests : IDisposable
     [Fact]
     public void Unknown_fleasion_mode_falls_back() =>
         Assert.Equal("Auto", Settings.Parse("""{"DiscordMode":"Off","FleasionMode":"x"}""").FleasionMode);
+
+    [Fact]
+    public void Shaders_load_only_used_effects_unless_the_user_chose_otherwise()
+    {
+        Assert.Equal("[GENERAL]\r\nSkipLoadingDisabledEffects=1\r\nPresetPath=.\\presets\\b.ini\r\n[INPUT]\r\nPresetPath=x",
+            Shaders.OnlyUsedEffects("[GENERAL]\r\nPresetPath=a\r\n[INPUT]\r\nPresetPath=x", "b.ini"));
+        const string chosen = "[GENERAL]\r\nSkipLoadingDisabledEffects=0\r\nPresetPath=a";
+        Assert.Equal(chosen, Shaders.OnlyUsedEffects(chosen, ""));
+        Assert.StartsWith("[GENERAL]\r\n", Shaders.OnlyUsedEffects("[INPUT]", "b.ini"));
+    }
 }

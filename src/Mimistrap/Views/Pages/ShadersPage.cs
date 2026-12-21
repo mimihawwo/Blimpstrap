@@ -16,7 +16,7 @@ public class ShadersPage : SettingsPage
     private readonly ComboBox _preset = new() { MinWidth = 230 };
     private bool _busy, _filling;
 
-    public ShadersPage(Settings settings) : base(settings, "Real ReShade effects for Roblox: bloom, colours, sharpening and more. They run in a window on top of the game, so nothing is put into Roblox.")
+    public ShadersPage(Settings settings) : base(settings, "ReShade effects for Roblox: bloom, colours, sharpening and more. This is not native ReShade, because Roblox's anti-cheat blocks that. It draws a copy of the game with effects on top of it.")
     {
         Section("ReShade");
         _install = Ui.Button("Install", () => _ = InstallAsync(), accent: true);
@@ -29,11 +29,11 @@ public class ShadersPage : SettingsPage
         Section("Preset");
         _preset.SelectionChanged += (_, _) => { if (!_filling && _preset.SelectedItem is string p) Ui.Try(() => Shaders.Preset = p); };
         Row("Preset for Roblox", "The look you start with. This is saved right away.", _preset, "ini effect look");
-        Row("Your own presets", "Any normal ReShade preset file (.ini). Effects that need depth, such as ray tracing, don't work well because only the picture is available.",
+        Row("Your own presets", "Any normal ReShade preset file (.ini). Effects that need depth, such as ray tracing and depth of field, don't work here.",
             Ui.Across(Ui.Button("Add preset", AddPreset), Ui.Button("Open folder", () => Ui.Try(() => { Directory.CreateDirectory(Shaders.PresetFolder); Ui.Open(Shaders.PresetFolder); }))), "import ini depth");
 
         Section("In the game");
-        Row("Press Home", "Opens the shader menu over the game, where you change effects live.", null, "menu key overlay fullscreen");
+        Row("Press Home", "Opens the shader menu over the game, where you change effects live. Shaders cost some frame rate.", null, "menu key overlay fullscreen");
         Row("Made with Unishade and ReShade", "Unishade (MIT) draws the overlay, ReShade (BSD 3-Clause) runs the effects. Both come from their official pages. By installing you accept their licences.",
             Ui.Across(Ui.Button("Unishade", () => Ui.Open("https://github.com/" + Shaders.Repo)), Ui.Button("ReShade licence", () => Ui.Open("https://github.com/crosire/reshade/blob/main/LICENSE.md"))), "credits license");
     }

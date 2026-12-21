@@ -49,6 +49,40 @@ public static class Shaders
         if (!File.Exists(games)) File.WriteAllText(games, "[Games]\r\nCount=1\r\n[Game0]\r\nExecutable=RobloxPlayerBeta.exe\r\nName=Roblox\r\nEnabled=1\r\n");
         if (Read("Menu", "DiscordPresence").Length == 0) Write("Menu", "DiscordPresence", "0"); // the launcher has its own
         if (Preset.Length == 0 && Presets().FirstOrDefault() is { } first) Preset = first;
+        PrepareReShade();
+    }
+
+    /// <summary>Compiling every effect takes over a minute. ReShade can load only the ones in use, but only when it knows
+    /// the preset from the start, and Unishade tells it later. Its menu keeps a button that loads the rest.</summary>
+    private static void PrepareReShade()
+    {
+        var file = Path.Combine(Folder, "ReShade.ini");
+        if (!File.Exists(file)) return;
+        try
+        {
+            var old = File.ReadAllText(file);
+            var ini = OnlyUsedEffects(old, File.Exists(Path.Combine(PresetFolder, Preset)) ? Preset : "");
+            if (ini != old) File.WriteAllText(file, ini);
+        }
+        catch (Exception ex) { Logger.Write(ex, "ReShade settings could not be changed"); } // it works without, only slower
+    }
+
+    public static string OnlyUsedEffects(string ini, string preset)
+    {
+        var lines = ini.Split("\r\n").ToList();
+        int general = lines.IndexOf("[GENERAL]");
+        if (general < 0) { lines.Insert(0, "[GENERAL]"); general = 0; }
+        int end = lines.FindIndex(general + 1, l => l.StartsWith('['));
+        if (end < 0) end = lines.Count;
+        int Find(string key) => lines.FindIndex(general, end - general, l => l.StartsWith(key + "="));
+
+        if (Find("SkipLoadingDisabledEffects") < 0) { lines.Insert(general + 1, "SkipLoadingDisabledEffects=1"); end++; }
+        if (preset.Length > 0)
+        {
+            var path = @"PresetPath=.\presets\" + preset;
+            if (Find("PresetPath") is >= 0 and var at) lines[at] = path; else lines.Insert(general + 1, path);
+        }
+        return string.Join("\r\n", lines);
     }
 
     public static List<string> Presets() => Directory.Exists(PresetFolder)
@@ -88,6 +122,7 @@ public static class Shaders
     {
         if (!IsInstalled) return;
         if (minimized && IsRunning()) return;
+        if (!IsRunning()) PrepareReShade();
         Process.Start(new ProcessStartInfo(Exe, minimized ? "--minimized" : "") { UseShellExecute = false, WorkingDirectory = Folder })?.Dispose();
         Logger.Write("Shaders started");
     }

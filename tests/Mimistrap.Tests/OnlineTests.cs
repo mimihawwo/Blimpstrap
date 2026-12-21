@@ -28,7 +28,16 @@ public sealed class OnlineTests : IDisposable
     public async Task Shaders_install_and_draw_over_a_window()
     {
         if (!On) return;
-        await Shaders.InstallAsync(_ => { });
+        if (Environment.GetEnvironmentVariable("BLIMP_SHADERS") is { Length: > 0 } copy) // a finished install, saves the download
+        {
+            foreach (var file in Directory.GetFiles(copy, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(Shaders.Folder, Path.GetRelativePath(copy, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+        }
+        else await Shaders.InstallAsync(_ => { });
         Assert.True(Shaders.IsInstalled);
         Assert.NotEmpty(Shaders.Presets());
         Assert.Contains(Shaders.Preset, Shaders.Presets());

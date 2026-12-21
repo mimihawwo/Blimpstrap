@@ -163,6 +163,9 @@ public class SkyTests060
     [InlineData("legacy-2011", LoaderParts.Title)]
     [InlineData("legacy-2008", LoaderParts.Title)]
     [InlineData("vista", LoaderParts.Title)]
+    [InlineData("joining-2017", LoaderParts.Title)]
+    [InlineData("joining-2018", LoaderParts.Title)]
+    [InlineData("joining-2022", LoaderParts.Title)]
     [InlineData("glass", LoaderParts.BigLogo)]
     [InlineData("terminal", LoaderParts.Title)]
     public void Styles_know_what_they_show(string id, LoaderParts parts) => Assert.Equal(parts, LoaderCatalog.All.Single(s => s.Id == id).Parts);

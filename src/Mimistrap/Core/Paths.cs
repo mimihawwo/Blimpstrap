@@ -24,9 +24,9 @@ public static class Paths
     {
         if (string.IsNullOrWhiteSpace(root)) return Base;
         if (Path.GetFileName(Path.TrimEndingDirectorySeparator(root)).Equals("Blimpstrap", StringComparison.OrdinalIgnoreCase)) return root;
-        // up to 0.8.0 there was always a folder in between; an installation that has one stays where it is
+        // up to 0.8.0 there was always a folder in between
         string own = Path.Combine(root, "Blimpstrap"), before = Path.Combine(root, "Mimistrap"); // its name up to 0.6
-        if (File.Exists(Path.Combine(own, "App", "Blimpstrap.exe")) || Directory.Exists(Path.Combine(own, "Versions"))) return own;
+        if (Directory.Exists(Path.Combine(own, "Versions"))) return own; // see Installation.LeaveExtraFolder
         if (Directory.Exists(Path.Combine(before, "Versions"))) return before;
         return Path.GetPathRoot(root) == root || UsedByOthers(root) ? own : root;
     }

@@ -62,7 +62,21 @@ public static class Installation
         if (state.AppFolder is null) // the state may be lost, but Windows' list still knows
             using (var key = Registry.CurrentUser.OpenSubKey(RegistryKey))
                 if (key?.GetValue("InstallLocation") is string at && Paths.Same(at, Path.GetDirectoryName(Environment.ProcessPath))) Paths.AppFolder = at;
+        LeaveExtraFolder();
         RemoveOldCopy();
+    }
+
+    /// <summary>
+    /// Up to 0.8.0 Roblox was in a Blimpstrap folder inside the chosen one. Moves it up, so it isn't downloaded again.
+    /// The program itself follows with the next update or save. Tries again at the next start while Roblox is open.
+    /// </summary>
+    public static void LeaveExtraFolder()
+    {
+        if (Paths.RobloxRoot is not { } root || Path.GetPathRoot(root) == root) return;
+        string extra = Path.Combine(root, "Blimpstrap", "Versions"), target = Path.Combine(root, "Versions");
+        if (!File.Exists(Path.Combine(extra, Paths.VersionsMark)) || Directory.Exists(target) || Paths.UsedByOthers(root)) return;
+        try { Directory.Move(extra, target); Logger.Write("Roblox moved out of the extra Blimpstrap folder"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Logger.Write(ex, "Roblox stays in the extra folder for now"); }
     }
 
     /// <summary>After a move: deletes the program files in the former folder, or leaves that to the next start while they are in use.</summary>
@@ -77,6 +91,7 @@ public static class Installation
             {
                 foreach (var file in ProgramFiles(old)) File.Delete(file);
                 RemoveIfEmpty(old);
+                if (Path.GetDirectoryName(old) is { } home && Paths.IsOwnFolder(home) && !Paths.Same(home, Paths.Base)) RemoveIfEmpty(home);
             }
             state.OldAppFolder = null;
             state.Save();

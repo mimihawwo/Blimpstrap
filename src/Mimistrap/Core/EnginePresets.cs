@@ -87,6 +87,9 @@ public static class EnginePresets
             new[] { Default("Off"), On(("FFlagEnableTiltLoadingScreen5", "False")) }),
         new("old-backpack", "Classic menus", "Old tool bar", "The numbered boxes from before the 2026 test. If your account isn't in that test, you already have them.", "backpack hotbar inventory tools gear",
             new[] { Default("Off"), On(("FFlagEnableNewBackpackV5", "False")) }),
+        // Names read from UniversalApp.rbxm of client 0.751. The Classic app theme has no switch left in it.
+        new("old-home", "Classic menus", "Old Home screen", "The Home code from before the 2026 rebuild, without the new side panel and with your name on the page itself. Roblox still fills it with today's games and tiles, so it is close to the pictures, not the same.", "home page app start side bar more navigation",
+            new[] { Default("Off"), On(("FFlagLuaAppEnableSduiHomePage3", "False"), ("FFlagEnableFlyoutSidePanel15", "False"), ("FFlagLuaAppMoveProfileIntoTopBar", "False"), ("FFlagLuaAppMoveProfileIntoTopBarIXP", "False")) }),
     };
 
     /// <summary>The old low-end settings. Terrain only does something while Fleasion is on.</summary>

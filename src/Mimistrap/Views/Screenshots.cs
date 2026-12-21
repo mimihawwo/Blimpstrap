@@ -100,10 +100,19 @@ public static class Screenshots
             var w = style.Create(LoaderOptions.From(new Settings { LoaderShowBuild = true }));
             w.ShowActivated = false;
             w.SetStatus("Installing Roblox...");
+            w.SetGame("Crossroads", "Roblox", null, null);
             w.SetProgress(0.4); w.SetBuild("production", "0.700.0.7000000");
             Away(w).Show();
             await Settle(500);
             Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}.png"), "Light");
+            if (w.ShowsGame)
+            {
+                w.SetProgress(null);
+                w.SetStatus("Starting Roblox...");
+                w.SetGame("A game with a rather long name to see what happens [UPDATE 12]", "Somebody", IconLibrary.Load("mimistrap"), Pages.Pictures.Embedded("avatar-old"));
+                await Settle(900);
+                Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}-game.png"), "Light");
+            }
             w.CloseLoader();
         }
     }

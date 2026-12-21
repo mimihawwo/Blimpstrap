@@ -12,7 +12,7 @@ namespace Mimistrap.Core;
 public static class ModPresets
 {
     public const string Cursor = "cursor", DeathSound = "death-sound", CharacterSounds = "character-sounds",
-        Font = "font", Emoji = "emoji", AvatarBackground = "avatar-background";
+        Font = "font", MenuFont = "menu-font", Emoji = "emoji", AvatarBackground = "avatar-background";
     public const string FontFamilies = @"content\fonts\families";
     public static readonly string[] SkySides = ["bk", "dn", "ft", "lf", "rt", "up"];
     public static string Sky(string side) => "sky-" + side;
@@ -28,7 +28,7 @@ public static class ModPresets
     /// <summary>Files to place in the Roblox folder for the current choices.</summary>
     /// <param name="fontFamilies">Names of Roblox's own font family files.</param>
     /// <param name="original">Reads Roblox's own version of a file, also when a mod has replaced it.</param>
-    internal static Dictionary<string, Func<byte[]>> Files(ModSettings mods, IEnumerable<string> fontFamilies, Func<string, byte[]> original)
+    public static Dictionary<string, Func<byte[]>> Files(ModSettings mods, IEnumerable<string> fontFamilies, Func<string, byte[]> original)
     {
         var files = new Dictionary<string, Func<byte[]>>(StringComparer.OrdinalIgnoreCase);
         void BuiltIn(string target, string asset) => files[target] = () => Asset(asset);
@@ -69,10 +69,32 @@ public static class ModPresets
                 files[target] = () => UseCustomFont(original(target));
             }
 
+        else if (OldFonts.TryGetValue(mods.Presets.GetValueOrDefault(MenuFont) ?? "", out var faces) && fontFamilies.Contains("BuilderSans.json", StringComparer.OrdinalIgnoreCase))
+        {
+            const string menus = FontFamilies + @"\BuilderSans.json"; // the font of Roblox's own menus and Home
+            files[menus] = () => UseFaces(original(menus), faces);
+        }
+
         Own(Emoji, @"content\fonts\TwemojiMozilla.ttf");
         if (mods.Presets.GetValueOrDefault(AvatarBackground) == "old") BuiltIn(@"ExtraContent\places\Mobile.rbxl", "avatar-background.rbxl");
         foreach (var side in SkySides) Own(Sky(side), $@"PlatformContent\pc\textures\sky\sky512_{side}.tex");
         return files;
+    }
+
+    /// <summary>Older fonts for Roblox's menus, by the lightest weight each file is used for. All of them are in today's client.</summary>
+    private static readonly Dictionary<string, (int From, string File)[]> OldFonts = new()
+    {
+        // Roblox replaced Gotham with Montserrat, which looks almost the same
+        ["2020"] = [(0, "Montserrat-Regular.ttf"), (500, "Montserrat-Medium.ttf"), (600, "Montserrat-Bold.ttf"), (800, "Montserrat-Black.ttf")],
+        ["2014"] = [(0, "SourceSansPro-Light.ttf"), (400, "SourceSansPro-Regular.ttf"), (600, "SourceSansPro-Semibold.ttf"), (700, "SourceSansPro-Bold.ttf")],
+    };
+
+    private static byte[] UseFaces(byte[] json, (int From, string File)[] faces)
+    {
+        var family = JsonNode.Parse(json)!;
+        foreach (var face in family["faces"]!.AsArray())
+            face!["assetId"] = "rbxasset://fonts/" + faces.Last(f => f.From <= (int)face["weight"]!).File;
+        return System.Text.Encoding.UTF8.GetBytes(family.ToJsonString());
     }
 
     private static byte[] UseCustomFont(byte[] json)

@@ -19,3 +19,7 @@ Dates refer to the post or recording. Confidence describes the visual match. All
 | avatar-old.png | [Empty dressing room, a published game picture](https://www.roblox.com/games/6378174547/) | likely | Shelves, clothes, divider and lit platform, no character. |
 | backpack-old.png | [2020 top bar announcement](https://devforum.roblox.com/t/480226) · 2020 | sure | Numbered translucent tool boxes. There is no confirmed picture of the 2026 test version. |
 | emoji-windows10.png, emoji-windows8.png | Drawn from the fonts Blimpstrap downloads, [rbxcustom-fontemojis](https://github.com/bloxstraplabs/rbxcustom-fontemojis) | sure | Three emoji each. The designs belong to Microsoft. |
+| emoji-roblox.png | Drawn from TwemojiMozilla.ttf in client 0.751 | sure | [Twemoji](https://github.com/jdecked/twemoji) by Twitter and others, CC BY 4.0. |
+| sky-bk, dn, ft, lf, rt, up | sky512 files of client 0.751, cropped and made smaller | sure | Roblox's default sky. |
+| font-now, font-2020, font-2014 | Drawn from the font files of client 0.751 | sure | Builder Sans, Montserrat (stands in for Gotham) and Source Sans Pro. |
+| home-old.png | Screenshot supplied by Mimi, about 2021 to 2022 | likely | Narrow icon bar and the name on the page. Names and friends are blurred. What the flags bring back was not checked in a running client. |

@@ -37,6 +37,7 @@ public class LaunchController
         loader.SetStatus("Starting...");
         loader.SetProgress(null);
         loader.Show();
+        if (loader.ShowsGame) _ = ShowGameAsync(loader);
 
         LaunchResult result;
         try
@@ -82,6 +83,24 @@ public class LaunchController
         if (SessionWatcher.IsNeeded(_settings) && RunningClients() == 0) Companions.Close(_settings);
         await maintenance;
     }
+
+    /// <summary>Fills in the game for the styles that show it. The launch never waits for this.</summary>
+    private async Task ShowGameAsync(LoaderWindow loader)
+    {
+        try
+        {
+            if (PlaceIn(_uri) is not { } place || await RobloxApi.GetGameInfoAsync(place) is not { } game || _cts.IsCancellationRequested) return;
+            loader.SetGame(game.Name, game.Creator, null, null);
+            var icon = RobloxApi.GetPictureAsync(game.IconUrl, _cts.Token);
+            var picture = await RobloxApi.GetPictureAsync(await RobloxApi.GetWidePictureAsync(game.UniverseId, _cts.Token), _cts.Token);
+            loader.SetGame(game.Name, game.Creator, await icon, picture);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Logger.Write(ex, "The game could not be shown while loading"); }
+    }
+
+    /// <summary>The game in a launch link. The website escapes the address inside its own links.</summary>
+    public static long? PlaceIn(string? uri) => string.IsNullOrWhiteSpace(uri) ? null : Shortcuts.ParsePlaceId(Uri.UnescapeDataString(uri));
 
     /// <summary>Fleasion closes the new Roblox once and starts it again through itself. The session belongs to that second one.</summary>
     private static async Task<LaunchResult> FollowRestartAsync(LaunchResult first)

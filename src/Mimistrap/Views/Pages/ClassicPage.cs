@@ -26,6 +26,7 @@ public class ClassicPage : PresetPage
         ["old-leaderboard"] = ("Leaderboard", [(Own, "leaderboard-new"), ("Old player list", "leaderboard-old")]),
         ["old-chatbar"] = ("Chat bar", [(Own, "chat-new"), ("2022 chat bar", "chat-old")]),
         ["old-loading"] = ("Joining screen", [(Own, "joining-new"), ("Old (before 2026)", "joining-old")]),
+        ["old-home"] = ("Home screen", [(Own, "home-new"), ("Older Home", "home-old")]),
         ["old-backpack"] = ("Tool bar", [(Own, "backpack-new"), ("Numbered boxes", "backpack-old")]),
     };
 
@@ -58,7 +59,7 @@ public class ClassicPage : PresetPage
             () => Settings.Mods.Presets.ContainsKey(ModPresets.CharacterSounds), v => ModPresets.Set(Settings.Mods, ModPresets.CharacterSounds, v ? "old" : null), "footsteps jump walk swim")
             .Help("Falling, landing and swimming are silent, as they were back then.");
         Pick("Emoji", "The emoji you see in Roblox.", ModPresets.Emoji,
-            [new(null, Own, () => Pictures.Emoji(ModPresets.RobloxFile(@"content\fonts\TwemojiMozilla.ttf"))),
+            [new(null, Own, () => Pictures.Embedded("emoji-roblox")),
              new("windows11.ttf", "Windows 11", () => EmojiSet("windows11.ttf", 22000, int.MaxValue)),
              new("windows10.ttf", "Windows 10", () => EmojiSet("windows10.ttf", 10240, 22000)),
              new("windows8.ttf", "Windows 8", () => EmojiSet("windows8.ttf", 9200, 10240))],
@@ -78,6 +79,10 @@ public class ClassicPage : PresetPage
         foreach (var p in menus) AddMenu(p);
 
         Section("Miscellaneous");
+        Pick("Menu font", "The letters in Roblox's menus and Home.", ModPresets.MenuFont,
+            [new(null, Own, () => Pictures.Embedded("font-now")), new("2020", "2020 to 2024", () => Pictures.Embedded("font-2020")), new("2014", "2014 to 2020", () => Pictures.Embedded("font-2014"))],
+            null, "text letters gotham montserrat source sans old builder")
+            .Help("This works without Fleasion. A custom font below wins over it.");
         var font = new FontPicker(Settings.Mods);
         Row("Custom font", "Replaces the Roblox fonts.", font, "text typeface ttf otf installed preview custom")
             .Help("Use a font from this PC, or a TTF or OTF file. Fonts that a game uploaded itself stay as they are.");
@@ -88,7 +93,7 @@ public class ClassicPage : PresetPage
                 .Help("The names of the pictures must end in bk (back), dn (down), ft (front), lf (left), rt (right) and up. They are resized to 1024 x 1024 pixels for you.");
             foreach (var side in ModPresets.SkySides)
                 Pick(SideNames[side], "", ModPresets.Sky(side),
-                    [new(null, Own, () => Pictures.Sky(ModPresets.RobloxFile($@"PlatformContent\pc\textures\sky\sky512_{side}.tex")))], Images, "sky skybox " + side, Pictures.Sky);
+                    [new(null, Own, () => Pictures.Sky(ModPresets.RobloxFile($@"PlatformContent\pc\textures\sky\sky512_{side}.tex")) ?? Pictures.Embedded("sky-" + side))], Images, "sky skybox " + side, Pictures.Sky);
         });
     }
 

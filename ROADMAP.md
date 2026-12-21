@@ -17,7 +17,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 
 ## 2. Look and feel
 - [x] New settings app: pages, search, native window, light and dark
-- [ ] Launch window styles by era, with preview
+- [x] Eight launch window styles by era, with preview (built by GPT-6.3 Astra; the 2008 one is an approximation)
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window
 - [x] First-run setup, short and skippable

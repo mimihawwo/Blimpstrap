@@ -41,9 +41,9 @@ dotnet test tests/Mimistrap.Tests
 | `Blimpstrap.exe --uninstall` | ask, then remove Blimpstrap (Windows' list of apps uses this) |
 | `Blimpstrap.exe --screenshots <folder> [Light\|Dark]` | render every page and launch window to PNG |
 
-## Discord setup
-Create an application named **Roblox** at https://discord.com/developers/applications, add Rich Presence images
-named `roblox` and `blimpstrap`, and paste its ID under Integrations, Discord. Do the same with one named **Blimpstrap** for "Customizing Blimpstrap".
+## Discord
+Works without setup. Both statuses ("Roblox" and "Customizing Blimpstrap") belong to one Discord application, and you can use
+your own under Integrations, Discord, Advanced.
 
 ## Before any public release
 Replace the preview pictures in `src/Mimistrap/Assets/Previews` with own screenshots, or ask their makers (see `SOURCES.md` there).

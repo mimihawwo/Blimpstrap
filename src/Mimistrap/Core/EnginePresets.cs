@@ -72,8 +72,8 @@ public static class EnginePresets
         // Names checked in client 0.751 (Documents\Mimistrap-video\analysis\classic-flags.md). Older eras have no flag left.
         new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
             new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")),
-                Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagAbuseReportMenuV2", "False")) }),
-        new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023.", "topbar chrome unibar",
+                Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")) }),
+        new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023. It also brings the shiny logo from 2021 and the thin health bar.", "topbar chrome unibar",
             new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False"), ("FFlagTopBarRefactor2", "False")) }),
         new("old-leaderboard", "Classic menus", "Old leaderboard", "The player list from before the 2026 redesign.", "playerlist players",
             new[] { Default("Off"), On(("FFlagPlayerListReskin4", "False")) }),
@@ -81,6 +81,8 @@ public static class EnginePresets
             new[] { Default("Off"), On(("FFlagExpChatNewInputBar4", "False"), ("FFlagExpChatNewInputBarDictation", "False")) }),
         new("old-loading", "Classic menus", "Old joining screen", "The screen from before the tilted picture of 2026.", "loading join tilt",
             new[] { Default("Off"), On(("FFlagEnableTiltLoadingScreen5", "False")) }),
+        new("old-backpack", "Classic menus", "Old tool bar", "The numbered boxes from before the 2026 test. If your account isn't in that test, you already have them.", "backpack hotbar inventory tools gear",
+            new[] { Default("Off"), On(("FFlagEnableNewBackpackV5", "False")) }),
     };
 
     /// <summary>The old low-end settings. Terrain only does something while Fleasion is on.</summary>

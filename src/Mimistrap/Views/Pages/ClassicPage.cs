@@ -26,6 +26,7 @@ public class ClassicPage : PresetPage
         ["old-leaderboard"] = ("Leaderboard", [(Own, "leaderboard-new"), ("Old player list", "leaderboard-old")]),
         ["old-chatbar"] = ("Chat bar", [(Own, "chat-new"), ("2022 chat bar", "chat-old")]),
         ["old-loading"] = ("Joining screen", [(Own, "joining-new"), ("Old (before 2026)", "joining-old")]),
+        ["old-backpack"] = ("Tool bar", [(Own, "backpack-new"), ("Numbered boxes", "backpack-old")]),
     };
 
     private event Action? Refresh;

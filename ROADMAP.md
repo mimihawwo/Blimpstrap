@@ -13,16 +13,16 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [~] Several Roblox windows
 - [~] Roblox's own settings (frame rate limit, quality, volume, mouse, text size and more), with lock and undo. Tested on files, not yet seen in Roblox
 - [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Presets with pictures: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
-- [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it and a fix is coming
+- [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it; their unreleased test build can be picked by hand
 - [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
 - [ ] Vividity's own effects (`VividityFloorSSR.fx`, `VividityDepthGuard.fx`): no licence to copy them, so `BlimpFloor.fx` replaces the reflections
-- [~] Old escape menu, top bar, leaderboard, chat box, joining screen: from 2020 to 2025, needs Fleasion
+- [~] Old escape menu, top bar (with the 2021 logo), leaderboard, chat box, joining screen, tool bar: from 2020 to 2025, needs Fleasion
 - [-] Menus from before 2020: no flag left in Roblox
 
 ## 2. Look and feel
 - [x] Pages and names like Bloxstrap 2.9.1, Fast Flag Editor like its own
 - [x] Blimp flies in step with the loading bar, sky by the time of day, first start goes from the animation into the setup
-- [~] "Customizing Blimpstrap" on Discord (needs two application IDs)
+- [~] "Customizing Blimpstrap" on Discord (one application for both names, built in)
 - [x] New settings app: pages, search, native window, light and dark. Own colours, animations and an About page
 - [x] Opening scene, and the same sky as a launch window with seven colour sets
 - [~] Borderless fullscreen
@@ -31,7 +31,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window
 - [x] Launch window: optional Roblox build details, logo spin like 2017-2022
-- [x] First-run setup with live preview, install folder and shortcuts
+- [x] First-run setup: terms, animation, live preview, one folder for everything, "Install and play" or "Install and configure"
 
 ## 3. Everyday
 - [x] Install, update and uninstall like any Windows program

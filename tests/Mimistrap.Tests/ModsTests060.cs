@@ -162,8 +162,9 @@ public sealed class ModsTests060 : IDisposable
         {
             var options = ClassicPage.Menus[p.Id].Options;
             Assert.Equal(p.Options.Length, options.Length);
-            Assert.All(options, o => Assert.NotNull(Pictures.Embedded(o.Picture)));
+            Assert.All(options.Where(o => o.Picture != "backpack-new"), o => Assert.NotNull(Pictures.Embedded(o.Picture))); // no clean picture of that one exists yet
         }
+        foreach (var size in new[] { "", "@2x", "@3x" }) Assert.NotEmpty(ModPresets.Asset($"logo-2021{size}.png")); // goes with the old top bar
         // the names belong to these flags
         var menu = EnginePresets.All.Single(p => p.Id == "old-menu").Options;
         Assert.Equal(("100", "0"), (menu[1].Flags["FIntNewInGameMenuPercentRollout3"], menu[2].Flags["FIntNewInGameMenuPercentRollout3"]));

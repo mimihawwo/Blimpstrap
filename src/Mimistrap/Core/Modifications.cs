@@ -85,6 +85,8 @@ public static class Modifications
         }
         foreach (var pack in settings.Mods.Packs.Where(p => p.Enabled)) AddFolder(ModPacks.Folder(pack), ModPacks.Files(pack));
         foreach (var (file, read) in ModPresets.Files(settings.Mods, families, original)) wanted[file] = read;
+        if (EnginePresets.All.First(p => p.Id == "old-topbar").Current(settings.ActiveFastFlags) == 1) // only that bar still uses this picture
+            foreach (var size in new[] { "", "@2x", "@3x" }) wanted[$@"content\textures\ui\TopBar\coloredlogo{size}.png"] = () => ModPresets.Asset($"logo-2021{size}.png");
         if (settings.ApplyModifications) AddFolder(Paths.Modifications, ModPacks.FilesIn(Paths.Modifications).Where(LooseAllowed));
         return wanted;
     }

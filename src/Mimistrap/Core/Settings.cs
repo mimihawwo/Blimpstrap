@@ -103,8 +103,8 @@ public class Settings
     public bool ApplyModifications { get; set; } = false;
     public ModSettings Mods { get; set; } = new();
 
-    /// <summary>Look for a newer Blimpstrap when the settings open.</summary>
-    public bool CheckForUpdates { get; set; } = true;
+    /// <summary>Newer versions of Blimpstrap. Auto: installed before Roblox starts. Ask: only shown in the settings. Off: never looked for.</summary>
+    public string Updates { get; set; } = "Auto";
 
     // --- Cleaner ---
     /// <summary>Delete selected files older than this many days after launch. 0 = never.</summary>
@@ -166,6 +166,8 @@ public class Settings
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         if (s.ShadersVersion is not ("Mimi" or "Official")) s.ShadersVersion = d.ShadersVersion;
         if (!Builds.IsId(s.RobloxVersion)) s.RobloxVersion = null;
+        if (s.Updates is not ("Auto" or "Ask" or "Off")) s.Updates = d.Updates;
+        if (!root.TryGetProperty("Updates", out _) && root.TryGetProperty("CheckForUpdates", out var look) && look.ValueKind == JsonValueKind.False) s.Updates = "Off"; // 0.10.2
         if (s.Priority is not ("Normal" or "AboveNormal" or "High")) s.Priority = d.Priority;
         s.Programs = (s.Programs ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Path)).ToList();
         foreach (var p in s.Programs) p.Arguments ??= "";
@@ -255,6 +257,8 @@ public class State
     /// <summary>Where the settings window was, as left, top, width and height, and whether it filled the screen.</summary>
     public double[]? Window { get; set; }
     public bool WindowFull { get; set; }
+    /// <summary>A release that could not be installed before a launch, so it isn't downloaded again each time. The settings still offer it.</summary>
+    public string? FailedUpdate { get; set; }
     /// <summary>Who opened Roblox links before Blimpstrap did.</summary>
     public Dictionary<string, string> PreviousLinks { get; set; } = new();
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>

@@ -39,6 +39,7 @@ public static class Screenshots
         }
         main.GoToPage("Settings");
         main.ShowUpdate(new ToolRelease("v9.9.9", "", "", 0));
+        main.ShowLinks(@"C:\Games\Oldstrap.exe");
         await Settle(300);
         Save((FrameworkElement)main.Content, Path.Combine(folder, "page-update.png"), theme);
         var terms = TermsWindow.Sample();

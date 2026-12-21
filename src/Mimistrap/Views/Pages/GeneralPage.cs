@@ -21,8 +21,10 @@ public class GeneralPage : SettingsPage
         Row("Clean now", "Shows what would be deleted first.", Ui.Button("Clean now", CleanNow), "cleaner");
 
         Section("This program");
-        Toggle("Look for updates", "Asks Blimpstrap's GitHub page when this window opens. Nothing is installed without asking you.", () => Settings.CheckForUpdates, v => Settings.CheckForUpdates = v, "new version online automatic");
-        _update = Row("Version", "", Ui.Button("Check now", () => _ = CheckNowAsync()), "update new version online");
+        Choice("Updates", "Blimpstrap gets its updates from its GitHub page.", new[] { ("Auto", "Automatic"), ("Ask", "Ask me first"), ("Off", "Off") },
+            () => Settings.Updates, v => Settings.Updates = v, "look for new version online download auto update")
+            .Help("Automatic: a new version is installed when you start Roblox, before the game opens. Ask me first: a button shows up at the bottom of this window. Off: it only looks when you press Check now.");
+        _update = new UpdateRow(Row("Version", "", Ui.Button("Check now", () => { }), "update new version online up to date"), this);
         _install = Row("Install Blimpstrap", "", Ui.Button("Install", () => InstallHere(this)), "setup windows apps list");
         Row("Uninstall Blimpstrap", "Removes it with its shortcuts and the Roblox it installed. You can also do this in Windows, under Installed apps.",
             Ui.Button("Uninstall", () => new UninstallWindow { Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog()), "remove delete");
@@ -36,20 +38,12 @@ public class GeneralPage : SettingsPage
         Row("Reset all settings", "Your mods, history and installed Roblox stay.", Ui.Button("Reset", Reset), "default");
     }
 
-    private readonly SettingRow _install, _update;
-
-    private async Task CheckNowAsync()
-    {
-        _update.Control!.IsEnabled = false;
-        _update.Description = "Checking...";
-        try { _update.Description = await ((MainWindow)Window.GetWindow(this)).LookForUpdateAsync(tell: true) ? "There is a newer version. Press Update at the bottom of this window." : $"{Installation.Mine.ToString(3)} is the newest version."; }
-        catch (Exception ex) { _update.Description = $"Could not check: {ex.Message}"; }
-        finally { _update.Control.IsEnabled = true; }
-    }
+    private readonly SettingRow _install;
+    private readonly UpdateRow _update;
 
     public override void OnShown()
     {
-        _update.Description = $"You have {Installation.Mine.ToString(3)}.";
+        _update.Show();
         _install.Description = Installation.IsInstalled ? "Installed. It is in Windows' list of apps." : "Not installed yet. Adds it to Windows' list of apps and to the Start menu.";
         ((System.Windows.Controls.Button)_install.Control!).Content = Installation.IsInstalled ? "Repair" : "Install";
     }
@@ -117,5 +111,30 @@ public class GeneralPage : SettingsPage
         // keep the install folder, otherwise Roblox would be downloaded again
         new Settings { RobloxRoot = Settings.RobloxRoot, SetupDone = true, TermsAccepted = true }.Save();
         Environment.Exit(0); // skips the "save changes?" question, which would undo the reset
+    }
+}
+
+/// <summary>The version with a Check now button. On the Settings and the About page.</summary>
+public class UpdateRow
+{
+    private readonly SettingRow _row;
+    private readonly SettingsPage _page;
+    private readonly System.Windows.Controls.Button _check;
+
+    public UpdateRow(SettingRow row, SettingsPage page)
+    {
+        (_row, _page, _check) = (row, page, (System.Windows.Controls.Button)row.Control!);
+        _check.Click += async (_, _) => await CheckAsync();
+    }
+
+    public void Show() { if (_check.IsEnabled) _row.Description = $"You have {Installation.Mine.ToString(3)}."; }
+
+    private async Task CheckAsync()
+    {
+        _check.IsEnabled = false;
+        _row.Description = "Checking...";
+        try { _row.Description = await ((MainWindow)Window.GetWindow(_page)).LookForUpdateAsync(tell: true) ? "There is a newer version. Press Update at the bottom of this window." : $"{Installation.Mine.ToString(3)} is the newest version."; }
+        catch (Exception ex) { _row.Description = $"Could not check: {ex.Message}"; }
+        finally { _check.IsEnabled = true; }
     }
 }

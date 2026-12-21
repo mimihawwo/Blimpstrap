@@ -28,11 +28,13 @@ public partial class App : Application
         var arg = e.Args.FirstOrDefault();
         if (arg is not null && (arg.StartsWith("roblox:", StringComparison.OrdinalIgnoreCase)
                              || arg.StartsWith("roblox-player:", StringComparison.OrdinalIgnoreCase)))
-            _ = LaunchAsync(settings, arg);
+            _ = LaunchAsync(settings, arg, e.Args.ElementAtOrDefault(1) != SelfUpdate.SkipArgument);
+        else if (arg == SelfUpdate.FinishArgument && e.Args.Length == 4 && int.TryParse(e.Args[2], out var old))
+            _ = FinishUpdateAsync(settings, e.Args[1], old, e.Args[3]);
         else if (arg == "--install-only")
             _ = InstallOnlyAsync(settings);
         else if (arg is "-player" or "--player")
-            _ = LaunchAsync(settings, null);
+            _ = LaunchAsync(settings, null, e.Args.ElementAtOrDefault(1) != SelfUpdate.SkipArgument);
         else if (arg == "--screenshots" && e.Args.Length > 1)
             _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
         else if (arg == "--uninstall")
@@ -64,9 +66,22 @@ public partial class App : Application
         }
     }
 
-    private async Task LaunchAsync(Settings settings, string? uri)
+    /// <summary>Between the old and the new version: the same launch window stays on the screen.</summary>
+    private async Task FinishUpdateAsync(Settings settings, string tag, int oldProcess, string launch)
     {
-        try { await new LaunchController(settings, uri).RunAsync(); }
+        var loader = Ui.InFront(Loaders.LoaderCatalog.Create(settings));
+        loader.SetStatus($"Updating Blimpstrap to {tag.TrimStart('v')}...");
+        loader.SetProgress(null);
+        loader.Show();
+        try { await Task.Run(() => SelfUpdate.FinishAsync(tag, oldProcess, launch)); }
+        catch (Exception ex) { Logger.Write(ex, "Roblox could not be started after the update"); Ui.Warn($"Blimpstrap was updated, but Roblox could not be started:\n\n{ex.Message}"); }
+        loader.CloseLoader();
+        Shutdown();
+    }
+
+    private async Task LaunchAsync(Settings settings, string? uri, bool update = true)
+    {
+        try { await new LaunchController(settings, uri, update).RunAsync(); }
         catch (Exception ex) { Logger.Write(ex, "Launch controller failed"); }
         Shutdown();
     }

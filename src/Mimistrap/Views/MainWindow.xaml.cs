@@ -61,7 +61,8 @@ public partial class MainWindow : Window
             Closed += (_, _) => { timer.Stop(); _discord.Dispose(); };
             Tell();
             SelfUpdate.CleanUp();
-            if (settings.CheckForUpdates) _ = LookForUpdateAsync();
+            if (settings.Updates != "Off") _ = LookForUpdateAsync();
+            if (Installation.IsInstalled) ShowLinks(ProtocolHandler.Missing());
         }
         Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
@@ -243,6 +244,21 @@ public partial class MainWindow : Window
             case MessageBoxResult.Cancel: e.Cancel = true; break;
         }
     }
+
+    /// <summary>Warns when the Play button on the website can't work, because the launcher it opens was deleted.</summary>
+    public void ShowLinks(string? missing)
+    {
+        LinksButton.Visibility = missing is null ? Visibility.Collapsed : Visibility.Visible;
+        if (missing is not null) StatusText.Text = ProtocolHandler.Explain(missing);
+    }
+
+    private void Links_Click(object sender, RoutedEventArgs e) => Ui.Try(() =>
+    {
+        ProtocolHandler.Register();
+        ShowLinks(null);
+        StatusText.Text = "Fixed. Blimpstrap opens Roblox links now.";
+        (PageHost.Content as SettingsPage)?.OnShown();
+    });
 
     private ToolRelease? _update;
 

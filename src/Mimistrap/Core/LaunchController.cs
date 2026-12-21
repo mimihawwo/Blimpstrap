@@ -12,7 +12,10 @@ public class LaunchController
     private readonly string? _uri;
     private readonly CancellationTokenSource _cts = new();
 
-    public LaunchController(Settings settings, string? uri) { _settings = settings; _uri = uri; }
+    private readonly bool _update;
+
+    /// <param name="update">Look for a newer Blimpstrap first. Off right after an update.</param>
+    public LaunchController(Settings settings, string? uri, bool update = true) { _settings = settings; _uri = uri; _update = update; }
 
     public async Task RunAsync()
     {
@@ -45,6 +48,10 @@ public class LaunchController
             launcher.Status += s => loader.Dispatcher.BeginInvoke(() => { if (!_cts.IsCancellationRequested) loader.SetStatus(s); });
             launcher.BuildFound += v => loader.Dispatcher.BeginInvoke(() => loader.SetBuild(LoaderCatalog.ChannelName(_settings.Channel), _settings.LoaderBuildName ? v.VersionGuid : v.Version));
             launcher.ProgressChanged += p => loader.Dispatcher.BeginInvoke(() => loader.SetProgress(p));
+            if (_update && await Task.Run(() => SelfUpdate.BeforeLaunchAsync(_settings, _uri ?? "-player",
+                    s => loader.Dispatcher.BeginInvoke(() => { if (!_cts.IsCancellationRequested) loader.SetStatus(s); }),
+                    p => loader.Dispatcher.BeginInvoke(() => loader.SetProgress(p)), _cts.Token)))
+                return; // the new version goes on from here
             // off the UI thread, so Cancel also works while files are being unpacked
             result = await Task.Run(() => launcher.PrepareAndLaunchAsync(_uri, _cts.Token));
         }
@@ -67,6 +74,7 @@ public class LaunchController
         {
             try
             {
+                SelfUpdate.CleanUp();
                 Cleaner.Run(_settings);
                 if (State.Load() is { InstalledVersionGuid: { } used } state) RobloxDeployment.Cleanup(used, state.NewestVersionGuid);
             }

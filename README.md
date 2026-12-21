@@ -21,7 +21,7 @@ The pages follow Bloxstrap 2.9.1, so they feel familiar.
 - **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off. The official Unishade can be used instead of the changed one.
 - **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. In Auto mode it starts only while its makers say it works.
 
-No autostart, no tray icon, no analytics. It asks GitHub for a newer Blimpstrap when the settings open, which you can turn off.
+No autostart, no tray icon, no analytics. It asks GitHub for a newer Blimpstrap and updates itself before Roblox starts. Under Settings you can choose to be asked first, or turn it off.
 
 ![Mods](docs/mods.png)
 ![Roblox versions](docs/versions.png)
@@ -42,7 +42,7 @@ dotnet build src/Mimistrap -c Release
 dotnet test tests/Mimistrap.Tests
 dotnet publish src/Mimistrap -c Release -o out
 ```
-The last one makes the single `Blimpstrap.exe`. Pushing a tag such as `v0.11.0` does the same on GitHub and leaves it in a draft release.
+The last one makes the single `Blimpstrap.exe`. The Release workflow does the same on GitHub when it is started by hand on a tag, and leaves the file in a draft release.
 
 | Command | Use |
 |---|---|

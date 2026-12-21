@@ -48,7 +48,7 @@ public class LaunchPage : SettingsPage
         _version.Description = state.InstalledVersion is { } v && state.InstalledVersionGuid is { } id && RobloxDeployment.IsInstalled(id) ? $"Installed: {v} ({id})" : "Not installed yet. It installs on the first launch.";
         if (Settings.RobloxVersion is not null) _version.Description += "\nYou chose this one under Roblox versions, so Roblox isn't updated.";
         var ours = ProtocolHandler.IsRegistered();
-        _links.Description = ours ? "Blimpstrap opens Roblox when you press Play on the website." : "Another launcher opens Roblox when you press Play on the website.";
+        _links.Description = ours ? "Blimpstrap opens Roblox when you press Play on the website." : !Screenshots.Active && ProtocolHandler.Missing() is { } missing ? ProtocolHandler.Explain(missing) : "Another launcher opens Roblox when you press Play on the website.";
         _links.Control!.IsEnabled = !ours;
     }
 

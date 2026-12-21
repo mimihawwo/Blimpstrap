@@ -18,6 +18,26 @@ public static class ProtocolHandler
 
     public static bool IsRegistered() => IsOurs(Command("roblox-player"));
 
+    /// <summary>The program that should open Roblox links but no longer exists, "" when nothing opens them, or null when all is well.</summary>
+    public static string? Missing()
+    {
+        using (var choice = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\roblox-player\UserChoice"))
+            if (choice is not null) return null; // picked in Windows itself, which is stored elsewhere
+        using var key = Registry.ClassesRoot.OpenSubKey(@"roblox-player\shell\open\command"); // for this user and for everyone
+        return MissingIn(key?.GetValue("") as string, File.Exists);
+    }
+
+    public static string Explain(string missing) => missing.Length == 0
+        ? "No program opens Roblox links, so Play on the website does nothing."
+        : $"Play on the website doesn't work: it opens {Path.GetFileName(missing)}, which was deleted.";
+
+    public static string? MissingIn(string? command, Func<string, bool> exists)
+    {
+        if (Program(command) is not { } exe) return "";
+        // without quotes a path with a space can't be told apart from its arguments
+        return Path.IsPathFullyQualified(exe) && exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !exists(exe) ? exe : null;
+    }
+
     public static void Register()
     {
         // remembered, so uninstalling can hand the links back

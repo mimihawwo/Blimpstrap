@@ -72,6 +72,34 @@ public sealed class VersionsTests100 : IDisposable
     [InlineData("v0.10.2", false), InlineData("v0.9.9", false), InlineData("nightly", false), InlineData("", false)]
     public void Only_a_higher_release_is_an_update(string tag, bool newer) => Assert.Equal(newer, SelfUpdate.IsNewer(tag, new Version(0, 10, 2, 0)));
 
+    [Theory]
+    [InlineData(false, 1), InlineData(true, 5)]
+    public async Task After_an_update_roblox_always_starts_once(bool broken, int attempts)
+    {
+        int tried = 0;
+        var started = new List<string[]>();
+        await SelfUpdate.FinishAsync("v0.11.0", int.MaxValue, "roblox-player:1+a:b", () => { tried++; if (broken) throw new IOException("in use"); }, started.Add);
+        Assert.Equal(attempts, tried);
+        Assert.Equal(["roblox-player:1+a:b", SelfUpdate.SkipArgument], Assert.Single(started)); // the same launch, and it doesn't update again
+        Assert.Equal(broken ? "v0.11.0" : null, State.Load().FailedUpdate);
+    }
+
+    [Fact]
+    public async Task Only_the_installed_program_updates_before_a_launch() // this one isn't
+    {
+        Assert.False(await SelfUpdate.BeforeLaunchAsync(new Settings(), "-player", _ => Assert.Fail(), _ => { }, default));
+    }
+
+    [Theory]
+    [InlineData("{}", "Auto"), InlineData("{\"CheckForUpdates\":true}", "Auto"), InlineData("{\"CheckForUpdates\":false}", "Off")]
+    [InlineData("{\"CheckForUpdates\":false,\"Updates\":\"Ask\"}", "Ask"), InlineData("{\"Updates\":\"x\"}", "Auto")]
+    public void The_update_choice_of_0_10_2_is_kept(string json, string expected) => Assert.Equal(expected, Settings.Parse(json).Updates);
+
+    [Theory]
+    [InlineData("\"C:\\a b\\Voidstrap.exe\" -player \"%1\"", "C:\\a b\\Voidstrap.exe"), InlineData("\"C:\\here.exe\" \"%1\"", null)]
+    [InlineData(null, ""), InlineData("C:\\Program Files\\x.exe %1", null), InlineData("rundll32.exe x", null)]
+    public void A_deleted_launcher_is_noticed(string? command, string? missing) => Assert.Equal(missing, ProtocolHandler.MissingIn(command, f => f == @"C:\here.exe"));
+
     [Fact]
     public void Remove_leaves_what_blimpstrap_did_not_install()
     {

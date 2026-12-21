@@ -13,6 +13,12 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.10.3",
+        [
+            "Blimpstrap updates itself when you start Roblox, from a shortcut or from the website, and then the game opens. Under Settings you can choose to be asked first, or turn it off.",
+            "The About page shows your version and can check for a newer one.",
+            "Blimpstrap tells you when Play on the website can't work because the launcher it opens was deleted, and fixes it with one click.",
+        ]),
         ("0.10.2",
         [
             "Blimpstrap is on GitHub, and finds its own updates there. Nothing is installed without asking, and you can turn it off under Settings.",

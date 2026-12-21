@@ -10,6 +10,9 @@ public class AboutPage : SettingsPage
     public override string Group => "App";
     public override string Glyph => "\uE946";
 
+    private readonly UpdateRow _update;
+    public override void OnShown() => _update.Show();
+
     public AboutPage(Settings settings) : base(settings, "", header: false)
     {
         Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}", () => settings.SkyPalette));
@@ -22,6 +25,7 @@ public class AboutPage : SettingsPage
         var mimi = new Border { Child = new DockPanel { Children = { face, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text("Mimi", 15, FontWeights.SemiBold), Ui.Muted("Creator of Blimpstrap") } } } } };
         mimi.SetResourceReference(StyleProperty, "Card");
         Add(mimi);
+        _update = new UpdateRow(Row("Version", "", Ui.Button("Check now", () => { }), "update new version online up to date"), this);
         Link("Changelog", "What is new in each version.", "Changelog", "new version update news history");
 
         Row("Source code and downloads", "Also the place to report a problem.", Ui.Button("GitHub", () => Ui.Open("https://github.com/" + SelfUpdate.Repo)), "github issue bug report release");

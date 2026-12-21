@@ -33,7 +33,10 @@ public partial class App : Application
         else if (arg == "--screenshots" && e.Args.Length > 1)
             _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
         else
+        {
+            if (!settings.SetupDone) new SetupWindow(settings).ShowDialog();
             new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();
+        }
     }
 
     private async Task LaunchAsync(Settings settings, string? uri)

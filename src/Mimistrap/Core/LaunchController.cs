@@ -17,11 +17,9 @@ public class LaunchController
     public async Task RunAsync()
     {
         var running = RunningClients();
-        if (running > 0 && !_settings.MultiInstance && _settings.ConfirmSecondLaunch
+        if (running > 0 && _settings.ConfirmSecondLaunch
             && !Ui.Confirm("Roblox is already running. Starting it again can end the game you are in.\n\nContinue?"))
             return;
-
-        using var multi = _settings.MultiInstance ? MultiInstance.Acquire(running > 0) : null;
 
         var loader = LoaderCatalog.Create(_settings);
         loader.CancelRequested += _cts.Cancel;
@@ -55,7 +53,6 @@ public class LaunchController
 
         _ = Task.Run(() => Cleaner.Run(_settings));
         await new SessionWatcher(_settings, roblox, launchedAt).RunAsync();
-        if (multi is not null) while (RunningClients() > 0) await Task.Delay(3000);
     }
 
     public static int RunningClients()

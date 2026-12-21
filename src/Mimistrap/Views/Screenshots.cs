@@ -25,6 +25,15 @@ public static class Screenshots
             await Settle(400);
             Save((FrameworkElement)main.Content, Path.Combine(folder, $"page-{name}.png"), theme);
         }
+        var setup = new SetupWindow(new Settings()) { ShowActivated = false };
+        setup.Show();
+        for (int i = 0; i < setup.PageCount; i++)
+        {
+            setup.Go(i);
+            await Settle(900);
+            Save((FrameworkElement)setup.Content, Path.Combine(folder, $"setup-{i}.png"), "Dark");
+        }
+        setup.Hide();
         foreach (var style in LoaderCatalog.All)
         {
             var w = style.Create(LoaderOptions.From(new Settings()));

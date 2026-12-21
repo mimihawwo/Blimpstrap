@@ -6,7 +6,9 @@ namespace Mimistrap.Core;
 public class Settings
 {
     // --- Roblox ---
-    public string Channel { get; set; } = "LIVE";
+    /// <summary>Roblox forbids channels an account is not enrolled in, so this is always the public release.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Channel => "LIVE";
 
     /// <summary>Folder chosen by the user for Roblox itself. Null = %LOCALAPPDATA%\Mimistrap.</summary>
     public string? RobloxRoot { get; set; }
@@ -15,7 +17,6 @@ public class Settings
     public JsonObject FastFlags { get; set; } = new();
 
     public bool ConfirmSecondLaunch { get; set; } = true;
-    public bool MultiInstance { get; set; } = false;
     public bool ExitOnLeave { get; set; } = false;
 
     // --- Roblox window ---
@@ -56,7 +57,8 @@ public class Settings
     public bool KeepHistory { get; set; } = true;
 
     // --- Mods ---
-    public bool ApplyModifications { get; set; } = true;
+    /// <summary>Off by default: replacing client files breaks Roblox's Terms of Use (notice of 11 December 2026).</summary>
+    public bool ApplyModifications { get; set; } = false;
     public ModSettings Mods { get; set; } = new();
 
     // --- Cleaner ---
@@ -69,6 +71,7 @@ public class Settings
     public bool SetupDone { get; set; } = false;
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOpts);
+    public Settings Clone() => JsonSerializer.Deserialize<Settings>(ToJson(), JsonOpts)!;
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 

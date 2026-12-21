@@ -20,6 +20,7 @@ public class GeneralPage : SettingsPage
         Row("Clean now", "Shows what would be deleted first.", Ui.Button("Clean now", CleanNow), "cleaner");
 
         Section("Files");
+        Row("Setup", "Go through the welcome steps again.", Ui.Button("Open setup", OpenSetup), "welcome first run tour");
         Row("Logs", "Useful when something goes wrong.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Logs); }), "log support");
         Row("Mimistrap data", "Settings, mods and icons.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Base); }), "folder");
         Row("Reset all settings", "Your mods, history and installed Roblox stay.", Ui.Button("Reset", Reset), "default");
@@ -27,6 +28,16 @@ public class GeneralPage : SettingsPage
         Section("About");
         Row($"Mimistrap {typeof(App).Assembly.GetName().Version!.ToString(3)}", "Not affiliated with Roblox Corporation. Old Roblox icons are packaged by the Bloxstrap project (MIT licence) and belong to Roblox. Discord status uses DiscordRichPresence (MIT licence).",
             null, "version credits licence license");
+    }
+
+    private void OpenSetup()
+    {
+        // works on a copy, so closing it halfway changes nothing
+        var setup = new SetupWindow(Settings.Clone()) { Owner = Window.GetWindow(this) };
+        setup.ShowDialog();
+        if (!setup.Finished) return;
+        System.Diagnostics.Process.Start(Paths.Executable, "--page Settings");
+        Environment.Exit(0);
     }
 
     private void CleanNow()

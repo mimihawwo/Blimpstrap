@@ -1,0 +1,147 @@
+{
+  "source": "https://devforum.roblox.com/t/allowlist-for-local-client-configuration-via-fast-flags/3966569",
+  "checked": "2026-12-21",
+  "flags": [
+    {
+      "name": "DFIntCSGLevelOfDetailSwitchingDistance",
+      "type": "integer",
+      "description": "CSG detail switching distance",
+      "values": "unknown"
+    },
+    {
+      "name": "DFIntCSGLevelOfDetailSwitchingDistanceL12",
+      "type": "integer",
+      "description": "CSG detail transition 1 to 2",
+      "values": "unknown"
+    },
+    {
+      "name": "DFIntCSGLevelOfDetailSwitchingDistanceL23",
+      "type": "integer",
+      "description": "CSG detail transition 2 to 3",
+      "values": "unknown"
+    },
+    {
+      "name": "DFIntCSGLevelOfDetailSwitchingDistanceL34",
+      "type": "integer",
+      "description": "CSG detail transition 3 to 4",
+      "values": "unknown"
+    },
+    {
+      "name": "FFlagHandleAltEnterFullscreenManually",
+      "type": "boolean",
+      "description": "Manual Alt+Enter handling",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "DFFlagTextureQualityOverrideEnabled",
+      "type": "boolean",
+      "description": "Enable texture quality override",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "DFIntTextureQualityOverride",
+      "type": "integer",
+      "description": "Texture quality level",
+      "values": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "FIntDebugForceMSAASamples",
+      "type": "integer",
+      "description": "Forced MSAA sample count",
+      "values": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "DFFlagDisableDPIScale",
+      "type": "boolean",
+      "description": "Disable DPI scaling",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "FFlagDebugGraphicsPreferD3D11",
+      "type": "boolean",
+      "description": "Prefer Direct3D 11",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "FFlagDebugSkyGray",
+      "type": "boolean",
+      "description": "Request gray sky",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "DFFlagDebugPauseVoxelizer",
+      "type": "boolean",
+      "description": "Pause voxelizer for debugging",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "DFIntDebugFRMQualityLevelOverride",
+      "type": "integer",
+      "description": "Frame rate manager graphics quality override",
+      "values": "unknown"
+    },
+    {
+      "name": "FIntFRMMaxGrassDistance",
+      "type": "integer",
+      "description": "Maximum grass distance",
+      "values": "unknown"
+    },
+    {
+      "name": "FIntFRMMinGrassDistance",
+      "type": "integer",
+      "description": "Minimum grass distance",
+      "values": "unknown"
+    },
+    {
+      "name": "FFlagDebugGraphicsPreferVulkan",
+      "type": "boolean",
+      "description": "Prefer Vulkan",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "FFlagDebugGraphicsPreferOpenGL",
+      "type": "boolean",
+      "description": "Prefer OpenGL",
+      "values": [
+        false,
+        true
+      ]
+    },
+    {
+      "name": "FIntGrassMovementReducedMotionFactor",
+      "type": "integer",
+      "description": "Grass movement factor for reduced motion",
+      "values": "unknown"
+    }
+  ]
+}

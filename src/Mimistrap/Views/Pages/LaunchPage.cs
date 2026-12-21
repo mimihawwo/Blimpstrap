@@ -22,8 +22,6 @@ public class LaunchPage : SettingsPage
         Section("Starting Roblox");
         Toggle("Ask before a second launch", "Warns you when Roblox is already open, so you don't lose the game you are in.",
             () => Settings.ConfirmSecondLaunch, v => Settings.ConfirmSecondLaunch = v, "confirm");
-        Toggle("Allow several Roblox windows", "Keeps more than one client open at once. Turn it on before you start the first one. Mimistrap stays running until the last window closes.",
-            () => Settings.MultiInstance, v => Settings.MultiInstance = v, "multi instance multiple accounts");
         Toggle("Close Roblox when I leave a game", "Goes back to the desktop instead of the Roblox home screen. Teleports between places don't count as leaving.",
             () => Settings.ExitOnLeave, v => Settings.ExitOnLeave = v, "exit desktop app home");
 
@@ -43,8 +41,6 @@ public class LaunchPage : SettingsPage
         }
         Row("Folder", "Where Roblox is installed. Files that are already installed stay where they are, and Roblox downloads again into the new folder.",
             Ui.Across(path, Ui.Button("Browse", () => Browse(SetRoot)), Ui.Button("Reset", () => SetRoot(null))), "path drive games directory");
-        Input("Channel", "LIVE is the normal Roblox release. Only change this if you know you need another one.",
-            () => Settings.Channel, v => Settings.Channel = v.Length == 0 ? "LIVE" : v, 160, "production deployment");
     }
 
     public override void OnShown()

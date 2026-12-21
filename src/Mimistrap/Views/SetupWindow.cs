@@ -1,0 +1,193 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Mimistrap.Core;
+using Mimistrap.Loaders;
+using Mimistrap.Views.Pages;
+
+namespace Mimistrap.Views;
+
+/// <summary>First run: a short welcome and three choices. Every step can be skipped and nothing is installed.</summary>
+public class SetupWindow : Window
+{
+    private readonly Settings _settings;
+    private readonly ContentControl _host = new() { Focusable = false };
+    private readonly TextBlock _step = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)) };
+    private readonly Button _back, _next, _skip;
+    private readonly Func<FrameworkElement>[] _pages;
+    private int _index;
+
+    public SetupWindow(Settings settings)
+    {
+        _settings = settings;
+        Title = "Welcome to Mimistrap";
+        Icon = IconLibrary.Load("mimistrap");
+        Width = 840; Height = 540;
+        ResizeMode = ResizeMode.CanMinimize;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        ThemeMode = ThemeMode.Dark; // the backdrop is dark, so the controls must be too
+
+        _pages = new Func<FrameworkElement>[] { Welcome, Look, Play, Ready };
+        _skip = Ui.Button("Skip setup", Finish);
+        _back = Ui.Button("Back", () => Go(_index - 1));
+        _next = Ui.Button("Next", () => { if (_index == _pages.Length - 1) Finish(); else Go(_index + 1); }, accent: true);
+        _next.IsDefault = true;
+
+        var bar = new DockPanel { Margin = new Thickness(24, 0, 24, 18), LastChildFill = false };
+        var right = Ui.Across(_back, _next);
+        DockPanel.SetDock(right, Dock.Right);
+        bar.Children.Add(right);
+        bar.Children.Add(_skip);
+        _step.Margin = new Thickness(16, 0, 0, 0);
+        bar.Children.Add(_step);
+
+        var layout = new Grid();
+        layout.RowDefinitions.Add(new RowDefinition());
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.Children.Add(_host);
+        Grid.SetRow(bar, 1);
+        layout.Children.Add(bar);
+        Content = new Grid { Children = { new Waves(), layout } };
+        Go(0);
+    }
+
+    public int PageCount => _pages.Length;
+
+    public void Go(int index)
+    {
+        _index = Math.Clamp(index, 0, _pages.Length - 1);
+        var page = _pages[_index]();
+        _host.Content = page;
+        _back.Visibility = _index == 0 ? Visibility.Hidden : Visibility.Visible;
+        _skip.Visibility = _index == _pages.Length - 1 ? Visibility.Hidden : Visibility.Visible;
+        _next.Content = _index == 0 ? "Get started" : _index == _pages.Length - 1 ? "Open settings" : "Next";
+        _step.Text = _index is > 0 and < 3 ? $"Step {_index} of 2" : "";
+        if (SystemParameters.ClientAreaAnimation)
+            page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(_index == 0 ? 700 : 180)));
+    }
+
+    public bool Finished { get; private set; }
+
+    private void Finish()
+    {
+        _settings.SetupDone = true;
+        try { _settings.Save(); Finished = true; } catch (Exception ex) { Logger.Write(ex, "Setup could not save"); Ui.Warn($"Your choices could not be saved:\n\n{ex.Message}"); }
+        Close();
+    }
+
+    private static TextBlock White(string text, double size, FontWeight weight) => new()
+    { Text = text, FontSize = size, FontWeight = weight, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
+
+    private FrameworkElement Welcome()
+    {
+        var logo = new Image { Source = IconLibrary.Load("mimistrap"), Width = 92, Height = 92, Margin = new Thickness(0, 0, 0, 22) };
+        var title = White("Mimistrap", 40, FontWeights.SemiBold);
+        var text = White("Roblox, set up your way.", 16, FontWeights.Normal);
+        title.HorizontalAlignment = text.HorizontalAlignment = HorizontalAlignment.Center;
+        text.Opacity = 0.85;
+        return new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { logo, title, text } };
+    }
+
+    private static StackPanel Page(string title, string text)
+    {
+        var p = new StackPanel { Margin = new Thickness(60, 40, 60, 0), MaxWidth = 640 };
+        p.Children.Add(White(title, 26, FontWeights.SemiBold));
+        var t = White(text, 13, FontWeights.Normal);
+        t.Opacity = 0.85;
+        t.Margin = new Thickness(0, 4, 0, 18);
+        p.Children.Add(t);
+        return p;
+    }
+
+    private static Border Line(string title, string help, FrameworkElement control)
+    {
+        System.Windows.Automation.AutomationProperties.SetName(control, title);
+        control.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(control, Dock.Right);
+        var text = new StackPanel { Children = { White(title, 14, FontWeights.Normal) }, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (help.Length > 0) { var h = White(help, 12, FontWeights.Normal); h.Opacity = 0.75; text.Children.Add(h); }
+        return new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(120, 10, 12, 24)), CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(0, 0, 0, 8),
+            Child = new DockPanel { Children = { control, text } },
+        };
+    }
+
+    private static CheckBox Switch(bool on, Action<bool> set)
+    {
+        var b = new CheckBox { Style = (Style)Application.Current.Resources["Switch"], IsChecked = on };
+        b.Checked += (_, _) => set(true);
+        b.Unchecked += (_, _) => set(false);
+        return b;
+    }
+
+    private static ComboBox Pick(IReadOnlyList<(string Value, string Label)> options, string current, Action<string> set)
+    {
+        var c = new ComboBox { MinWidth = 210, ItemsSource = options.Select(o => o.Label).ToList(), SelectedIndex = Math.Max(0, options.ToList().FindIndex(o => o.Value == current)) };
+        c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) set(options[c.SelectedIndex].Value); };
+        return c;
+    }
+
+    private FrameworkElement Look()
+    {
+        var p = Page("Pick a look", "You can preview and change everything later under Appearance.");
+        p.Children.Add(Line("Settings theme", "", Pick(new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") }, _settings.Theme, v => { _settings.Theme = v; Ui.ApplyTheme(v); })));
+        p.Children.Add(Line("Launch window", "Shown while Roblox starts.", Pick(LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")).ToList(), _settings.LoaderStyle, v => _settings.LoaderStyle = v)));
+        p.Children.Add(Line("Launch window icon", "", IconPicker.Create(_settings.LoaderIcon, _settings.LoaderIconPath, out _, (id, path) => { _settings.LoaderIcon = id; _settings.LoaderIconPath = path; })));
+        return p;
+    }
+
+    private FrameworkElement Play()
+    {
+        var p = Page("How you play", "Mimistrap doesn't start with Windows and doesn't stay in the tray.");
+        p.Children.Add(Line("Show my game on Discord", "Needs a Discord application ID, which you can add under Integrations.",
+            Pick(new[] { ("Off", "Nothing"), ("Roblox", "Roblox"), ("Mimistrap", "Roblox with a Mimistrap badge") }, _settings.DiscordMode, v => _settings.DiscordMode = v)));
+        p.Children.Add(Line("Remember recent games", "Kept on this PC for five days.", Switch(_settings.KeepHistory, v => _settings.KeepHistory = v)));
+        p.Children.Add(Line("Close Roblox when I leave a game", "", Switch(_settings.ExitOnLeave, v => _settings.ExitOnLeave = v)));
+        return p;
+    }
+
+    private FrameworkElement Ready()
+    {
+        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Mimistrap the default, and create shortcuts.");
+        return p;
+    }
+
+    /// <summary>Night-blue backdrop with three slow waves near the bottom.</summary>
+    private class Waves : Grid
+    {
+        public Waves()
+        {
+            ClipToBounds = true;
+            Background = new LinearGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromRgb(5, 7, 18), 0), new(Color.FromRgb(12, 22, 56), 0.62), new(Color.FromRgb(36, 74, 150), 1),
+            }, new Point(0, 0), new Point(0, 1));
+            // a Canvas doesn't clip its children, so the parts left of the window can slide in
+            var canvas = new Canvas();
+            for (int i = 0; i < 3; i++) canvas.Children.Add(Wave(i));
+            Children.Add(canvas);
+        }
+
+        private static System.Windows.Shapes.Path Wave(int i)
+        {
+            const double period = 420;
+            double y = 380 + i * 34, amp = 26 - i * 4;
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+            {
+                c.BeginFigure(new Point(-period, y), true, true);
+                for (double x = -period; x < 1400; x += period)
+                    c.BezierTo(new Point(x + period * 0.33, y - amp * 2), new Point(x + period * 0.66, y + amp * 2), new Point(x + period, y), false, true);
+                c.LineTo(new Point(1400, 900), false, false);
+                c.LineTo(new Point(-period, 900), false, false);
+            }
+            var shift = new TranslateTransform(i * -90, 0);
+            if (SystemParameters.ClientAreaAnimation)
+                shift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-i * 90, -i * 90 + period, TimeSpan.FromSeconds(16 + i * 7)) { RepeatBehavior = RepeatBehavior.Forever });
+            // the wave starts one or more periods to the left, so moving right by one period loops without a seam
+            return new System.Windows.Shapes.Path { Data = g, Fill = new SolidColorBrush(Color.FromArgb((byte)(34 + i * 16), 120, 170, 255)), RenderTransform = shift };
+        }
+    }
+}

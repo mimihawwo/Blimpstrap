@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\logo.png" />
+    <EmbeddedResource Include="Assets\flag-allowlist.json" LogicalName="flag-allowlist.json" Condition="Exists('Assets\flag-allowlist.json')" />
     <Resource Include="Assets\Icons\*.ico" />
     <Resource Include="Assets\mimistrap.ico" />
   </ItemGroup>

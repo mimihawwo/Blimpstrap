@@ -32,10 +32,12 @@ public static class Look
         var r = Application.Current.Resources;
         string[] accent = { "AccentFillColorDefaultBrush", "AccentFillColorSecondaryBrush", "AccentFillColorTertiaryBrush", "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush",
             "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed",
-            "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed", "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed" };
+            "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed", "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed",
+            "ComboBoxItemPillFillBrush", "TextControlFocusedBorderBrush", "DataGridRowSelectedBackgroundThemeBrush", "DataGridRowSelectedForegroundThemeBrush" };
         if (SystemParameters.HighContrast) // those colours are chosen for someone's eyes, so they win
         {
             foreach (var key in accent) r.Remove(key);
+            r.Remove("ComboBoxDropDownBackground");
             r["SkyBrush"] = SystemColors.WindowBrush;
             r["NavSelectedBrush"] = SystemColors.HighlightBrush;
             r["NavSelectedTextBrush"] = SystemColors.HighlightTextBrush;
@@ -43,7 +45,8 @@ public static class Look
             return;
         }
         var dark = _theme == "Dark" || _theme != "Light" && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
-        foreach (var (key, rgb) in accent.Zip(new[] { 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xC43179, 0xAE2A6B })) r[key] = Solid(rgb);
+        foreach (var (key, rgb) in accent.Zip(new[] { 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xD63A86, 0x7A2A5E, 0xFFFFFF })) r[key] = Solid(rgb);
+        r["ComboBoxDropDownBackground"] = Solid(dark ? 0x241A3A : 0xFFFBFD);
         r["SkyBrush"] = dark ? Fade(90, 0x120D22, 0x1C1233, 0x2A1538) : Fade(90, 0xFFF8FC, 0xF8F0FB, 0xF1E6F8);
         r["NavSelectedBrush"] = dark ? Fade(0, 0x7A2A5E, 0x46234F) : Fade(0, 0xF6BEDA, 0xF3DDF0);
         r["NavSelectedTextBrush"] = Solid(dark ? 0xFFFFFF : 0x4A1035);
@@ -57,26 +60,6 @@ public static class Look
         var stops = new GradientStopCollection(rgb.Select((c, i) => new GradientStop(Rgb(c), i / (double)Math.Max(1, rgb.Length - 1))));
         return new LinearGradientBrush(stops, angle);
     }
-
-    /// <summary>Each part of the app has its own colour, so pages are easy to recognise.</summary>
-    public static Brush Tile(string group) => group switch
-    {
-        "Play" => Fade(45, 0xFF8CC6, 0xC92C86),
-        "Look" => Fade(45, 0xC79BFF, 0x7C3FD6),
-        "Game" => Fade(45, 0x7CC4FF, 0x2E64D2),
-        "Mods" => Fade(45, 0xFFB573, 0xDB4B4B),
-        _ => Fade(45, 0x9AA7C7, 0x4F5B80),
-    };
-
-    public static FrameworkElement Badge(string glyph, string group, double size) => new Border
-    {
-        Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.27), Background = Tile(group),
-        Child = new TextBlock
-        {
-            Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size * 0.5, Foreground = Brushes.White,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        },
-    };
 
     private static readonly IEasingFunction Out = new CubicEase { EasingMode = EasingMode.EaseOut };
 

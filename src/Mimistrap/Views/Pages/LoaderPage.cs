@@ -7,12 +7,18 @@ namespace Mimistrap.Views.Pages;
 
 public class LoaderPage : SettingsPage
 {
-    public override string Title => "Launch window";
-    public override string Group => "Look";
+    public override string Title => "Appearance";
+    public override string Group => "Main";
     public override string Glyph => "\uE790";
 
-    public LoaderPage(Settings settings) : base(settings, "The window you see while Roblox updates and starts.")
+    public LoaderPage(Settings settings) : base(settings, "How Blimpstrap and its launch window look.")
     {
+        Section("Blimpstrap");
+        Choice("Theme", "", new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") },
+            () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); }, "dark mode light");
+        Toggle("Opening scene", "The blimp flies in when this window opens. Click to skip it.", () => Settings.OpeningScene, v => Settings.OpeningScene = v, "splash loading screen animation intro");
+
+        Section("Launch window", "The window you see while Roblox updates and starts.");
         Choice("Style", "The era each look comes from is in brackets.",
             LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")),
             () => Settings.LoaderStyle, v => Settings.LoaderStyle = v, "bootstrapper loader legacy classic year");

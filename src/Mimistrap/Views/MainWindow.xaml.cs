@@ -25,16 +25,18 @@ public partial class MainWindow : Window
         var flags = new FlagEditor(settings, () => { }); // shared, so Undo covers changes from every page
         _pages = new()
         {
-            new LaunchPage(settings), new ShortcutsPage(settings), new GamesPage(settings), new DiscordPage(settings),
-            new LoaderPage(settings), new RobloxWindowPage(settings, flags),
-            new RobloxSettingsPage(settings), new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
-            new ClassicPage(settings, flags), new ModsPage(settings), new FleasionPage(settings), new ShadersPage(settings),
+            new IntegrationsPage(settings), new GamesPage(settings), new DiscordPage(settings),
+            new LaunchPage(settings),
+            new ClassicPage(settings, flags), new ModsPage(settings),
+            new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
+            new LoaderPage(settings), new ShortcutsPage(settings),
+            new RobloxSettingsPage(settings), new ShadersPage(settings), new FleasionPage(settings),
             new GeneralPage(settings), new AboutPage(settings),
         };
         foreach (var group in _pages.GroupBy(p => p.Group))
         {
-            Nav.Items.Add(NavHeader(group.Key));
-            foreach (var p in group) Nav.Items.Add(NavItem(p));
+            if (Nav.Items.Count > 0) Nav.Items.Add(NavLine());
+            foreach (var p in group.Where(p => p.ParentPage is null)) Nav.Items.Add(NavItem(p));
         }
         Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
 
@@ -54,30 +56,43 @@ public partial class MainWindow : Window
     public FrameworkElement? CurrentBody => ((PageHost.Content as SettingsPage)?.Content as ScrollViewer)?.Content as FrameworkElement;
     public void GoToPage(string title) => Select(_pages.First(p => p.Title == title));
 
-    private SettingsPage? Current => (Nav.SelectedItem as ListBoxItem)?.Tag as SettingsPage;
-    private void Select(SettingsPage page) => Nav.SelectedItem = Nav.Items.OfType<ListBoxItem>().First(i => i.Tag == page);
+    private SettingsPage? _current;
 
-    private static ListBoxItem NavHeader(string text)
+    /// <summary>Selects the page in the sidebar, or the page it opens from.</summary>
+    private void Select(SettingsPage page)
     {
-        var t = Ui.Muted(text);
-        t.FontWeight = FontWeights.SemiBold;
-        return new ListBoxItem { Content = t, IsEnabled = false, Focusable = false, IsHitTestVisible = false, Padding = new Thickness(10, 6, 10, 1) };
+        if (page == _current && PageHost.Content == page) return;
+        _current = page;
+        var inBar = page.ParentPage is { } parent ? _pages.First(p => p.Title == parent) : page;
+        _selecting = true;
+        Nav.SelectedItem = Nav.Items.OfType<ListBoxItem>().First(i => i.Tag == inBar);
+        _selecting = false;
+        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
+        Show(page);
+        page.PlayEntrance();
+    }
+
+    private bool _selecting;
+
+    private static ListBoxItem NavLine()
+    {
+        var line = new Border { Height = 1, Margin = new Thickness(0, 0, 0, 0) };
+        line.SetResourceReference(Border.BackgroundProperty, "CardStrokeColorDefaultBrush");
+        return new ListBoxItem { Content = line, HorizontalContentAlignment = HorizontalAlignment.Stretch, IsEnabled = false, Focusable = false, IsHitTestVisible = false, Padding = new Thickness(10, 9, 10, 9) };
     }
 
     private static ListBoxItem NavItem(SettingsPage page)
     {
-        var icon = new TextBlock { Text = page.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Width = 28, VerticalAlignment = VerticalAlignment.Center };
-        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(12, 4.5, 10, 4.5), Tag = page };
+        var icon = new TextBlock { Text = page.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 17, Width = 32, VerticalAlignment = VerticalAlignment.Center };
+        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(13, 8, 10, 8), Tag = page };
         System.Windows.Automation.AutomationProperties.SetName(item, page.Title);
         return item;
     }
 
     private void Nav_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (Current is not { } page) return;
-        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
-        Show(page);
-        page.PlayEntrance();
+        if (_selecting || (Nav.SelectedItem as ListBoxItem)?.Tag is not SettingsPage page) return;
+        Select(page);
         if (((Nav.SelectedItem as ListBoxItem)?.Content as Panel)?.Children[0] is FrameworkElement icon) Look.Pop(icon);
     }
 
@@ -91,7 +106,7 @@ public partial class MainWindow : Window
     {
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var words = SearchBox.Text.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0) { if (Current is { } page) Show(page); return; }
+        if (words.Length == 0) { if (_current is { } page && PageHost.Content != page) Show(page); return; }
 
         var list = new StackPanel { Margin = new Thickness(28, 18, 28, 24), MaxWidth = 980 };
         var hits = _pages.SelectMany(p => p.Rows).Where(r => r.Matches(words)).ToList();

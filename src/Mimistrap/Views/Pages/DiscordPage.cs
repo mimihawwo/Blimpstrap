@@ -8,7 +8,8 @@ namespace Mimistrap.Views.Pages;
 public class DiscordPage : SettingsPage
 {
     public override string Title => "Discord";
-    public override string Group => "Play";
+    public override string Group => "Main";
+    public override string? ParentPage => "Integrations";
     public override string Glyph => "\uE8F2";
 
     private readonly TextBlock _app = Ui.Text("", 13, FontWeights.SemiBold), _creator = Ui.Text("", 13), _time = Ui.Text("00:12 elapsed", 13);

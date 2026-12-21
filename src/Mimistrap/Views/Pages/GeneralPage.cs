@@ -11,13 +11,6 @@ public class GeneralPage : SettingsPage
 
     public GeneralPage(Settings settings) : base(settings, "Blimpstrap never starts with Windows and never hides in the tray. While you play it stays open only for the features you turned on.")
     {
-        Section("Look");
-        Choice("Theme", "Only changes this settings window. Launch window styles keep their own colours.",
-            new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") },
-            () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); }, "dark mode appearance");
-
-        Toggle("Opening scene", "The blimp flies in when this window opens. Click to skip it.", () => Settings.OpeningScene, v => Settings.OpeningScene = v, "splash loading screen animation intro");
-
         Section("Cleaner", "Never touches your mods, settings or the installed Roblox.");
         Choice("Delete old files", "Runs after Roblox starts.",
             new[] { ("0", "Never"), ("1", "After 1 day"), ("7", "After 1 week"), ("14", "After 2 weeks"), ("30", "After 1 month") },

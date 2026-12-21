@@ -7,7 +7,7 @@ namespace Mimistrap.Views.Pages;
 public class ShadersPage : SettingsPage
 {
     public override string Title => "ReShade";
-    public override string Group => "Mods";
+    public override string Group => "Roblox";
     public override string Glyph => "\uE706";
 
     private readonly SettingRow _state;

@@ -9,8 +9,10 @@ namespace Mimistrap.Views;
 public abstract class SettingsPage : UserControl
 {
     public abstract string Title { get; }
-    /// <summary>Heading in the sidebar that this page is listed under.</summary>
+    /// <summary>Part of the sidebar: "Main", "Roblox" or "App". Pages with a <see cref="ParentPage"/> are not in the sidebar.</summary>
     public abstract string Group { get; }
+    /// <summary>Title of the page this one opens from. It gets a Back button.</summary>
+    public virtual string? ParentPage => null;
     /// <summary>Segoe Fluent Icons glyph.</summary>
     public abstract string Glyph { get; }
 
@@ -18,6 +20,7 @@ public abstract class SettingsPage : UserControl
     public List<SettingRow> Rows { get; } = new();
     private readonly StackPanel _body = new() { Margin = new Thickness(28, 18, 28, 24), MaxWidth = 980 };
     private readonly ScrollViewer _scroll;
+    private Panel _into; // the page, or the folded part that is being filled
     private string _section = "";
 
     protected SettingsPage(Core.Settings settings, string subtitle, bool header = true)
@@ -25,14 +28,16 @@ public abstract class SettingsPage : UserControl
         Settings = settings;
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body };
         Content = _scroll;
+        _into = _body;
+        if (ParentPage is { } parent)
+        {
+            var back = new Button { Content = $"‹  {parent}", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 4, 12, 5), Margin = new Thickness(0, 2, 0, 8) };
+            back.Click += (_, _) => (Window.GetWindow(this) as MainWindow)?.GoToPage(parent);
+            _body.Children.Add(back);
+        }
         if (!header) return;
-        var badge = Look.Badge(Glyph, Group, 46);
-        badge.Margin = new Thickness(0, 0, 16, 0);
-        badge.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel.SetDock(badge, Dock.Left);
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(Title, 26, FontWeights.Bold) } };
-        if (subtitle.Length > 0) words.Children.Add(Ui.Muted(subtitle));
-        _body.Children.Add(new DockPanel { Margin = new Thickness(0, 4, 0, 10), Children = { badge, words } });
+        _body.Children.Add(new StackPanel { Margin = new Thickness(0, 2, 0, 14), Children = { Ui.Text(Title, 28, FontWeights.SemiBold) } });
+        if (subtitle.Length > 0) ((Panel)_body.Children[^1]).Children.Add(Ui.Muted(subtitle, 13));
     }
 
     /// <summary>The first cards slide in one after another. The rest is below the fold and just appears.</summary>
@@ -52,11 +57,39 @@ public abstract class SettingsPage : UserControl
         _section = title;
         var t = Ui.Text(title, 16, FontWeights.SemiBold);
         t.Margin = new Thickness(0, 16, 0, help is null ? 8 : 2);
-        _body.Children.Add(t);
+        _into.Children.Add(t);
         if (help is null) return;
         var h = Ui.Muted(help);
         h.Margin = new Thickness(0, 0, 0, 8);
-        _body.Children.Add(h);
+        _into.Children.Add(h);
+    }
+
+    /// <summary>A closed card that opens to show the rows added by <paramref name="fill"/>. For things few people need.</summary>
+    protected Expander Fold(string title, string description, Action fill)
+    {
+        var words = new StackPanel { Margin = new Thickness(4, 4, 0, 5), Children = { Ui.Text(title) } };
+        if (description.Length > 0) words.Children.Add(Ui.Muted(description));
+        var inside = new StackPanel();
+        var fold = new Expander { Header = words, Content = inside, Margin = new Thickness(0, 0, 0, 7) };
+        AutomationProperties.SetName(fold, title);
+        var (outer, section) = (_into, _section);
+        outer.Children.Add(fold);
+        (_into, _section) = (inside, title);
+        try { fill(); } finally { (_into, _section) = (outer, section); }
+        return fold;
+    }
+
+    /// <summary>A card that opens another page.</summary>
+    protected SettingRow Link(string title, string description, string page, string keywords = "")
+    {
+        var arrow = new TextBlock { Text = "\uE76C", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13, Margin = new Thickness(0, 0, 4, 0) };
+        var open = new Button { Content = arrow, Padding = new Thickness(9, 8, 5, 8), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        void Go() => (Window.GetWindow(this) as MainWindow)?.GoToPage(page);
+        open.Click += (_, _) => Go();
+        var row = Row(title, description, open, keywords);
+        row.Cursor = System.Windows.Input.Cursors.Hand;
+        row.MouseLeftButtonUp += (_, _) => Go();
+        return row;
     }
 
     /// <summary>Card with title and description on the left and a control on the right.</summary>
@@ -64,7 +97,7 @@ public abstract class SettingsPage : UserControl
     {
         var row = new SettingRow(this, _section, title, description, control, keywords);
         Rows.Add(row);
-        _body.Children.Add(row);
+        _into.Children.Add(row);
         return row;
     }
 
@@ -95,10 +128,24 @@ public abstract class SettingsPage : UserControl
     }
 
     /// <summary>Adds any element at the full width of the page.</summary>
-    protected T Add<T>(T element) where T : UIElement { _body.Children.Add(element); return element; }
+    protected T Add<T>(T element) where T : UIElement { _into.Children.Add(element); return element; }
+
+    /// <summary>Slider with its value next to it. Reports each step while it moves.</summary>
+    protected SettingRow Slide(string title, string description, double min, double max, double step, Func<double> get, Action<double> set, Func<double, string> show, string keywords = "")
+    {
+        var text = Ui.Muted(show(get()));
+        text.Width = 84;
+        text.TextAlignment = TextAlignment.Right;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var slider = new Slider { Width = 200, Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step, Value = get(), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(slider, title);
+        slider.ValueChanged += (_, e) => { text.Text = show(e.NewValue); set(e.NewValue); };
+        return Row(title, description, Ui.Across(slider, text), keywords);
+    }
 
     public void ScrollTo(SettingRow row)
     {
+        for (DependencyObject? up = row; up is not null; up = LogicalTreeHelper.GetParent(up)) if (up is Expander fold) fold.IsExpanded = true;
         UpdateLayout();
         row.BringIntoView();
         row.Flash();
@@ -113,6 +160,7 @@ public class SettingRow : Border
     public FrameworkElement? Control { get; }
     private readonly string _search;
     private readonly TextBlock _description;
+    private readonly DockPanel _title;
 
     public SettingRow(SettingsPage page, string section, string title, string description, FrameworkElement? control, string keywords)
     {
@@ -124,7 +172,8 @@ public class SettingRow : Border
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 20, 0) };
-        text.Children.Add(Ui.Text(title, 14));
+        _title = new DockPanel { LastChildFill = false, Children = { Ui.Text(title, 14) } };
+        text.Children.Add(_title);
         _description = Ui.Muted(description);
         _description.Visibility = description.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         text.Children.Add(_description);
@@ -145,7 +194,36 @@ public class SettingRow : Border
         set { _description.Text = value; _description.Visibility = value.Length == 0 ? Visibility.Collapsed : Visibility.Visible; }
     }
 
-    public bool Matches(string[] words) => words.All(_search.Contains);
+    /// <summary>Hides or shows the row. Hidden rows are not found by the search either.</summary>
+    public bool Shown { get => Visibility == Visibility.Visible; set => Visibility = value ? Visibility.Visible : Visibility.Collapsed; }
+
+    /// <summary>A small (?) after the title. Pointing at it or clicking it shows the text.</summary>
+    public SettingRow Help(string text)
+    {
+        var words = Ui.Text(text, 12.5);
+        words.MaxWidth = 320;
+        var card = new Border { Child = words, Padding = new Thickness(12, 9, 12, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDefaultBrush");
+        var mark = new Button
+        {
+            Content = new TextBlock { Text = "\uE9CE", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 13 },
+            Padding = new Thickness(3), Margin = new Thickness(5, 0, 0, 0), Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+            MinWidth = 0, MinHeight = 0, VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Help,
+        };
+        AutomationProperties.SetName(mark, $"{Title}: help");
+        AutomationProperties.SetHelpText(mark, text);
+        var popup = new System.Windows.Controls.Primitives.Popup { Child = card, PlacementTarget = mark, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, AllowsTransparency = true, StaysOpen = true, VerticalOffset = 4 };
+        mark.MouseEnter += (_, _) => popup.IsOpen = true;
+        mark.MouseLeave += (_, _) => popup.IsOpen = false;
+        mark.LostKeyboardFocus += (_, _) => popup.IsOpen = false;
+        mark.Click += (_, _) => popup.IsOpen = true;
+        _title.Children.Add(mark);
+        _title.Children.Add(popup);
+        return this;
+    }
+
+    public bool Matches(string[] words) => Shown && words.All(_search.Contains);
 
     /// <summary>Briefly outlines the row after a search jump.</summary>
     public async void Flash()
@@ -166,10 +244,18 @@ public static class Ui
         return t;
     }
 
-    public static TextBlock Muted(string text)
+    public static TextBlock Muted(string text, double size = 12)
     {
-        var t = Text(text, 12);
+        var t = Text(text, size);
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        return t;
+    }
+
+    /// <summary>A plain icon from Windows' own icon font.</summary>
+    public static TextBlock Glyph(string glyph, double size)
+    {
+        var t = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = size, VerticalAlignment = VerticalAlignment.Center };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         return t;
     }
 

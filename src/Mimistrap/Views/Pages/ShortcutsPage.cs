@@ -12,7 +12,7 @@ namespace Mimistrap.Views.Pages;
 public class ShortcutsPage : SettingsPage
 {
     public override string Title => "Shortcuts";
-    public override string Group => "Play";
+    public override string Group => "Main";
     public override string Glyph => "\uE71B";
 
     private event Action<List<Shortcut>>? Refresh;

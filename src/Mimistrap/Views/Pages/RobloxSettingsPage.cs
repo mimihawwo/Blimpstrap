@@ -11,7 +11,7 @@ namespace Mimistrap.Views.Pages;
 public class RobloxSettingsPage : SettingsPage
 {
     public override string Title => "Roblox settings";
-    public override string Group => "Game";
+    public override string Group => "Roblox";
     public override string Glyph => "\uE9E9";
 
     private readonly TextBlock _state = Ui.Text("");

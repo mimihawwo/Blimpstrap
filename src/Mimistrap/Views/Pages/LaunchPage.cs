@@ -8,15 +8,14 @@ namespace Mimistrap.Views.Pages;
 
 public class LaunchPage : SettingsPage
 {
-    public override string Title => "Launch";
-    public override string Group => "Play";
+    public override string Title => "Bootstrapper";
+    public override string Group => "Main";
     public override string Glyph => "\uE768";
 
     private readonly SettingRow _version, _links, _notInstalled;
     private readonly Button _check;
-    private readonly StackPanel _programs = new();
 
-    public LaunchPage(Settings settings) : base(settings, "Install, update and start Roblox.")
+    public LaunchPage(Settings settings) : base(settings, "How Blimpstrap installs, updates and starts Roblox.")
     {
         _notInstalled = Row("Blimpstrap isn't installed yet", "Install it to find it in the Start menu and in Windows' list of apps, where you can also uninstall it.",
             Ui.Button("Install Blimpstrap", () => GeneralPage.InstallHere(this), accent: true), "uninstall setup");
@@ -24,21 +23,11 @@ public class LaunchPage : SettingsPage
         _version = Row("Roblox Player", "", Ui.Across(_check = Ui.Button("Check for updates", CheckUpdate), Ui.Button("Repair", Repair)), "install update repair version");
         _links = Row("Website links", "", Ui.Button("Make default", Register), "default launcher protocol play button browser");
 
-        Section("Starting Roblox");
-        Toggle("Allow several Roblox windows", "Play on more than one account or in more than one game at once. Start every window from here or the website.",
-            () => Settings.MultiInstance, v => Settings.MultiInstance = v, "multi instance multiple accounts alt second");
-        Toggle("Ask before a second launch", "Only when several windows are not allowed. Then a new launch ends the game you are in.",
+        Section("Behaviour");
+        Toggle("Ask before a second launch", "Only when multi-instance is off. Then a new launch ends the game you are in.",
             () => Settings.ConfirmSecondLaunch, v => Settings.ConfirmSecondLaunch = v, "confirm");
-        Toggle("Close Roblox when I leave a game", "Goes back to the desktop instead of the Roblox home screen. Teleports between places don't count as leaving.",
-            () => Settings.ExitOnLeave, v => Settings.ExitOnLeave = v, "exit desktop app home");
-
         Choice("Roblox priority", "Higher can help when other programs slow the game down. Roblox may refuse the change.",
             new[] { ("Normal", "Normal"), ("AboveNormal", "Above normal"), ("High", "High") }, () => Settings.Priority, v => Settings.Priority = v, "cpu performance process");
-
-        Section("Programs that start with Roblox", "For example a music player, a recorder or a macro tool.");
-        Row("Add a program", "It opens after Roblox starts, unless it is already open.", Ui.Button("Add program", AddProgram), "integrations custom app autostart companion");
-        Add(_programs);
-        ShowPrograms();
 
         Section("Install location");
         var path = new TextBox { Width = 330, IsReadOnly = true, Text = Paths.Versions };
@@ -59,33 +48,6 @@ public class LaunchPage : SettingsPage
         var ours = ProtocolHandler.IsRegistered();
         _links.Description = ours ? "Blimpstrap opens Roblox when you press Play on the website." : "Another launcher opens Roblox when you press Play on the website.";
         _links.Control!.IsEnabled = !ours;
-    }
-
-    private void AddProgram()
-    {
-        var dlg = new OpenFileDialog { Title = "Choose a program", Filter = "Programs (*.exe)|*.exe" };
-        if (dlg.ShowDialog() != true) return;
-        if (Settings.Programs.Any(p => p.Path.Equals(dlg.FileName, StringComparison.OrdinalIgnoreCase))) { Ui.Warn("That program is already in the list."); return; }
-        Settings.Programs.Add(new Companion { Path = dlg.FileName });
-        ShowPrograms();
-    }
-
-    private void ShowPrograms()
-    {
-        _programs.Children.Clear();
-        foreach (var c in Settings.Programs)
-        {
-            var name = System.IO.Path.GetFileNameWithoutExtension(c.Path);
-            var label = Ui.Muted("Start options");
-            label.VerticalAlignment = VerticalAlignment.Center;
-            var args = new TextBox { Width = 120, Text = c.Arguments, ToolTip = "Start options (can stay empty)" };
-            System.Windows.Automation.AutomationProperties.SetName(args, $"{name}: start options");
-            args.TextChanged += (_, _) => c.Arguments = args.Text;
-            var close = new CheckBox { Content = "Close with Roblox", IsChecked = c.CloseAfter, VerticalAlignment = VerticalAlignment.Center };
-            close.Click += (_, _) => c.CloseAfter = close.IsChecked == true;
-            _programs.Children.Add(new SettingRow(this, "Programs that start with Roblox", name, File.Exists(c.Path) ? c.Path : $"Not found: {c.Path}",
-                Ui.Across(label, args, close, Ui.Button("Remove", () => { Settings.Programs.Remove(c); ShowPrograms(); })), ""));
-        }
     }
 
     private async void CheckUpdate()

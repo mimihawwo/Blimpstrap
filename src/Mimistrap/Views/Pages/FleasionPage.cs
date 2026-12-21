@@ -6,7 +6,7 @@ namespace Mimistrap.Views.Pages;
 public class FleasionPage : SettingsPage
 {
     public override string Title => "Fleasion";
-    public override string Group => "Mods";
+    public override string Group => "Roblox";
     public override string Glyph => "\uE8AB";
 
     private readonly SettingRow _status, _installed;

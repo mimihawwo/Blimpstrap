@@ -15,17 +15,17 @@ public class AboutPage : SettingsPage
         Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}", settings.SkyColors));
 
         Section("New in this version");
-        foreach (var (glyph, group, title, text) in new[]
+        foreach (var (glyph, title, text) in new[]
         {
-            ("\uE71B", "Play", "Shortcuts with one switch", "On the desktop, in the Start menu, or straight into a game with its own picture."),
-            ("\uE790", "Look", "Blimp sky", "This sky as a launch window, in seven colours. Pick it under Launch window."),
-            ("\uE8D2", "Mods", "Any font in Roblox", "See a sample first, then use a font from your PC or your own file."),
-            ("\uE9E9", "Game", "Roblox settings", "Frame rate limit, volume, mouse, text size and more, without starting a game."),
-            ("\uE74D", "App", "Install and uninstall", "Blimpstrap is in Windows' list of apps now, and leaves cleanly."),
+            ("\uE71B", "Shortcuts with one switch", "On the desktop, in the Start menu, or straight into a game with its own picture."),
+            ("\uE790", "Blimp sky", "This sky as a launch window, in seven colours. Pick it under Launch window."),
+            ("\uE8D2", "Any font in Roblox", "See a sample first, then use a font from your PC or your own file."),
+            ("\uE9E9", "Roblox settings", "Frame rate limit, volume, mouse, text size and more, without starting a game."),
+            ("\uE74D", "Install and uninstall", "Blimpstrap is in Windows' list of apps now, and leaves cleanly."),
         })
         {
-            var badge = Look.Badge(glyph, group, 34);
-            badge.Margin = new Thickness(0, 0, 14, 0);
+            var badge = Ui.Glyph(glyph, 20);
+            badge.Margin = new Thickness(2, 0, 18, 0);
             DockPanel.SetDock(badge, Dock.Left);
             var card = new Border { Child = new DockPanel { Children = { badge, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(title, 14, FontWeights.SemiBold), Ui.Muted(text) } } } } };
             card.SetResourceReference(StyleProperty, "Card");

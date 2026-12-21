@@ -8,14 +8,14 @@ namespace Mimistrap.Views.Pages;
 public class GamesPage : SettingsPage
 {
     public override string Title => "Recent games";
-    public override string Group => "Play";
+    public override string Group => "Main";
+    public override string? ParentPage => "Integrations";
     public override string Glyph => "\uE81C";
 
     private readonly StackPanel _history = new();
 
     public GamesPage(Settings settings) : base(settings, "Games you played in the last five days. The list stays on this PC.")
     {
-        Toggle("Remember games", "Only the name, place and time. Never the server or your account.", () => Settings.KeepHistory, v => Settings.KeepHistory = v, "history rejoin");
         Add(_history);
     }
 

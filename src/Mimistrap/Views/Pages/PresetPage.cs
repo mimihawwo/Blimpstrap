@@ -61,9 +61,9 @@ public abstract class PresetPage : SettingsPage
 
 public class GraphicsPage : PresetPage
 {
-    public override string Title => "Graphics";
-    public override string Group => "Game";
-    public override string Glyph => "\uE7F4";
+    public override string Title => "Fast Flags";
+    public override string Group => "Main";
+    public override string Glyph => "\uE7C1";
 
     public GraphicsPage(Settings settings, FlagEditor editor) : base(settings, editor, "How Roblox looks and how fast it runs. Roblox Studio is never changed.")
     {
@@ -77,34 +77,18 @@ public class GraphicsPage : PresetPage
         Row("Frame rate", "The limit is on the Roblox settings page.", Ui.Button("Open", () => (Window.GetWindow(this) as MainWindow)?.GoToPage("Roblox settings")), "fps unlocker cap");
         Section("Picture");
         AddPresets("Graphics");
-        Row("Lighting, shadows and effects", "Roblox deleted the flags for choosing the lighting and for turning off shadows and post-processing. A low graphics quality still turns most of it off.", null, "voxel shadow map future post processing bloom texture");
-    }
-}
-
-public class RobloxWindowPage : PresetPage
-{
-    public override string Title => "Roblox window";
-    public override string Group => "Look";
-    public override string Glyph => "\uE737";
-
-    public RobloxWindowPage(Settings settings, FlagEditor editor) : base(settings, editor, "The title, icon and fullscreen behaviour of the game window.")
-    {
-        Section("Title and icon");
-        Toggle("Show the game name in the title", "\"Roblox - Game name\" while you are in a game, and plain \"Roblox\" otherwise.",
-            () => Settings.GameNameInTitle, v => Settings.GameNameInTitle = v, "taskbar");
-        Toggle("Use the game icon", "Changes both the window and taskbar icon while you are in a game.",
-            () => Settings.GameIconOnWindow, v => Settings.GameIconOnWindow = v, "taskbar");
-        Section("Screen");
+        Section("User interface");
         AddPresets("Screen");
-        Toggle("Borderless fullscreen", "Fills the screen without real fullscreen, so switching to other windows is instant. Don't press F11 with it.",
-            () => Settings.Borderless, v => Settings.Borderless = v, "windowed alt tab");
+        Link("Fast Flag Editor", "Add, import and change single flags.", "Fast Flag Editor");
+        Row("Lighting, shadows and effects", "Roblox deleted the flags for choosing the lighting and for turning off shadows and post-processing. A low graphics quality still turns most of it off.", null, "voxel shadow map future post processing bloom texture");
     }
 }
 
 public class FlagsPage : SettingsPage
 {
-    public override string Title => "FastFlags";
-    public override string Group => "Game";
+    public override string Title => "Fast Flag Editor";
+    public override string Group => "Main";
+    public override string? ParentPage => "Fast Flags";
     public override string Glyph => "\uE7C1";
 
     private readonly FlagEditor _editor;

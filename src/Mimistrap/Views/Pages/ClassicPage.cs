@@ -6,9 +6,9 @@ namespace Mimistrap.Views.Pages;
 
 public class ClassicPage : PresetPage
 {
-    public override string Title => "Classic Roblox";
-    public override string Group => "Mods";
-    public override string Glyph => "\uE7AC";
+    public override string Title => "Mods";
+    public override string Group => "Main";
+    public override string Glyph => "\uE90F";
 
     private const string Images = "Pictures (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp";
     private static readonly Dictionary<string, string> SideNames = new()
@@ -17,6 +17,7 @@ public class ClassicPage : PresetPage
 
     public ClassicPage(Settings settings, FlagEditor editor) : base(settings, editor, "Bring back older menus, sounds and looks, or use your own. Default always gives you Roblox's own.")
     {
+        Link("Mod packs", "Textures, sounds and fonts from a ZIP file or folder.", "Mod packs", "import textures custom");
         Section("Menus", "The oldest versions that are still inside today's Roblox. Menus from before 2020 are gone from it.");
         AddPresets("Classic menus");
 

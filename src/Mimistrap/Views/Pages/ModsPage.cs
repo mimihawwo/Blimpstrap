@@ -9,7 +9,8 @@ namespace Mimistrap.Views.Pages;
 public class ModsPage : SettingsPage
 {
     public override string Title => "Mod packs";
-    public override string Group => "Mods";
+    public override string Group => "Main";
+    public override string? ParentPage => "Mods";
     public override string Glyph => "\uE7FC";
 
     private readonly StackPanel _list = new();

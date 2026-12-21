@@ -41,9 +41,13 @@ public partial class App : Application
         else
         {
             Installation.UpdateIfNewer();
-            if (!TermsWindow.Ask(settings)) { Shutdown(); return; }
-            if (!settings.SetupDone) new SetupWindow(settings).ShowDialog();
-            new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();
+            Views.OpeningScene.FollowsTime = settings.SkyFollowsTime;
+            bool setup = !settings.SetupDone || arg == "--setup";
+            if (setup) new SetupWindow(settings) { AskFirst = () => TermsWindow.Ask(settings) }.ShowDialog();
+            // closing the setup before its question is not a yes
+            if (setup ? !settings.TermsAccepted : !TermsWindow.Ask(settings)) { Shutdown(); return; }
+            // the setup already had an opening scene; naming a page skips the one of the settings window
+            new MainWindow(settings, setup ? "Integrations" : arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();
         }
     }
 

@@ -12,7 +12,7 @@ public class AboutPage : SettingsPage
 
     public AboutPage(Settings settings) : base(settings, "", header: false)
     {
-        Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}", settings.SkyColors));
+        Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}", () => settings.SkyPalette));
 
         Section("New in this version");
         foreach (var (glyph, title, text) in new[]

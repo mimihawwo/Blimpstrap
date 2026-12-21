@@ -11,26 +11,59 @@ public class LoaderPage : SettingsPage
     public override string Group => "Main";
     public override string Glyph => "\uE790";
 
+    private readonly StackPanel _byScene, _byStyle;
+    private readonly SettingRow _colors, _time, _title, _spin;
+
     public LoaderPage(Settings settings) : base(settings, "How Blimpstrap and its launch window look.")
     {
         Section("Blimpstrap");
         Choice("Theme", "", new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") },
             () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); }, "dark mode light");
-        Toggle("Opening scene", "The blimp flies in when this window opens. Click to skip it.", () => Settings.OpeningScene, v => Settings.OpeningScene = v, "splash loading screen animation intro");
+        Toggle("Opening scene", "The blimp flies in when this window opens.", () => Settings.OpeningScene, v => { Settings.OpeningScene = v; Arrange(); }, "splash loading screen animation intro")
+            .Help("A click or any key skips it.");
+        _byScene = Add(new StackPanel());
 
         Section("Launch window", "The window you see while Roblox updates and starts.");
-        Choice("Style", "The era each look comes from is in brackets.",
-            LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")),
-            () => Settings.LoaderStyle, v => Settings.LoaderStyle = v, "bootstrapper loader legacy classic year");
-        Choice("Sky colours", "For the Blimp sky style, the opening scene and the About page.", Sky.Palettes.Select(p => (p.Id, p.Name)),
+        Choice("Style", "", LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")),
+            () => Settings.LoaderStyle, v => { Settings.LoaderStyle = v; Arrange(); }, "bootstrapper loader legacy classic year")
+            .Help("The years in brackets are when Roblox looked like that.");
+        _byStyle = Add(new StackPanel());
+        _colors = Choice("Sky colours", "", Sky.Palettes.Select(p => (p.Id, p.Name)),
             () => Settings.SkyColors, v => Settings.SkyColors = v, "gradient background color blimp");
-        Row("Icon", "Also used in the title bar and taskbar.",
-            IconPicker.Create(Settings.LoaderIcon, Settings.LoaderIconPath, out _, (id, path) => { Settings.LoaderIcon = id; Settings.LoaderIconPath = path; }), "logo bootstrapper");
-        Input("Title", "The name on the launch window.", () => Settings.LoaderTitle, v => Settings.LoaderTitle = v, 190, "name identity");
-        Toggle("Spin the logo", "Turns like the old Roblox loading screen (2017–2022). Only for styles with a large logo.", () => Settings.LoaderSpin, v => Settings.LoaderSpin = v, "animation");
-        Toggle("Show the Roblox build", "The release channel at the top left and the version at the top right.", () => Settings.LoaderShowBuild, v => Settings.LoaderShowBuild = v, "production version channel details");
+        _time = Toggle("Sky follows the time of day", "Morning, day, sunset and night, by your PC's clock.",
+            () => Settings.SkyFollowsTime, v => { Settings.SkyFollowsTime = v; Arrange(); }, "real time clock sky colours color blimp");
+        Row("Preview", "", Ui.Button("Preview", Preview, accent: true), "test bootstrapper")
+            .Help("Shows the launch window with your choices, also unsaved ones. Nothing is downloaded or started.");
+        Row("Icon", "Also used in the taskbar.",
+            IconPicker.Create(Settings.LoaderIcon, Settings.LoaderIconPath, out _, (id, path) => { Settings.LoaderIcon = id; Settings.LoaderIconPath = path; }), "logo bootstrapper title bar");
+
+        Section("Customisation");
+        _title = Input("Title", "The name on the launch window.", () => Settings.LoaderTitle, v => Settings.LoaderTitle = v, 190, "name identity");
+        _spin = Toggle("Spin the logo", "", () => Settings.LoaderSpin, v => Settings.LoaderSpin = v, "animation")
+            .Help("It turns like the old Roblox loading screen (2017–2022).");
+        Toggle("Show the Roblox build", "", () => Settings.LoaderShowBuild, v => Settings.LoaderShowBuild = v, "production version channel details")
+            .Help("Small text in the corners of the launch window: the release channel on the left and the version on the right.");
         SoundRow();
-        Row("Preview", "Uses your unsaved choices. Nothing is downloaded or started.", Ui.Button("Preview", Preview, accent: true), "test bootstrapper");
+        Arrange();
+    }
+
+    /// <summary>Shows only what the chosen style uses. The sky rows are next to the thing that uses them; hidden settings keep their value.</summary>
+    private void Arrange()
+    {
+        var style = LoaderCatalog.Get(Settings.LoaderStyle);
+        bool sky = style.Shows(LoaderParts.Sky);
+        var place = sky ? _byStyle : _byScene;
+        if (_time.Parent != place)
+            foreach (var row in new[] { _time, _colors })
+            {
+                ((Panel)row.Parent).Children.Remove(row);
+                place.Children.Add(row);
+            }
+        _time.Shown = sky || Settings.OpeningScene;
+        _colors.Shown = _time.Shown && !Settings.SkyFollowsTime;
+        _colors.Description = !sky ? "For the opening scene." : Settings.OpeningScene ? "Also for the opening scene." : "";
+        _title.Shown = style.Shows(LoaderParts.Title);
+        _spin.Shown = style.Shows(LoaderParts.BigLogo);
     }
 
     private void SoundRow()
@@ -39,7 +72,7 @@ public class LoaderPage : SettingsPage
         var volume = new Slider { Width = 90, Minimum = 0, Maximum = 1, Value = Settings.LoaderSoundVolume, VerticalAlignment = System.Windows.VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetName(volume, "Launch sound volume");
         volume.ValueChanged += (_, e) => Settings.LoaderSoundVolume = Math.Round(e.NewValue, 2);
-        Row("Launch sound", "Off unless you pick a file. Stops when Roblox starts or you cancel.", Ui.Across(name, volume,
+        Row("Launch sound", "Off unless you pick a file.", Ui.Across(name, volume,
             Ui.Button("Browse", () =>
             {
                 var dlg = new OpenFileDialog { Title = "Choose a sound", Filter = "Sounds (*.mp3;*.wav;*.wma;*.m4a)|*.mp3;*.wav;*.wma;*.m4a" };
@@ -47,7 +80,8 @@ public class LoaderPage : SettingsPage
                 Settings.LoaderSoundPath = dlg.FileName;
                 name.Text = Path.GetFileName(dlg.FileName);
             }),
-            Ui.Button("Remove", () => { Settings.LoaderSoundPath = null; name.Text = ""; })), "music audio startup volume");
+            Ui.Button("Remove", () => { Settings.LoaderSoundPath = null; name.Text = ""; })), "music audio startup volume")
+            .Help("It stops when Roblox starts or you press Cancel.");
     }
 
     private void Preview() => LoaderPreview.Show(Settings, System.Windows.Window.GetWindow(this));

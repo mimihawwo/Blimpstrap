@@ -9,7 +9,7 @@ namespace Mimistrap.Loaders;
 public record LoaderOptions(string Title, ImageSource Icon, bool Spin, bool ShowBuild = false, string SkyColors = "dusk")
 {
     public static LoaderOptions From(Settings s) =>
-        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild, s.SkyColors);
+        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild, s.SkyPalette);
 }
 
 /// <summary>
@@ -57,7 +57,10 @@ public abstract class LoaderWindow : Window
     }
 }
 
-public record LoaderStyle(string Id, string Name, string Era, Func<LoaderOptions, LoaderWindow> Create);
+public record LoaderStyle(string Id, string Name, string Era, LoaderParts Parts, Func<LoaderOptions, LoaderWindow> Create)
+{
+    public bool Shows(LoaderParts part) => Parts.HasFlag(part);
+}
 
 public static partial class LoaderCatalog
 {

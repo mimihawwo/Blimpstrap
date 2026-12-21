@@ -15,6 +15,10 @@ public class Settings
 
     /// <summary>Raw FastFlags written to ClientSettings/ClientAppSettings.json (Player only).</summary>
     public JsonObject FastFlags { get; set; } = new();
+    /// <summary>Off keeps the flags in the settings, but Roblox starts without them.</summary>
+    public bool ManageFastFlags { get; set; } = true;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public JsonObject ActiveFastFlags => ManageFastFlags ? FastFlags : new();
 
     public bool ConfirmSecondLaunch { get; set; } = true;
     /// <summary>Allow several Roblox windows at once.</summary>

@@ -5,6 +5,18 @@ namespace Mimistrap.Tests;
 
 public class FastFlagTests060
 {
+    [Fact]
+    public void Flags_stay_saved_but_unused_when_they_are_off()
+    {
+        var s = new Settings { ManageFastFlags = false };
+        s.FastFlags["FFlagA"] = "True";
+        Assert.Empty(s.ActiveFastFlags);
+        var again = Settings.Parse(s.ToJson());
+        Assert.Single(again.FastFlags);
+        again.ManageFastFlags = true;
+        Assert.Single(again.ActiveFastFlags);
+    }
+
     private const string Level = "DFIntDebugFRMQualityLevelOverride";
     private static readonly EnginePreset Quality = EnginePresets.All.First(p => p.Id == "quality");
 

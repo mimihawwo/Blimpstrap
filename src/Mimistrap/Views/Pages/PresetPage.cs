@@ -108,6 +108,8 @@ public class GraphicsPage : PresetPage
     public GraphicsPage(Settings settings, FlagEditor editor) : base(settings, editor, "Change how Roblox looks and how fast it runs. Roblox Studio is never changed.")
     {
         // same headings and order as Bloxstrap 2.9.1
+        Toggle("Allow Blimpstrap to manage Fast Flags", "Turn this off to start Roblox without any of them. Your choices stay here.",
+            () => Settings.ManageFastFlags, v => Settings.ManageFastFlags = v, "enable disable all fflag");
         Add(Ui.Text("Presets", 20, FontWeights.SemiBold));
         Section("Rendering and Graphics");
         AddPresets("Graphics");

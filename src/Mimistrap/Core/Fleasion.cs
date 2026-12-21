@@ -87,7 +87,7 @@ public static class Fleasion
             if (now?.Latest is { } latest && latest.Version != InstalledVersion) await InstallAsync(latest, status, ct);
             if (!IsInstalled) return false;
 
-            state.FleasionFlags = SyncFlags(settings.FastFlags, state.FleasionFlags);
+            state.FleasionFlags = SyncFlags(settings.ActiveFastFlags, state.FleasionFlags);
             status("Starting Fleasion...");
             Process.Start(new ProcessStartInfo(Exe, "--no-dashboard") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(Exe) })?.Dispose();
             for (int i = 0; i < 60; i++)

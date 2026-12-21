@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Blimpstrap</AssemblyName>
     <RootNamespace>Mimistrap</RootNamespace>
-    <Version>0.9.0</Version>
+    <Version>0.9.1</Version>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Product>Blimpstrap</Product>
     <ApplicationIcon>Assets\mimistrap.ico</ApplicationIcon>
@@ -19,7 +19,6 @@
 
   <ItemGroup>
     <Resource Include="Assets\logo.png" />
-    <Resource Include="Assets\Loading\*.png;Assets\Loading\*.ttf" />
     <EmbeddedResource Include="Assets\flag-allowlist.json" LogicalName="flag-allowlist.json" Condition="Exists('Assets\flag-allowlist.json')" />
     <EmbeddedResource Include="Assets\Mods\*" LogicalName="Mods/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Previews\*.png" LogicalName="Previews/%(Filename)%(Extension)" />

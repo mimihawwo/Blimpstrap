@@ -46,8 +46,9 @@ public static class Shaders
         if (!official) Unpack("Unishade.exe", Exe);
         // floor reflections for guessed depth, because the usual ones turn its bumps into smears
         Unpack("BlimpFloor.fx", Path.Combine(Folder, "reshade-shaders", "Shaders", "BlimpFloor.fx"));
-        Configure();
         Write("Blimpstrap", "Version", official ? "Official" : "Mimi");
+        Update();
+        Configure();
         Logger.Write($"Shaders installed, Unishade {release.Version}, exit {p.ExitCode}");
     }
 
@@ -98,6 +99,64 @@ public static class Shaders
         PostMessage(overlay, 0x0312 /* WM_HOTKEY */, shortcut, 0);
     }
 
+    /// <summary>Goes up with every change to Assets/Shaders/Unishade.exe or the presets.</summary>
+    private const string Build = "2";
+    /// <summary>The presets of build 1 that build 2 replaces, as long as the user didn't change them.</summary>
+    private static readonly Dictionary<string, string> OldPresets = new()
+    {
+        ["RoShade Glossy.ini"] = "9d6ef2b9313f8e87c69ee9c2041b7c51288a1477906f384375a88f99a0ec780b",
+        ["RoShade Very Glossy.ini"] = "4fad16dd94b7caf28613bca192ff1250911f71eb0379f24e53b62fd2f71bff12",
+    };
+
+    /// <summary>Brings an installation made by an older Blimpstrap up to date. Only while Unishade is closed.</summary>
+    private static void Update()
+    {
+        if (Read("Blimpstrap", "Build") == Build) return;
+        try
+        {
+            foreach (var (name, hash) in OldPresets)
+                if (Path.Combine(PresetFolder, name) is var file && File.Exists(file) && Hash(File.ReadAllBytes(file)) == hash) Unpack(name, file);
+            if (InstalledVersion == "Mimi") Unpack("Unishade.exe", Exe);
+            Write("Menu", "Quiet", "1"); // no icon next to the clock and no window of its own. The official version ignores it
+            Write("Menu", "ShowDebugInfo", "0"); // the numbers in the corner of the game
+            Write("Blimpstrap", "Build", Build);
+        }
+        catch (Exception ex) { Logger.Write(ex, "The shaders could not be updated"); } // the older ones still work
+    }
+
+    private static string Hash(byte[] data) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data));
+
+    /// <summary>
+    /// The game and the shaders share one graphics card, so what the shaders don't use makes the game smoother.
+    /// Best: everything at full size. Balanced: depth from a smaller picture. Fast: also smaller effects, for every second picture on a fast screen.
+    /// </summary>
+    public static string Speed
+    {
+        get => Read("Blimpstrap", "Speed") is var speed && speed is ("Best" or "Fast") ? speed : "Balanced";
+        set
+        {
+            var (limit, size, depth) = SpeedValues(value, ScreenRate());
+            Write("Performance.Roblox", "FrameRateLimit", limit.ToString());
+            Write("Performance.Roblox", "EffectResolution", size.ToString());
+            Write("Performance.Roblox", "DepthSize", depth.ToString());
+            Write("Blimpstrap", "Speed", value);
+        }
+    }
+
+    public static (int Limit, int Size, int Depth) SpeedValues(string speed, int screenRate) => speed switch
+    {
+        "Best" => (0, 100, 518),
+        "Fast" => (screenRate >= 120 ? screenRate / 2 : 60, 75, 266),
+        _ => (0, 100, 392),
+    };
+
+    private static int ScreenRate()
+    {
+        var screen = GetDC(0);
+        try { return GetDeviceCaps(screen, 116 /* VREFRESH */); }
+        finally { ReleaseDC(0, screen); }
+    }
+
     /// <summary>Only fills in what is missing, so choices made in the shader menu stay.</summary>
     private static void Configure()
     {
@@ -108,6 +167,7 @@ public static class Shaders
         AddRoShadePresets();
         if (Read("Menu", "ReShadeMenu").Length == 0) RoShadeMenu = true;
         if (Preset.Length == 0) Preset = Presets().FirstOrDefault(p => p == "RoShade High.ini") ?? Presets().FirstOrDefault() ?? "";
+        if (Read("Blimpstrap", "Speed").Length == 0) Speed = "Balanced";
         PrepareReShade();
     }
 
@@ -249,7 +309,12 @@ public static class Shaders
     {
         if (!IsInstalled) return;
         if (minimized && IsRunning()) return;
-        if (!IsRunning()) PrepareReShade();
+        if (!IsRunning())
+        {
+            Update();
+            if (Read("Blimpstrap", "Speed").Length == 0) Speed = "Balanced";
+            PrepareReShade();
+        }
         Process.Start(new ProcessStartInfo(Exe, minimized ? "--minimized" : "") { UseShellExecute = false, WorkingDirectory = Folder })?.Dispose();
         Logger.Write("Shaders started");
     }
@@ -286,6 +351,9 @@ public static class Shaders
         if (!WritePrivateProfileString(section, key, value, Ini)) throw new IOException("The shader settings could not be saved.");
     }
 
+    [DllImport("user32.dll")] private static extern nint GetDC(nint window);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(nint window, nint dc);
+    [DllImport("gdi32.dll")] private static extern int GetDeviceCaps(nint dc, int index);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string type, string? title);
     [DllImport("user32.dll")] private static extern bool PostMessage(nint h, uint msg, nint w, nint l);
     [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int pid);

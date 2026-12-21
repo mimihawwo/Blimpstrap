@@ -31,8 +31,8 @@ public class DiscordPage : SettingsPage
         Section("While you are in Blimpstrap");
         Toggle("Show that you are customizing", "",
             () => Settings.DiscordWhileEditing, v => { Settings.DiscordWhileEditing = v; Refresh(); }, "discord rpc presence competing settings")
-            .Help("While Roblox is open this says \"Competing in Blimpstrap\" instead of \"Playing\", so your game keeps its own place on your profile. Discord decides which one is on top.");
-        _editor = Add(Card("Playing, or Competing in while Roblox is open", "mimistrap", [Ui.Text("Blimpstrap", 13, FontWeights.SemiBold), Ui.Text("Customizing Blimpstrap", 13), Ui.Text("On the Mods page", 13)], null));
+            .Help("Discord shows one card per app. While you play, your game stays on it, with \"Customizing Blimpstrap\" and the blimp on top.");
+        _editor = Add(Card("Playing", "mimistrap", [Ui.Text("Blimpstrap", 13, FontWeights.SemiBold), Ui.Text("Customizing Blimpstrap", 13), Ui.Text("On the Mods page", 13)], null));
 
         Fold("Advanced", "Use a Discord application of your own.", () =>
             Input("Application ID", "Leave it empty to use Blimpstrap's.", () => Settings.DiscordAppId, v => Settings.DiscordAppId = v, 210, "client developer portal"));

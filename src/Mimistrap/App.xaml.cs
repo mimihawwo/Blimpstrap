@@ -20,7 +20,7 @@ public partial class App : Application
         };
 
         var settings = Settings.Load();
-        Installation.Locate();
+        if (e.Args.FirstOrDefault() != "--screenshots") Installation.Locate(); // taking pictures must not touch the installation
         FocusOutline.Use();
         Ui.ApplyTheme(settings.Theme, settings.AppColours);
         History.Load(); // also deletes games older than five days

@@ -13,13 +13,6 @@ public sealed class JoiningTests090 : IDisposable
 
     public void Dispose() { Paths.RobloxRoot = _root; Directory.Delete(_dir, true); }
 
-    [Theory]
-    [InlineData("roblox-player:1+launchmode:play+gameinfo:abc+placelauncherurl:https%3A%2F%2Fwww.roblox.com%2FGame%2FPlaceLauncher.ashx%3Frequest%3DRequestGame%26placeId%3D189707%26isPlayTogetherGame%3Dfalse", 189707L)]
-    [InlineData("roblox://experiences/start?placeId=1818", 1818L)]
-    [InlineData("roblox-player:1+launchmode:app", null)]
-    [InlineData(null, null)]
-    public void Game_is_read_from_launch_links(string? uri, long? place) => Assert.Equal(place, LaunchController.PlaceIn(uri));
-
     [Fact]
     public void Old_menu_fonts_only_change_the_menu_font_and_lose_to_a_custom_one()
     {
@@ -40,19 +33,64 @@ public sealed class JoiningTests090 : IDisposable
     }
 
     [Fact]
-    public void Roblox_moves_out_of_the_extra_folder()
+    public void Versions_from_before_the_mark_become_ours_once()
     {
-        string In(params string[] parts) => Directory.CreateDirectory(Path.Combine([_dir, .. parts])).FullName;
-        var versions = In("Blimpstrap", "Versions");
-        In("Blimpstrap", "Versions", "version-0123456789abcdef");
-        Paths.RobloxRoot = _dir;
-        Installation.LeaveExtraFolder();
-        Assert.True(Directory.Exists(versions)); // not marked as ours
-        File.WriteAllText(Path.Combine(versions, Paths.VersionsMark), "");
-        Assert.Equal(versions, Paths.Versions);
-        Installation.LeaveExtraFolder();
-        Assert.Equal(Path.Combine(_dir, "Versions"), Paths.Versions);
-        Assert.True(Directory.Exists(Path.Combine(_dir, "Versions", "version-0123456789abcdef")));
+        string At(string root, string version) => Directory.CreateDirectory(Path.Combine(root, "Versions", version)).FullName;
+        var before = Paths.Base;
+        try
+        {
+            Paths.Base = Path.Combine(_dir, "base");
+            Paths.RobloxRoot = _dir;
+            Paths.EnsureCreated();
+            var own = Path.Combine(_dir, "Blimpstrap");
+            var first = At(own, "version-0123456789abcdef");
+            File.WriteAllText(Path.Combine(own, "Versions", Paths.VersionsMark), "");
+            new State { InstalledVersionGuid = "version-0123456789abcdef" }.Save();
+            Assert.Equal(Path.Combine(own, "Versions"), Paths.Versions); // nothing is moved
+            RobloxDeployment.MarkOlderInstalls();
+            var later = At(own, "version-aaaabbbbccccdddd");
+            RobloxDeployment.MarkOlderInstalls();
+            RobloxDeployment.RemoveAll(Paths.Versions);
+            Assert.False(Directory.Exists(first));
+            Assert.True(Directory.Exists(later));
+        }
+        finally { Paths.Base = before; }
+    }
+
+    [Fact]
+    public void Ouch_replaces_the_death_sound_with_robloxs_own_file()
+    {
+        var mods = new ModSettings();
+        ModPresets.Set(mods, ModPresets.DeathSound, "ouch");
+        var file = Assert.Single(ModPresets.Files(mods, [], f => Encoding.UTF8.GetBytes(f)));
+        Assert.Equal(@"content\sounds\oof.ogg", file.Key);
+        Assert.Equal(@"content\sounds\ouch.ogg", Encoding.UTF8.GetString(file.Value()));
+    }
+
+    [Fact]
+    public void Blimpstrap_goes_on_top_of_the_game_on_discord()
+    {
+        var name = "BlimpTest_" + Guid.NewGuid().ToString("N");
+        Assert.Null(Beacon.Read(name));
+        using (var b = new Beacon(name))
+        {
+            b.Set("Fast Flag Editor");
+            b.Set("Mods");
+            Assert.Equal("Mods", Beacon.Read(name));
+        }
+        Assert.Null(Beacon.Read(name));
+
+        var game = new DiscordActivity("Roblox", Details: "DOORS", State: "by LSPLASH", LargePicture: "x");
+        Assert.Same(game, DiscordPresence.WithEditor(game, null));
+        Assert.Equal(game with { State = "Customizing Blimpstrap", SmallPicture = DiscordActivity.Logo, SmallText = "On the Mods page" }, DiscordPresence.WithEditor(game, "Mods"));
+    }
+
+    [Fact]
+    public void Shader_speed_never_goes_below_a_smooth_picture()
+    {
+        Assert.Equal((72, 75, 266), Shaders.SpeedValues("Fast", 144));
+        Assert.Equal((60, 75, 266), Shaders.SpeedValues("Fast", 60));
+        Assert.Equal((0, 100, 392), Shaders.SpeedValues("Balanced", 144));
     }
 
     [Fact]

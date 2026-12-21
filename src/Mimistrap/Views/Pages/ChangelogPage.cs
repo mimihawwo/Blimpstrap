@@ -13,12 +13,20 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.9.1",
+        [
+            "The folder you pick is exactly the folder that is used, also on a whole drive or next to other programs. What is already installed stays where it is.",
+            "Uninstalling only deletes the Roblox versions Blimpstrap installed itself.",
+            "The \"ouch\" death sound, next to \"oof\".",
+            "Shaders: depth is only worked out when a preset uses it, which leaves more of the graphics card for the game, and there is a choice between picture and speed.",
+            "Unishade stays out of sight: no window, no icon next to the clock and no numbers in the corner.",
+            "Discord shows Roblox from the start. While Blimpstrap is open too, both are on one card.",
+            "The Glossy presets have real reflections and shadows.",
+        ]),
         ("0.9.0",
         [
-            "Three of Roblox's old joining screens as launch windows: 2015–2017, 2018–2020 and 2021–2025. They show the game you are joining.",
             "Old menu fonts, which work without Fleasion, and an older Home screen, which needs it.",
             "Roblox's own emoji and sky have a picture again, also before Roblox is installed.",
-            "An installation in an extra Blimpstrap folder moves up into the folder you chose.",
         ]),
         ("0.8.1",
         [

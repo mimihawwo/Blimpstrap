@@ -45,6 +45,7 @@ public class Launcher
             versionGuid = latest.VersionGuid;
             _state.InstalledVersionGuid = latest.VersionGuid;
             _state.InstalledVersion = latest.Version;
+            _state.VersionsMarked = true;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested && allowFallback && !_state.Reinstall
                                    && _state.InstalledVersionGuid is { } fallback

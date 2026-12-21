@@ -74,7 +74,7 @@ internal abstract class StyledLoader : LoaderWindow
     public override void SetBuild(string channel, string version) => (_channel.Text, _version.Text) = (channel, version);
 
     /// <summary>The drawing without its window, for showing inside another page. The window is never opened.</summary>
-    public virtual FrameworkElement TakeDrawing()
+    public FrameworkElement TakeDrawing()
     {
         if (Options.ShowBuild) PlaceBuild();
         Content = null;

@@ -48,13 +48,6 @@ public abstract class LoaderWindow : Window
     /// <summary>The Roblox build being started, for example "production" and "0.751.0.7511602". Only drawn when turned on.</summary>
     public virtual void SetBuild(string channel, string version) { }
 
-    /// <summary>Whether this style has a place for the game that is being joined.</summary>
-    public virtual bool ShowsGame => false;
-
-    /// <param name="icon">The square icon, if it could be loaded.</param>
-    /// <param name="picture">The wide picture, if it could be loaded.</param>
-    public virtual void SetGame(string name, string creator, ImageSource? icon, ImageSource? picture) { }
-
     protected void RequestCancel() => CancelRequested?.Invoke();
 
     public void CloseLoader()
@@ -82,7 +75,6 @@ public static partial class LoaderCatalog
         var w = Create(settings);
         w.SetStatus("Installing Roblox...");
         w.SetProgress(0.45);
-        w.SetGame("Crossroads", "Roblox", null, null);
         w.SetBuild("production", State.Load().InstalledVersion ?? "0.751.0.7511602");
         var drawing = ((StyledLoader)w).TakeDrawing();
         w.CloseLoader(); // it was never shown, but the app would wait for it when it exits

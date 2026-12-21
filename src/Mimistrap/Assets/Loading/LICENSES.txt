@@ -1,5 +1,0 @@
-darkLoadingTexture.png and loadingCircle.png are from the Roblox client and belong to Roblox Corporation.
-The layout of the joining screens follows https://github.com/Roblox/Core-Scripts (Apache License 2.0, Roblox Corporation).
-Source Sans Pro: Copyright 2010-2018 Adobe, SIL Open Font License 1.1.
-Montserrat: Copyright 2011 The Montserrat Project Authors, SIL Open Font License 1.1.
-The licence text is at https://openfontlicense.org.

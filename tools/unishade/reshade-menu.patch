@@ -1,16 +1,106 @@
+diff --git a/src/addon.cpp b/src/addon.cpp
+index 78e891a..eaef62f 100644
+--- a/src/addon.cpp
++++ b/src/addon.cpp
+@@ -3,6 +3,14 @@
+ #include "state.h"
+ #include "log.h"
+ #include "upscale.h"
++#include "config.h"
++
++#include <algorithm>
++#include <filesystem>
++#include <fstream>
++#include <iterator>
++#include <map>
++#include <string>
+ 
+ // Shown in ReShade's add-on list.
+ extern "C" __declspec(dllexport) const char* NAME = "Unishade";
+@@ -154,6 +162,56 @@ bool ReShadeCompilingEffects()
+     return compiling;
+ }
+ 
++namespace
++{
++// Looks for the usual names in the effect's own file. An effect that can't be found or read counts as using depth.
++bool ReadsDepth(const std::string& effect)
++{
++    namespace fs = std::filesystem;
++    static std::map<std::string, bool> known;
++    if (const auto found = known.find(effect); found != known.end())
++        return found->second;
++    bool uses = true;
++    std::error_code error;
++    for (fs::recursive_directory_iterator it(fs::path(ExeDirectory()) / L"reshade-shaders" / L"Shaders", error), end; !error && it != end; it.increment(error))
++    {
++        if (it->path().filename() != fs::path(effect))
++            continue;
++        std::ifstream file(it->path(), std::ios::binary);
++        if (!file)
++            break;
++        const std::string text{ std::istreambuf_iterator<char>(file), {} };
++        constexpr const char* names[] = { "LinearizedDepth", "DepthBuffer", "DepthTex", "Depth(", "depth(", "_depth", "DEPTH" };
++        uses = std::ranges::any_of(names, [&](const char* name) { return text.find(name) != std::string::npos; });
++        break;
++    }
++    known[effect] = uses;
++    return uses;
++}
++} // namespace
++
++bool ReShadeUsesDepth()
++{
++    static ULONGLONG next = 0;
++    static bool uses = false;
++    const ULONGLONG now = GetTickCount64();
++    if (!runtime || compiling || now < next)
++        return uses;
++    next = now + 500;
++    bool found = false;
++    runtime->enumerate_techniques(nullptr, [](reshade::api::effect_runtime* from, reshade::api::effect_technique technique, void* result) {
++        if (*static_cast<bool*>(result) || !from->get_technique_state(technique))
++            return;
++        char effect[260] = "";
++        from->get_technique_effect_name(technique, effect);
++        *static_cast<bool*>(result) = ReadsDepth(effect);
++    }, &found);
++    if (found != uses)
++        Log(LogLevel::Info, L"Depth estimation %ls.", found ? L"started, an effect uses it" : L"paused, no effect uses it");
++    uses = found;
++    return uses;
++}
++
+ void ShutdownAddon()
+ {
+     if (registered)
+diff --git a/src/addon.h b/src/addon.h
+index f1c256f..29fee3b 100644
+--- a/src/addon.h
++++ b/src/addon.h
+@@ -26,4 +26,8 @@ bool ReShadeLoadingEffects();
+ // waits for the effects it is compiling, which can take minutes. Always false without the add-on.
+ bool ReShadeCompilingEffects();
+ 
++// Whether an effect that is turned on reads depth, looked up twice a second. Estimating depth is by far the heaviest work
++// here and slows the game down, so it is only done when something uses it.
++bool ReShadeUsesDepth();
++
+ void ShutdownAddon();
 diff --git a/src/config.cpp b/src/config.cpp
-index 66325de..0d3ab52 100644
+index 66325de..a03ded3 100644
 --- a/src/config.cpp
 +++ b/src/config.cpp
-@@ -17,6 +17,7 @@ namespace
+@@ -17,6 +17,8 @@ namespace
  std::atomic<int> autoSavePresets = -1;
  std::atomic<int> debugInfo = -1;
  std::atomic<int> updateChecks = -1;
 +std::atomic<int> reshadeMenuFirst = -1;
++std::atomic<int> quietLauncher = -1;
  std::atomic<int> keepEffectsVisible = -1;
  std::atomic<int> discordPresence = -1;
  std::atomic<float> menuScale = 0.0f;
-@@ -429,6 +430,11 @@ void SetMenuScale(float scale)
+@@ -429,6 +431,16 @@ void SetMenuScale(float scale)
          Log(LogLevel::Warning, L"Could not save the menu size to RobloxShadeHost.ini. It applies until Unishade closes.");
  }
  
@@ -19,22 +109,75 @@ index 66325de..0d3ab52 100644
 +    return CachedFlag(reshadeMenuFirst, L"ReShadeMenu", false);
 +}
 +
++bool QuietLauncher()
++{
++    return CachedFlag(quietLauncher, L"Quiet", false);
++}
++
  bool UpdateChecksEnabled()
  {
      return CachedFlag(updateChecks, L"CheckForUpdates", true);
 diff --git a/src/config.h b/src/config.h
-index 91c60fe..1bd4fee 100644
+index 91c60fe..4a6af50 100644
 --- a/src/config.h
 +++ b/src/config.h
-@@ -118,6 +118,8 @@ float MenuScale();
+@@ -118,6 +118,10 @@ float MenuScale();
  void SetMenuScale(float scale);
  
  // Whether the host asks GitHub for a newer version when it starts, from RobloxShadeHost.ini. On unless turned off.
 +// Blimpstrap: the menu shortcut opens ReShade's own menu instead of Unishade's.
 +bool ReShadeMenuFirst();
++// Blimpstrap: no icon in the notification area. The launcher window only shows when it is asked for.
++bool QuietLauncher();
  bool UpdateChecksEnabled();
  void SetUpdateChecksEnabled(bool enabled);
  
+diff --git a/src/depth/depth.cpp b/src/depth/depth.cpp
+index 77af24d..1265bee 100644
+--- a/src/depth/depth.cpp
++++ b/src/depth/depth.cpp
+@@ -815,6 +815,9 @@ void UpdateDepth(ID3D11Texture2D* frame, int64_t frameTimestamp)
+             }
+         }
+ 
++        if (!ReShadeUsesDepth())
++            return;
++
+         // The shared textures and fence belong to the removed device. Asking for the model again makes the worker create a
+         // new device first. CreateShared opens its fence after that.
+         if (D3D12Removed())
+diff --git a/src/launcher.cpp b/src/launcher.cpp
+index 0e246b1..f00b35a 100644
+--- a/src/launcher.cpp
++++ b/src/launcher.cpp
+@@ -1084,6 +1084,8 @@ NOTIFYICONDATAW TrayData()
+ // ready, such as right after signing in.
+ void AddTrayIcon()
+ {
++    if (QuietLauncher())
++        return;
+     if (!l.trayIcon)
+         l.trayIcon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                                    GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
+@@ -1338,7 +1340,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+     // Closing keeps Unishade running in the notification area, where Quit ends it. Without a notification area, it
+     // quits.
+     case WM_CLOSE:
+-        if (l.trayAdded)
++        // Quietly it keeps drawing over the game, and quits when there is none.
++        if (l.trayAdded || (QuietLauncher() && g.activeGame))
+         {
+             SavePlace();
+             StopShortcut();
+@@ -1469,7 +1472,7 @@ void CreateLauncher()
+     // Started with Windows, it waits in the notification area, or on the taskbar until there is one.
+     if (!StartedWithWindows())
+         PlaceWindow(SW_SHOWNORMAL);
+-    else if (!l.trayAdded)
++    else if (!l.trayAdded && !QuietLauncher())
+         PlaceWindow(SW_SHOWMINNOACTIVE);
+     else
+         PlaceWindow(SW_HIDE);
 diff --git a/src/menu.cpp b/src/menu.cpp
 index ad0e17a..b969735 100644
 --- a/src/menu.cpp

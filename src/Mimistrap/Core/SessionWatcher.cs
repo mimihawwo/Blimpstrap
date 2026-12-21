@@ -71,7 +71,11 @@ public class SessionWatcher
         {
             _presence = new DiscordPresence(_settings);
             if (_current is { } s && _info is not null) _presence.ShowGame(s, _info);
-            await Task.Delay(Timeout.Infinite, _cts.Token);
+            while (true)
+            {
+                if (!_watcher.JoinPending) _presence.Refresh();
+                await Task.Delay(2000, _cts.Token);
+            }
         }
         finally
         {

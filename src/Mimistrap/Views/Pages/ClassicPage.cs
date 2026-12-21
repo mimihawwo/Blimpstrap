@@ -44,8 +44,8 @@ public class ClassicPage : PresetPage
         Link("Mod packs", "Textures, sounds and fonts from a ZIP file or folder.", "Mod packs", "import textures custom");
 
         Section("Presets");
-        Pick("Death sound", "The old \"oof\" is back in Roblox. You can also use your own sound.", ModPresets.DeathSound,
-            [new(null, $"{Own} (oof)")], "OGG sounds (*.ogg)|*.ogg", "old oof ouch reset")
+        Pick("Death sound", "Roblox plays \"oof\" again. You can bring back \"ouch\" or use your own sound.", ModPresets.DeathSound,
+            [new(null, "Oof (Roblox's own)"), new("ouch", "Ouch (2022 to 2025)")], "OGG sounds (*.ogg)|*.ogg", "old oof ouch reset")
             .Help("Your own sound must be an OGG Vorbis file. Some games play a sound of their own instead.");
         Pick("Mouse cursor", "Pick an old one or your own picture.", ModPresets.Cursor,
             [new(null, Own, () => Pictures.KnownCursor("now")),

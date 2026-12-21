@@ -232,6 +232,8 @@ public class State
 {
     public string? InstalledVersionGuid { get; set; }
     public string? InstalledVersion { get; set; }
+    /// <summary>See <see cref="RobloxDeployment.MarkOlderInstalls"/>.</summary>
+    public bool VersionsMarked { get; set; }
     /// <summary>Set by Repair: the next launch installs Roblox again even if it looks complete.</summary>
     public bool Reinstall { get; set; }
     /// <summary>See <see cref="Paths.AppFolder"/>.</summary>

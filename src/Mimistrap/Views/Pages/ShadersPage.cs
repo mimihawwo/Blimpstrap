@@ -10,7 +10,7 @@ public class ShadersPage : SettingsPage
     public override string Group => "Roblox";
     public override string Glyph => "\uE706";
 
-    private readonly SettingRow _state, _menuRow, _version;
+    private readonly SettingRow _state, _menuRow, _version, _speed;
     private readonly Button _install, _remove, _openMenu, _switch, _own;
     private readonly CheckBox _on, _menu;
     private readonly ComboBox _preset = new() { MinWidth = 230 }, _menuKey = Keys(), _switchKey = Keys();
@@ -44,7 +44,9 @@ public class ShadersPage : SettingsPage
 
         Section("Preset");
         _preset.SelectionChanged += (_, _) => { if (!_filling && _preset.SelectedItem is string p) Ui.Try(() => Shaders.Preset = p); };
-        Row("Preset for Roblox", "Low is the lightest. The two with depth are the heaviest. This is saved right away.", _preset, "ini effect look");
+        Row("Preset for Roblox", "High is the best one that stays light. Glossy, Very Glossy and the ones with depth add reflections and shadows, and are the heaviest.", _preset, "ini effect look");
+        _speed = Choice("Picture or speed", "", [("Best", "Best picture"), ("Balanced", "Balanced"), ("Fast", "Fastest")], () => Shaders.Speed, v => { if (!_filling) Ui.Try(() => Shaders.Speed = v); }, "stutter lag fps performance smooth slow")
+            .Help("Roblox and the shaders share your graphics card. If the picture stutters although Roblox shows a high frame rate, pick Fastest, or set a frame rate limit of 60 or 120 under Roblox settings. Counts from the next time the shaders start.");
         Row("Your own presets", "Any normal ReShade preset file (.ini). Depth is estimated from the picture, so depth effects work but are less exact and cost the most.",
             Ui.Across(Ui.Button("Add preset", AddPreset), Ui.Button("Open folder", () => Ui.Try(() => { Directory.CreateDirectory(Shaders.PresetFolder); Ui.Open(Shaders.PresetFolder); }))), "import ini depth");
 
@@ -80,11 +82,13 @@ public class ShadersPage : SettingsPage
         _version.Control!.IsEnabled = true;
         _on.IsEnabled = _preset.IsEnabled = _menuKey.IsEnabled = _switchKey.IsEnabled = _own.IsEnabled = _openMenu.IsEnabled = _switch.IsEnabled = ready;
         _menu.IsEnabled = ready && !official;
+        _speed.Control!.IsEnabled = ready;
         _menu.IsChecked = !official && (!ready || Shaders.RoShadeMenu);
         _menuRow.Description = official ? "Only in Mimi's version." : "ReShade's own menu in dark blue. Off gives you Unishade's simpler menu. Applies the next time the shaders start.";
         _filling = true;
         _preset.ItemsSource = Shaders.Presets();
         _preset.SelectedItem = Shaders.Preset;
+        ((ComboBox)_speed.Control!).SelectedIndex = Array.IndexOf(["Best", "Balanced", "Fast"], Shaders.Speed);
         Show(_menuKey, Shaders.MenuKey);
         Show(_switchKey, Shaders.SwitchKey);
         _filling = false;

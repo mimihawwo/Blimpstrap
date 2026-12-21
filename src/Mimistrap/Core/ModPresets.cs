@@ -49,8 +49,9 @@ public static class ModPresets
         }
         else Own(Cursor, arrow, far);
 
-        // ouch.ogg, the sound from 2022 to 2025, is still shipped but no longer the default
-        Own(DeathSound, @"content\sounds\oof.ogg");
+        // the sound from 2022 to 2025 still comes with Roblox, only nothing plays it
+        if (mods.Presets.GetValueOrDefault(DeathSound) == "ouch") files[@"content\sounds\oof.ogg"] = () => original(@"content\sounds\ouch.ogg");
+        else Own(DeathSound, @"content\sounds\oof.ogg");
 
         if (mods.Presets.GetValueOrDefault(CharacterSounds) == "old")
         {

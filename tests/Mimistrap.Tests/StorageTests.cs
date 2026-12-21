@@ -30,6 +30,9 @@ public sealed class StorageTests : IDisposable
     {
         var keep = Version(A); var old = Version(B); var partial = Version(B + ".partial"); var other = Version("unrelated");
         RobloxDeployment.Cleanup(A);
+        Assert.True(Directory.Exists(old)); // it could be another launcher's
+        RobloxDeployment.Mark(old);
+        RobloxDeployment.Cleanup(A);
         Assert.True(Directory.Exists(keep));
         Assert.True(Directory.Exists(other));
         Assert.False(Directory.Exists(old));
@@ -40,6 +43,7 @@ public sealed class StorageTests : IDisposable
     public async Task Cleanup_waits_for_a_running_install_and_leaves_open_folders_whole()
     {
         var old = Version(B);
+        RobloxDeployment.Mark(old);
         using (await RobloxDeployment.LockAsync(default)) RobloxDeployment.Cleanup(A);
         Assert.True(Directory.Exists(old));
         using (File.Open(Path.Combine(old, "RobloxPlayerBeta.exe"), FileMode.Open, FileAccess.Read, FileShare.Read)) RobloxDeployment.Cleanup(A);

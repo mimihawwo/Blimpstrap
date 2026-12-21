@@ -31,7 +31,6 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [~] Borderless fullscreen
 - [x] Font: sample text, installed fonts or your own file
 - [x] Eight launch window styles by era, with preview (built by GPT-6.3 Astra; the 2008 one is an approximation)
-- [x] Old joining screens (2015 to 2025) as launch windows, with the game being joined
 - [x] Old menu fonts without Fleasion; older Home screen with it (not tried in a running client yet)
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window

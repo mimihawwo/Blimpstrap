@@ -191,7 +191,7 @@ public sealed class ExtrasTests : IDisposable
         {
             Assert.Equal(dir, Paths.HomeIn(dir));
             Assert.Equal(Path.Combine(dir, "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "Blimpstrap")));
-            Directory.CreateDirectory(Path.Combine(dir, "Mimistrap", "Versions"));
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "Mimistrap", "Versions")).FullName, Paths.VersionsMark), "");
             Assert.Equal(Path.Combine(dir, "Mimistrap"), Paths.HomeIn(dir));
             Assert.False(new Settings().MultiInstance);
         }
@@ -199,7 +199,7 @@ public sealed class ExtrasTests : IDisposable
     }
 
     [Fact]
-    public void Chosen_folder_is_used_unless_others_are_in_it()
+    public void Chosen_folder_is_used_whatever_is_in_it()
     {
         var dir = Directory.CreateTempSubdirectory("mimi").FullName;
         string In(params string[] parts) => Directory.CreateDirectory(Path.Combine([dir, .. parts])).FullName;
@@ -209,22 +209,23 @@ public sealed class ExtrasTests : IDisposable
             Assert.Equal(Path.Combine(dir, "photos"), Paths.HomeIn(Path.Combine(dir, "photos")));
             // another launcher's Roblox, or somebody's App folder
             In("other", "Versions", "version-0123456789abcdef");
-            Assert.Equal(Path.Combine(dir, "other", "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "other")));
+            Assert.Equal(Path.Combine(dir, "other"), Paths.HomeIn(Path.Combine(dir, "other")));
             File.WriteAllText(Path.Combine(In("tool", "App"), "tool.exe"), "");
-            Assert.Equal(Path.Combine(dir, "tool", "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "tool")));
+            Assert.Equal(Path.Combine(dir, "tool"), Paths.HomeIn(Path.Combine(dir, "tool")));
             // our own, recognised by its mark
             var ours = In("ours", "Versions");
-            In("ours", "Versions", "version-0123456789abcdef");
+            RobloxDeployment.Mark(In("ours", "Versions", "version-0123456789abcdef"));
+            In("ours", "Versions", "version-aaaabbbbccccdddd"); // another launcher's
             File.WriteAllText(Path.Combine(ours, Paths.VersionsMark), "");
             Assert.Equal(Path.Combine(dir, "ours"), Paths.HomeIn(Path.Combine(dir, "ours")));
             // installed by 0.8.0 or older
-            In("old", "Blimpstrap", "Versions");
+            File.WriteAllText(Path.Combine(In("old", "Blimpstrap", "Versions"), Paths.VersionsMark), "");
             Assert.Equal(Path.Combine(dir, "old", "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "old")));
-            Assert.Equal(@"Q:\Blimpstrap", Paths.HomeIn(@"Q:\"));
+            Assert.Equal(@"Q:\", Paths.HomeIn(@"Q:\"));
 
             In("ours", "Versions", "my things");
             RobloxDeployment.RemoveAll(ours);
-            Assert.Equal(["my things"], Directory.GetFileSystemEntries(ours).Select(Path.GetFileName));
+            Assert.Equal(["my things", "version-aaaabbbbccccdddd"], Directory.GetFileSystemEntries(ours).Select(Path.GetFileName).Order());
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -279,7 +280,7 @@ public sealed class ExtrasTests : IDisposable
             // things that belong to someone else, next to ours
             File.WriteAllText(Path.Combine(Shortcuts.Desktop, "Other.lnk"), "");
             File.WriteAllText(Path.Combine(Paths.RobloxRoot!, "mine.txt"), "");
-            using (RobloxDeployment.LockAsync(default).Result) Directory.CreateDirectory(Path.Combine(Paths.Versions, "version-0123456789abcdef"));
+            using (RobloxDeployment.LockAsync(default).Result) RobloxDeployment.Mark(Directory.CreateDirectory(Path.Combine(Paths.Versions, "version-0123456789abcdef")).FullName);
             File.WriteAllText(Paths.SettingsFile, "{}");
             File.WriteAllText(Path.Combine(Paths.Modifications, "a.png"), "");
 

@@ -8,15 +8,41 @@ public class Settings
     // --- Roblox ---
     public string Channel { get; set; } = "LIVE";
 
-    /// <summary>Raw FastFlags written to ClientSettings/ClientAppSettings.json.</summary>
+    /// <summary>Folder chosen by the user for Roblox itself. Null = %LOCALAPPDATA%\Mimistrap.</summary>
+    public string? RobloxRoot { get; set; }
+
+    /// <summary>Raw FastFlags written to ClientSettings/ClientAppSettings.json (Player only).</summary>
     public JsonObject FastFlags { get; set; } = new();
 
-    // --- Discord Rich Presence ---
-    public bool DiscordRpcEnabled { get; set; } = true;
+    public bool ConfirmSecondLaunch { get; set; } = true;
+    public bool MultiInstance { get; set; } = false;
+    public bool ExitOnLeave { get; set; } = false;
 
-    /// <summary>Show that the game was launched with Mimistrap (small icon and tooltip).</summary>
-    public bool ShowMimistrapBranding { get; set; } = false;
+    // --- Roblox window ---
+    /// <summary>Append the experience name to the Roblox window title while in a game.</summary>
+    public bool GameNameInTitle { get; set; } = false;
+    /// <summary>Use the experience icon for the window and taskbar while in a game.</summary>
+    public bool GameIconOnWindow { get; set; } = false;
+
+    // --- Appearance ---
+    public string Theme { get; set; } = "System"; // System, Light, Dark
+
+    /// <summary>Id of a style in <see cref="Loaders.LoaderCatalog"/>.</summary>
+    public string LoaderStyle { get; set; } = "classic-light";
+    public string LoaderTitle { get; set; } = "Roblox";
+    /// <summary>Built-in icon id, or "custom" to use LoaderIconPath.</summary>
+    public string LoaderIcon { get; set; } = "late-2015";
+    public string? LoaderIconPath { get; set; }
+    public bool LoaderSpin { get; set; } = false;
+    public string? LoaderSoundPath { get; set; }
+    public double LoaderSoundVolume { get; set; } = 0.4;
+
+    // --- Discord Rich Presence ---
+    /// <summary>Off, Roblox or Mimistrap.</summary>
+    public string DiscordMode { get; set; } = "Roblox";
     public bool ShowGameCreator { get; set; } = true;
+    public bool ShowElapsedTime { get; set; } = true;
+    public bool ShowGameIcon { get; set; } = true;
     public bool ShowJoinButton { get; set; } = false;
     public bool ShowGamePageButton { get; set; } = true;
 
@@ -26,8 +52,23 @@ public class Settings
     /// </summary>
     public string DiscordAppId { get; set; } = "";
 
-    // --- Launcher behaviour ---
+    // --- Activity ---
+    public bool KeepHistory { get; set; } = true;
+
+    // --- Mods ---
     public bool ApplyModifications { get; set; } = true;
+    public ModSettings Mods { get; set; } = new();
+
+    // --- Cleaner ---
+    /// <summary>Delete selected files older than this many days after launch. 0 = never.</summary>
+    public int CleanerDays { get; set; } = 0;
+    public bool CleanDownloads { get; set; } = true;
+    public bool CleanMimistrapLogs { get; set; } = true;
+    public bool CleanRobloxLogs { get; set; } = false;
+
+    public bool SetupDone { get; set; } = false;
+
+    public string ToJson() => JsonSerializer.Serialize(this, JsonOpts);
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
 
@@ -36,7 +77,11 @@ public class Settings
         try
         {
             if (File.Exists(Paths.SettingsFile))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(Paths.SettingsFile), JsonOpts) ?? new();
+                {
+                var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Paths.SettingsFile), JsonOpts) ?? new();
+                Paths.RobloxRoot = s.RobloxRoot;
+                return s;
+            }
         }
         catch (Exception ex)
         {
@@ -48,10 +93,21 @@ public class Settings
     public void Save()
     {
         Paths.EnsureCreated();
-        File.WriteAllText(Paths.SettingsFile, JsonSerializer.Serialize(this, JsonOpts));
+        var tmp = Paths.SettingsFile + ".tmp";
+        File.WriteAllText(tmp, ToJson());
+        File.Move(tmp, Paths.SettingsFile, true);
+        Paths.RobloxRoot = RobloxRoot;
     }
 }
 
+/// <summary>Everything the Mods page controls. Owned by Core/ModManager.</summary>
+public class ModSettings
+{
+    /// <summary>Enabled pack ids. Later packs win when two packs touch the same file.</summary>
+    public List<string> EnabledPacks { get; set; } = new();
+    /// <summary>Preset slot (death-sound, cursor-arrow, emoji-font...) to source file path.</summary>
+    public Dictionary<string, string> Presets { get; set; } = new();
+}
 /// <summary>Launcher state that is not user-facing (installed version, applied mods...).</summary>
 public class State
 {

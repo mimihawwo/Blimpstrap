@@ -19,33 +19,44 @@ public partial class App : Application
             ex.Handled = true;
         };
 
+        var settings = Settings.Load();
+        Ui.ApplyTheme(settings.Theme);
+
         var arg = e.Args.FirstOrDefault();
         if (arg is not null && (arg.StartsWith("roblox:", StringComparison.OrdinalIgnoreCase)
                              || arg.StartsWith("roblox-player:", StringComparison.OrdinalIgnoreCase)))
-            new LaunchWindow(arg).Show();
+            _ = LaunchAsync(settings, arg);
         else if (arg == "--install-only")
-            _ = InstallOnlyAsync();
+            _ = InstallOnlyAsync(settings);
         else if (arg is "-player" or "--player")
-            new LaunchWindow(null).Show();
+            _ = LaunchAsync(settings, null);
+        else if (arg == "--screenshots" && e.Args.Length > 1)
+            _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
         else
-            new MainWindow().Show();
+            new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();
+    }
+
+    private async Task LaunchAsync(Settings settings, string? uri)
+    {
+        try { await new LaunchController(settings, uri).RunAsync(); }
+        catch (Exception ex) { Logger.Write(ex, "Launch controller failed"); }
+        Shutdown();
+    }
+
+    private async Task ScreenshotsAsync(string folder, string theme)
+    {
+        int code = 0;
+        try { await Screenshots.RunAsync(folder, theme); }
+        catch (Exception ex) { Logger.Write(ex, "Screenshots failed"); code = 1; }
+        Environment.Exit(code);
     }
 
     /// <summary>Headless install/update, used for testing. Exit code 0 on success.</summary>
-    private async Task InstallOnlyAsync()
+    private async Task InstallOnlyAsync(Settings settings)
     {
         try
         {
-            var settings = Settings.Load();
-            var latest = await RobloxDeployment.GetLatestVersionAsync(settings.Channel);
-            if (!RobloxDeployment.IsInstalled(latest.VersionGuid))
-                await RobloxDeployment.InstallAsync(settings.Channel, latest.VersionGuid, null);
-            var state = State.Load();
-            state.InstalledVersionGuid = latest.VersionGuid;
-            state.InstalledVersion = latest.Version;
-            Modifications.WriteFastFlags(latest.VersionGuid, settings.FastFlags);
-            Modifications.Apply(latest.VersionGuid, state, settings.ApplyModifications);
-            state.Save();
+            await new Launcher(settings).PrepareAsync(CancellationToken.None);
             Logger.Write("Install-only finished");
             Shutdown(0);
         }

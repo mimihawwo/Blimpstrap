@@ -210,7 +210,14 @@ public static class RobloxDeployment
         foreach (var dir in Directory.GetDirectories(Paths.Versions))
         {
             if (Path.GetFileName(dir) == keepVersionGuid) continue;
-            try { Directory.Delete(dir, true); Logger.Write($"Removed old version {Path.GetFileName(dir)}"); }
+            try
+            {
+                // Renaming fails while Roblox runs from this folder, so a live client is never half-deleted.
+                var doomed = dir.EndsWith(".old") ? dir : dir + ".old";
+                if (doomed != dir) Directory.Move(dir, doomed);
+                Directory.Delete(doomed, true);
+                Logger.Write($"Removed old version {Path.GetFileName(dir)}");
+            }
             catch (Exception ex) { Logger.Write(ex, $"Could not remove {dir} (probably in use)"); }
         }
     }

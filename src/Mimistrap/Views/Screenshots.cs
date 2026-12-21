@@ -1,0 +1,63 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Mimistrap.Core;
+using Mimistrap.Loaders;
+
+namespace Mimistrap.Views;
+
+/// <summary>
+/// Test tool: "Mimistrap.exe --screenshots folder [Light|Dark]" renders every page and launch window to PNG.
+/// Uses default settings in memory and saves nothing else.
+/// </summary>
+public static class Screenshots
+{
+    public static async Task RunAsync(string folder, string theme)
+    {
+        Directory.CreateDirectory(folder);
+        Ui.ApplyTheme(theme);
+        var main = new MainWindow(new Settings { Theme = theme }, null) { ShowActivated = false };
+        main.Show();
+        foreach (var name in main.PageNames)
+        {
+            main.GoToPage(name);
+            await Settle(400);
+            Save((FrameworkElement)main.Content, Path.Combine(folder, $"page-{name}.png"), theme);
+        }
+        foreach (var style in LoaderCatalog.All)
+        {
+            var w = style.Create(LoaderOptions.From(new Settings()));
+            w.ShowActivated = false;
+            w.SetStatus("Installing Roblox...");
+            w.SetProgress(0.4);
+            w.Show();
+            await Settle(500);
+            Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}.png"), "Light");
+            w.CloseLoader();
+        }
+    }
+
+    private static async Task Settle(int ms)
+    {
+        await Task.Delay(ms);
+        await Application.Current.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+    }
+
+    public static void Save(FrameworkElement e, string file, string theme)
+    {
+        var rect = new Rect(0, 0, Math.Max(1, e.ActualWidth), Math.Max(1, e.ActualHeight));
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(theme == "Light" ? Color.FromRgb(243, 243, 243) : Color.FromRgb(32, 32, 32)), null, rect);
+            dc.DrawRectangle(new VisualBrush(e) { Stretch = Stretch.None }, null, rect);
+        }
+        var bmp = new RenderTargetBitmap((int)rect.Width, (int)rect.Height, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
+    }
+}

@@ -8,6 +8,8 @@ public sealed class DiscordPresence : IDisposable
     private readonly DiscordRpcClient _client;
     private readonly Settings _settings;
 
+    private bool Branded => _settings.DiscordMode == "Mimistrap";
+
     public DiscordPresence(Settings settings)
     {
         _settings = settings;
@@ -31,13 +33,13 @@ public sealed class DiscordPresence : IDisposable
                     ServerType.Reserved => "In a reserved server",
                     _ => null,
                 },
-            Timestamps = new Timestamps(session.JoinedAt),
+            Timestamps = _settings.ShowElapsedTime ? new Timestamps(session.JoinedAt) : null,
             Assets = new Assets
             {
-                LargeImageKey = info?.IconUrl ?? "roblox",
+                LargeImageKey = (_settings.ShowGameIcon ? info?.IconUrl : null) ?? "roblox",
                 LargeImageText = Trim(name),
-                SmallImageKey = _settings.ShowMimistrapBranding ? "mimistrap" : "roblox",
-                SmallImageText = _settings.ShowMimistrapBranding ? "Launched with Mimistrap" : "Roblox",
+                SmallImageKey = Branded ? "mimistrap" : "roblox",
+                SmallImageText = Branded ? "Launched with Mimistrap" : "Roblox",
             },
         };
 

@@ -13,7 +13,8 @@ public class Launcher
 
     public Launcher(Settings settings) => _settings = settings;
 
-    public async Task<Process> PrepareAndLaunchAsync(string? launchUri, CancellationToken ct)
+    /// <summary>Installs or updates, then writes flags and mods. Returns the version to run.</summary>
+    public async Task<string> PrepareAsync(CancellationToken ct)
     {
         Status?.Invoke("Checking for Roblox updates...");
         ProgressChanged?.Invoke(null);
@@ -53,6 +54,13 @@ public class Launcher
         Modifications.WriteFastFlags(versionGuid, _settings.FastFlags);
         Modifications.Apply(versionGuid, _state, _settings.ApplyModifications);
         _state.Save();
+        return versionGuid;
+    }
+
+    public async Task<Process> PrepareAndLaunchAsync(string? launchUri, CancellationToken ct)
+    {
+        var versionGuid = await PrepareAsync(ct);
+        ct.ThrowIfCancellationRequested();
 
         Status?.Invoke("Starting Roblox...");
         var exe = Path.Combine(RobloxDeployment.VersionDirectory(versionGuid), "RobloxPlayerBeta.exe");

@@ -8,7 +8,8 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Mimistrap</AssemblyName>
     <RootNamespace>Mimistrap</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Product>Mimistrap</Product>
     <ApplicationIcon>Assets\mimistrap.ico</ApplicationIcon>
   </PropertyGroup>
@@ -19,6 +20,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\Icons\*.ico" />
     <Resource Include="Assets\mimistrap.ico" />
   </ItemGroup>
 

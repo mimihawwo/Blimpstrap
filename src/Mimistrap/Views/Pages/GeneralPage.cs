@@ -1,0 +1,50 @@
+using System.Windows;
+using Mimistrap.Core;
+
+namespace Mimistrap.Views.Pages;
+
+public class GeneralPage : SettingsPage
+{
+    public override string Title => "Settings";
+    public override string Glyph => "\uE713";
+
+    public GeneralPage(Settings settings) : base(settings, "Mimistrap never starts with Windows and never hides in the tray. While you play it stays open only for the features you turned on.")
+    {
+        Section("Cleaner", "Never touches your mods, settings or the installed Roblox.");
+        Choice("Delete old files", "Runs after Roblox starts.",
+            new[] { ("0", "Never"), ("1", "After 1 day"), ("7", "After 1 week"), ("14", "After 2 weeks"), ("30", "After 1 month") },
+            () => Settings.CleanerDays.ToString(), v => Settings.CleanerDays = int.Parse(v), "cache cleanup");
+        Toggle("Download cache", "", () => Settings.CleanDownloads, v => Settings.CleanDownloads = v, "cleaner");
+        Toggle("Mimistrap logs", "", () => Settings.CleanMimistrapLogs, v => Settings.CleanMimistrapLogs = v, "cleaner");
+        Toggle("Roblox logs", "", () => Settings.CleanRobloxLogs, v => Settings.CleanRobloxLogs = v, "cleaner");
+        Row("Clean now", "Shows what would be deleted first.", Ui.Button("Clean now", CleanNow), "cleaner");
+
+        Section("Files");
+        Row("Logs", "Useful when something goes wrong.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Logs); }), "log support");
+        Row("Mimistrap data", "Settings, mods and icons.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Base); }), "folder");
+        Row("Reset all settings", "Your mods, history and installed Roblox stay.", Ui.Button("Reset", Reset), "default");
+
+        Section("About");
+        Row($"Mimistrap {typeof(App).Assembly.GetName().Version!.ToString(3)}", "Not affiliated with Roblox Corporation. Old Roblox icons are packaged by the Bloxstrap project (MIT licence) and belong to Roblox. Discord status uses DiscordRichPresence (MIT licence).",
+            null, "version credits licence license");
+    }
+
+    private void CleanNow()
+    {
+        if (Settings.CleanerDays <= 0) { Ui.Warn("Choose an age under \"Delete old files\" first."); return; }
+        var files = Cleaner.Find(Settings);
+        if (files.Count == 0) { MessageBox.Show("Nothing is old enough to delete.", "Mimistrap"); return; }
+        if (!Ui.Confirm($"Delete {files.Count} file(s), {files.Sum(f => f.Length) / 1048576.0:0.#} MB?\n\n" +
+                        string.Join('\n', files.GroupBy(f => f.DirectoryName).Select(g => $"{g.Count()} in {g.Key}")))) return;
+        var (n, bytes) = Cleaner.Run(Settings);
+        MessageBox.Show($"Deleted {n} file(s), {bytes / 1048576.0:0.#} MB.", "Mimistrap");
+    }
+
+    private void Reset()
+    {
+        if (!Ui.Confirm("Put every Mimistrap setting back to default? Mimistrap closes afterwards.")) return;
+        // keep the install folder, otherwise Roblox would be downloaded again
+        new Settings { RobloxRoot = Settings.RobloxRoot, SetupDone = true }.Save();
+        Environment.Exit(0); // skips the "save changes?" question, which would undo the reset
+    }
+}

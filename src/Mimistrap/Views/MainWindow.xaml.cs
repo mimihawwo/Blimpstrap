@@ -1,95 +1,129 @@
+using System.ComponentModel;
 using System.Diagnostics;
-using System.Text.Json.Nodes;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using Mimistrap.Core;
+using Mimistrap.Views.Pages;
 
 namespace Mimistrap.Views;
 
 public partial class MainWindow : Window
 {
-    private readonly Settings _settings = Settings.Load();
+    private readonly Settings _settings;
+    private readonly List<SettingsPage> _pages;
+    private string _savedJson;
 
-    public MainWindow()
+    public MainWindow(Settings settings, string? page = null)
     {
+        _settings = settings;
+        _savedJson = settings.ToJson();
         InitializeComponent();
+        VersionText.Text = "v" + typeof(App).Assembly.GetName().Version!.ToString(3);
+
+        _pages = new()
+        {
+            new LaunchPage(settings), new AppearancePage(settings), new EnginePage(settings),
+            new ModsPage(settings), new IntegrationsPage(settings), new GeneralPage(settings),
+        };
+        foreach (var p in _pages) Nav.Items.Add(NavItem(p));
+        Nav.SelectedIndex = Math.Max(0, _pages.FindIndex(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)));
+
+        Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
-        LoadIntoUi();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (Keyboard.Modifiers != ModifierKeys.Control) return;
+            if (e.Key == Key.F) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
+            if (e.Key == Key.S) { Save(); e.Handled = true; }
+        };
     }
 
-    private void LoadIntoUi()
-    {
-        var state = State.Load();
-        VersionText.Text = state.InstalledVersion is { } v ? $"Roblox {v} ({state.InstalledVersionGuid})" : "Roblox: not installed yet";
-        ProtocolText.Text = ProtocolHandler.IsRegistered()
-            ? "Mimistrap opens Roblox links from the website."
-            : "Another launcher currently opens Roblox links from the website.";
+    public IEnumerable<string> PageNames => _pages.Select(p => p.Title);
+    public void GoToPage(string title) => Nav.SelectedIndex = _pages.FindIndex(p => p.Title == title);
 
-        ChannelBox.Text = _settings.Channel;
-        ModsCheck.IsChecked = _settings.ApplyModifications;
-        RpcCheck.IsChecked = _settings.DiscordRpcEnabled;
-        BrandingCheck.IsChecked = _settings.ShowMimistrapBranding;
-        CreatorCheck.IsChecked = _settings.ShowGameCreator;
-        GamePageCheck.IsChecked = _settings.ShowGamePageButton;
-        JoinCheck.IsChecked = _settings.ShowJoinButton;
-        AppIdBox.Text = _settings.DiscordAppId;
-        FlagsBox.Text = _settings.FastFlags.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    private static ListBoxItem NavItem(SettingsPage page)
+    {
+        var icon = new TextBlock { Text = page.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Width = 28, VerticalAlignment = VerticalAlignment.Center };
+        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(10, 8, 10, 8) };
+        System.Windows.Automation.AutomationProperties.SetName(item, page.Title);
+        return item;
     }
 
-    private bool SaveFromUi()
+    private void Nav_Changed(object sender, SelectionChangedEventArgs e)
     {
-        JsonObject flags;
+        if (Nav.SelectedIndex < 0) return;
+        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
+        Show(_pages[Nav.SelectedIndex]);
+    }
+
+    private void Show(SettingsPage page)
+    {
+        PageHost.Content = page;
+        page.OnShown();
+    }
+
+    private void Search_Changed(object sender, TextChangedEventArgs e)
+    {
+        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var words = SearchBox.Text.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) { if (Nav.SelectedIndex >= 0) Show(_pages[Nav.SelectedIndex]); return; }
+
+        var list = new StackPanel { Margin = new Thickness(28, 18, 28, 24), MaxWidth = 980 };
+        var hits = _pages.SelectMany(p => p.Rows).Where(r => r.Matches(words)).ToList();
+        list.Children.Add(Ui.Text(hits.Count == 0 ? "No settings match" : $"{hits.Count} result{(hits.Count == 1 ? "" : "s")}", 20, FontWeights.SemiBold));
+        foreach (var hit in hits)
+        {
+            var text = new StackPanel();
+            text.Children.Add(Ui.Text(hit.Title));
+            text.Children.Add(Ui.Muted(hit.Section.Length > 0 ? $"{hit.Page.Title} › {hit.Section}" : hit.Page.Title));
+            var b = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 9, 14, 9), Margin = new Thickness(0, 8, 0, 0) };
+            b.Click += (_, _) => GoTo(hit);
+            list.Children.Add(b);
+        }
+        PageHost.Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private void GoTo(SettingRow row)
+    {
+        SearchBox.Text = "";
+        Nav.SelectedIndex = _pages.IndexOf(row.Page);
+        Dispatcher.BeginInvoke(() => row.Page.ScrollTo(row), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private bool Save()
+    {
         try
         {
-            flags = JsonNode.Parse(string.IsNullOrWhiteSpace(FlagsBox.Text) ? "{}" : FlagsBox.Text) as JsonObject
-                    ?? throw new FormatException("FastFlags must be a JSON object, like { \"FlagName\": \"value\" }");
+            _settings.Save();
+            _savedJson = _settings.ToJson();
+            StatusText.Text = $"Saved at {DateTime.Now:HH:mm:ss}. Changes apply the next time Roblox starts.";
+            return true;
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"FastFlags JSON is invalid:\n\n{ex.Message}", "Mimistrap", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Logger.Write(ex, "Save failed");
+            Ui.Warn($"Settings could not be saved:\n\n{ex.Message}");
             return false;
         }
-
-        _settings.Channel = string.IsNullOrWhiteSpace(ChannelBox.Text) ? "LIVE" : ChannelBox.Text.Trim();
-        _settings.ApplyModifications = ModsCheck.IsChecked == true;
-        _settings.DiscordRpcEnabled = RpcCheck.IsChecked == true;
-        _settings.ShowMimistrapBranding = BrandingCheck.IsChecked == true;
-        _settings.ShowGameCreator = CreatorCheck.IsChecked == true;
-        _settings.ShowGamePageButton = GamePageCheck.IsChecked == true;
-        _settings.ShowJoinButton = JoinCheck.IsChecked == true;
-        _settings.DiscordAppId = AppIdBox.Text.Trim();
-        _settings.FastFlags = flags;
-        _settings.Save();
-        SavedText.Text = $"Saved {DateTime.Now:HH:mm:ss}";
-        return true;
     }
 
-    private void Save_Click(object sender, RoutedEventArgs e) => SaveFromUi();
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_settings.ToJson() == _savedJson) return;
+        switch (MessageBox.Show(this, "Save your changes before closing?", "Mimistrap", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        {
+            case MessageBoxResult.Yes: e.Cancel = !Save(); break;
+            case MessageBoxResult.Cancel: e.Cancel = true; break;
+        }
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e) => Save();
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Launch_Click(object sender, RoutedEventArgs e)
     {
-        if (!SaveFromUi()) return;
-        Process.Start(new ProcessStartInfo(Paths.Executable, "-player") { UseShellExecute = false });
-    }
-
-    private void Register_Click(object sender, RoutedEventArgs e)
-    {
-        var answer = MessageBox.Show(
-            "Make Mimistrap open Roblox when you click Play on the website?\n\nThis replaces the current launcher (e.g. Voidstrap) for roblox:// links. You can switch back from that launcher's settings.",
-            "Mimistrap", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-        ProtocolHandler.Register();
-        LoadIntoUi();
-    }
-
-    private void OpenMods_Click(object sender, RoutedEventArgs e)
-    {
-        Paths.EnsureCreated();
-        Process.Start("explorer.exe", Paths.Modifications);
-    }
-
-    private void OpenLogs_Click(object sender, RoutedEventArgs e)
-    {
-        Paths.EnsureCreated();
-        Process.Start("explorer.exe", Paths.Logs);
+        if (Save()) Process.Start(new ProcessStartInfo(Paths.Executable, "-player") { UseShellExecute = false });
     }
 }

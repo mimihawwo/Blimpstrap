@@ -65,6 +65,9 @@ public class Settings
     /// and upload art assets named "roblox" and "mimistrap".
     /// </summary>
     public string DiscordAppId { get; set; } = "";
+    /// <summary>"Customizing Blimpstrap" while the settings window is open, with its own Discord application.</summary>
+    public bool DiscordWhileEditing { get; set; } = true;
+    public string DiscordEditorAppId { get; set; } = "";
 
     // --- Activity ---
     public bool KeepHistory { get; set; } = true;
@@ -134,6 +137,7 @@ public class Settings
         s.SkyColors ??= d.SkyColors;
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
+        s.DiscordEditorAppId ??= d.DiscordEditorAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         if (s.Priority is not ("Normal" or "AboveNormal" or "High")) s.Priority = d.Priority;
         s.Programs = (s.Programs ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Path)).ToList();

@@ -38,7 +38,7 @@ public sealed class DiscordPresence : IDisposable
             {
                 LargeImageKey = (_settings.ShowGameIcon ? info?.IconUrl : null) ?? "roblox",
                 LargeImageText = Trim(name),
-                SmallImageKey = Branded ? "mimistrap" : "roblox",
+                SmallImageKey = Branded ? "blimpstrap" : "roblox",
                 SmallImageText = Branded ? "Launched with Blimpstrap" : "Roblox",
             },
         };

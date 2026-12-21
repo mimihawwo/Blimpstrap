@@ -41,7 +41,7 @@ dotnet test tests/Mimistrap.Tests
 
 ## Discord setup
 Create an application named **Roblox** at https://discord.com/developers/applications, add Rich Presence images
-named `roblox` and `mimistrap`, and paste the application ID under Discord.
+named `roblox` and `blimpstrap`, and paste its ID under Integrations, Discord. Do the same with one named **Blimpstrap** for "Customizing Blimpstrap".
 
 ## Before any public release
 Ask who made the RoShade presets in `src/Mimistrap/Assets/Shaders`. They carry no licence.

@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 {
     private readonly Settings _settings;
     private readonly List<SettingsPage> _pages;
+    private readonly EditorPresence _discord = new();
     private string _savedJson;
 
     public MainWindow(Settings settings, string? page = null)
@@ -42,6 +43,15 @@ public partial class MainWindow : Window
 
         Logo.MouseEnter += (_, _) => Look.Pop(Logo);
         if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyColors);
+        if (!Screenshots.Active)
+        {
+            void Tell() => _discord.Update(_settings, _current!.Title, EditorPresence.Wanted(_settings) ? LaunchController.RunningClients() : 0);
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; // Roblox can open and close meanwhile
+            timer.Tick += (_, _) => Tell();
+            timer.Start();
+            Closed += (_, _) => { timer.Stop(); _discord.Dispose(); };
+            Tell();
+        }
         Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
         PreviewKeyDown += (_, e) =>

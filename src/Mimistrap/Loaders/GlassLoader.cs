@@ -11,7 +11,8 @@ internal sealed class GlassLoader : StyledLoader
             Color.FromArgb(237, 31, 35, 44), Color.FromArgb(237, 21, 23, 30), 90),
             radius: 8, outline: ColorBrush(0x464952))
     {
-        Foreground = Brushes.White;
+        Foreground = BuildColor = Brushes.White;
+        BuildTop = 22;
         Place(new TextBlock
         {
             Text = Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis

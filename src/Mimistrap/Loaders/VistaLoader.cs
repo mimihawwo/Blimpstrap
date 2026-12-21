@@ -9,6 +9,8 @@ internal sealed class VistaLoader : StyledLoader
     public VistaLoader(LoaderOptions options) : base(options, 350, 128, Brushes.White, caption: true)
     {
         Place(AppIcon(), 10, 10, 32, 32);
+        BuildTop = 0;
+        BuildColor = Brushes.Black;
         Status.FontSize = 16;
         Status.Foreground = ColorBrush(0x003399);
         Place(Status, 52, 10, 288, 46);

@@ -6,10 +6,10 @@ using Mimistrap.Core;
 namespace Mimistrap.Loaders;
 
 /// <summary>What a launch window needs to know. Built from settings, also from unsaved ones for previews.</summary>
-public record LoaderOptions(string Title, ImageSource Icon, bool Spin)
+public record LoaderOptions(string Title, ImageSource Icon, bool Spin, bool ShowBuild = false)
 {
     public static LoaderOptions From(Settings s) =>
-        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin);
+        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild);
 }
 
 /// <summary>
@@ -45,6 +45,9 @@ public abstract class LoaderWindow : Window
     /// <summary>0..1, or null when the amount is unknown (marquee).</summary>
     public abstract void SetProgress(double? value);
 
+    /// <summary>The Roblox build being started, for example "production" and "0.751.0.7511602". Only drawn when turned on.</summary>
+    public virtual void SetBuild(string channel, string version) { }
+
     protected void RequestCancel() => CancelRequested?.Invoke();
 
     public void CloseLoader()
@@ -59,6 +62,25 @@ public record LoaderStyle(string Id, string Name, string Era, Func<LoaderOptions
 public static partial class LoaderCatalog
 {
     public static LoaderStyle Get(string id) => All.FirstOrDefault(s => s.Id == id) ?? All[0];
+
+    /// <summary>Roblox calls its normal release channel LIVE; players know it as production.</summary>
+    public static string ChannelName(string channel) => channel.Equals("LIVE", StringComparison.OrdinalIgnoreCase) ? "production" : channel;
+
+    /// <summary>The chosen launch window drawn inside a page, scaled to fit. It opens nothing.</summary>
+    public static FrameworkElement Drawing(Settings settings, double width, double height)
+    {
+        var w = Create(settings);
+        w.SetStatus("Installing Roblox...");
+        w.SetProgress(0.45);
+        w.SetBuild("production", State.Load().InstalledVersion ?? "0.751.0.7511602");
+        var drawing = ((StyledLoader)w).TakeDrawing();
+        w.CloseLoader(); // it was never shown, but the app would wait for it when it exits
+        return new System.Windows.Controls.Viewbox
+        {
+            Width = width, Height = height, Stretch = Stretch.Uniform, StretchDirection = System.Windows.Controls.StretchDirection.DownOnly,
+            IsHitTestVisible = false, Focusable = false, Child = drawing,
+        };
+    }
 
     public static LoaderWindow Create(Settings settings) => Get(settings.LoaderStyle).Create(LoaderOptions.From(settings));
 }

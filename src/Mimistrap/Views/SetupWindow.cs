@@ -8,7 +8,7 @@ using Mimistrap.Views.Pages;
 
 namespace Mimistrap.Views;
 
-/// <summary>First run: a short welcome and three choices. Every step can be skipped and nothing is installed.</summary>
+/// <summary>First run: a short welcome and a few choices. Every step can be skipped and nothing is installed.</summary>
 public class SetupWindow : Window
 {
     private readonly Settings _target;
@@ -18,21 +18,23 @@ public class SetupWindow : Window
     private readonly Button _back, _next, _skip;
     private readonly Func<FrameworkElement>[] _pages;
     private int _index;
+    private bool _robloxShortcut, _appShortcut, _startMenu; // only created at the last step
 
     public SetupWindow(Settings settings)
     {
         _target = settings;
         _settings = settings.Clone();
+        _robloxShortcut = _appShortcut = !settings.SetupDone; // running setup again shouldn't bring back deleted shortcuts
         Closed += (_, _) => { if (!Finished) Ui.ApplyTheme(_target.Theme); };
         Title = "Welcome to Blimpstrap";
         Icon = IconLibrary.Load("mimistrap");
-        Width = 840; Height = 540;
+        Width = 960; Height = 660;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ThemeMode = ThemeMode.Dark; // the backdrop is dark, so the controls must be too
 
-        _pages = new Func<FrameworkElement>[] { Welcome, Look, Play, Extras, Ready };
-        _skip = Ui.Button("Skip setup", Finish);
+        _pages = new Func<FrameworkElement>[] { Welcome, Look, Place, Play, Extras, Ready };
+        _skip = Ui.Button("Skip setup", () => { _robloxShortcut = _appShortcut = false; Finish(); });
         _back = Ui.Button("Back", () => Go(_index - 1));
         _next = Ui.Button("Next", () => { if (_index == _pages.Length - 1) Finish(); else Go(_index + 1); }, accent: true);
         _next.IsDefault = true;
@@ -65,7 +67,7 @@ public class SetupWindow : Window
         _back.Visibility = _index == 0 ? Visibility.Hidden : Visibility.Visible;
         _skip.Visibility = _index == _pages.Length - 1 ? Visibility.Hidden : Visibility.Visible;
         _next.Content = _index == 0 ? "Get started" : _index == _pages.Length - 1 ? "Open settings" : "Next";
-        _step.Text = _index is > 0 and < 4 ? $"Step {_index} of 3" : "";
+        _step.Text = _index > 0 && _index < _pages.Length - 1 ? $"Step {_index} of {_pages.Length - 2}" : "";
         if (SystemParameters.ClientAreaAnimation)
             page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(_index == 0 ? 700 : 180)));
     }
@@ -85,8 +87,23 @@ public class SetupWindow : Window
         (_target.Theme, _target.LoaderStyle, _target.LoaderIcon, _target.LoaderIconPath) = (_settings.Theme, _settings.LoaderStyle, _settings.LoaderIcon, _settings.LoaderIconPath);
         (_target.MultiInstance, _target.FleasionMode) = (_settings.MultiInstance, _settings.FleasionMode);
         (_target.DiscordMode, _target.KeepHistory, _target.ExitOnLeave, _target.SetupDone) = (_settings.DiscordMode, _settings.KeepHistory, _settings.ExitOnLeave, true);
+        _target.RobloxRoot = _settings.RobloxRoot;
+        CreateShortcuts();
         Finished = true;
         Close();
+    }
+
+    private void CreateShortcuts()
+    {
+        var failed = new List<string>();
+        foreach (var folder in _startMenu ? new[] { Shortcuts.Desktop, Shortcuts.StartMenu } : new[] { Shortcuts.Desktop })
+            foreach (var (wanted, name, arguments, icon) in new[] { (_robloxShortcut, "Roblox", "-player", _settings.LoaderIcon), (_appShortcut, "Blimpstrap", "", "mimistrap") })
+            {
+                if (!wanted) continue;
+                try { Shortcuts.Create(folder, name, arguments, IconLibrary.IcoFile(icon, _settings.LoaderIconPath)); }
+                catch (Exception ex) { Logger.Write(ex, "Setup could not create a shortcut"); failed.Add(ex.Message); }
+            }
+        if (failed.Count > 0) Ui.Warn("Not every shortcut could be created:\n\n" + string.Join("\n", failed.Distinct()) + "\n\nYou can make them later under Launch.");
     }
 
     private static TextBlock White(string text, double size, FontWeight weight) => new()
@@ -104,7 +121,7 @@ public class SetupWindow : Window
 
     private static StackPanel Page(string title, string text)
     {
-        var p = new StackPanel { Margin = new Thickness(60, 40, 60, 0), MaxWidth = 640 };
+        var p = new StackPanel { Margin = new Thickness(60, 40, 60, 0), MaxWidth = 720 };
         p.Children.Add(White(title, 26, FontWeights.SemiBold));
         var t = White(text, 13, FontWeights.Normal);
         t.Opacity = 0.85;
@@ -144,10 +161,31 @@ public class SetupWindow : Window
 
     private FrameworkElement Look()
     {
-        var p = Page("Pick a look", "You can preview and change everything later under Launch window.");
+        var p = Page("Pick a look", "This is what you see while Roblox starts. You can change it later under Launch window.");
+        var show = new ContentControl { Focusable = false, HorizontalAlignment = HorizontalAlignment.Center, Height = 205, Margin = new Thickness(0, 6, 0, 0) };
+        void Redraw() => show.Content = LoaderCatalog.Drawing(_settings, 480, 205);
         p.Children.Add(Line("Settings theme", "", Pick(new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") }, _settings.Theme, v => { _settings.Theme = v; Ui.ApplyTheme(v); })));
-        p.Children.Add(Line("Launch window", "Shown while Roblox starts.", Pick(LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")).ToList(), _settings.LoaderStyle, v => _settings.LoaderStyle = v)));
-        p.Children.Add(Line("Launch window icon", "", IconPicker.Create(_settings.LoaderIcon, _settings.LoaderIconPath, out _, (id, path) => { _settings.LoaderIcon = id; _settings.LoaderIconPath = path; })));
+        p.Children.Add(Line("Launch window", "Shown while Roblox starts.", Pick(LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")).ToList(), _settings.LoaderStyle, v => { _settings.LoaderStyle = v; Redraw(); })));
+        p.Children.Add(Line("Launch window icon", "", IconPicker.Create(_settings.LoaderIcon, _settings.LoaderIconPath, out _, (id, path) => { _settings.LoaderIcon = id; _settings.LoaderIconPath = path; Redraw(); })));
+        Redraw();
+        p.Children.Add(show);
+        var try_ = Ui.Button("Preview full size", () => LoaderPreview.Show(_settings, this));
+        try_.HorizontalAlignment = HorizontalAlignment.Center;
+        try_.Margin = new Thickness(0, 10, 0, 0);
+        p.Children.Add(try_);
+        return p;
+    }
+
+    private FrameworkElement Place()
+    {
+        var p = Page("Folder and shortcuts", "Where Roblox is installed, and how you open it.");
+        var path = new TextBox { Width = 330, IsReadOnly = true };
+        void SetRoot(string? root) { _settings.RobloxRoot = root; path.Text = LaunchPage.VersionsIn(root); }
+        SetRoot(_settings.RobloxRoot);
+        p.Children.Add(Line("Install folder", "Roblox needs about 1 GB.", Ui.Across(path, Ui.Button("Browse", () => LaunchPage.Browse(SetRoot)), Ui.Button("Default", () => SetRoot(null)))));
+        p.Children.Add(Line("Roblox shortcut", "On the desktop. Starts Roblox with the icon you picked.", Switch(_robloxShortcut, v => _robloxShortcut = v)));
+        p.Children.Add(Line("Blimpstrap shortcut", "On the desktop. Opens these settings.", Switch(_appShortcut, v => _appShortcut = v)));
+        p.Children.Add(Line("Also in the Start menu", "Adds the same shortcuts there.", Switch(_startMenu, v => _startMenu = v)));
         return p;
     }
 
@@ -172,7 +210,7 @@ public class SetupWindow : Window
 
     private FrameworkElement Ready()
     {
-        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Blimpstrap the default, and create shortcuts.");
+        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Blimpstrap the default, and make more shortcuts.");
         return p;
     }
 
@@ -195,7 +233,7 @@ public class SetupWindow : Window
         private static System.Windows.Shapes.Path Wave(int i)
         {
             const double period = 420;
-            double y = 380 + i * 34, amp = 26 - i * 4;
+            double y = 500 + i * 34, amp = 26 - i * 4;
             var g = new StreamGeometry();
             using (var c = g.Open())
             {

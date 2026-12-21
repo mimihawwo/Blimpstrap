@@ -28,16 +28,17 @@ public sealed class OnlineTests : IDisposable
     public async Task Shaders_install_and_draw_over_a_window()
     {
         if (!On) return;
-        if (Environment.GetEnvironmentVariable("BLIMP_SHADERS") is { Length: > 0 } copy) // a finished install, saves the download
+        // BLIMP_SHADERS keeps a finished install between runs, which saves the download
+        if (Environment.GetEnvironmentVariable("BLIMP_SHADERS") is { Length: > 0 } kept)
         {
-            foreach (var file in Directory.GetFiles(copy, "*", SearchOption.AllDirectories))
-            {
-                var target = Path.Combine(Shaders.Folder, Path.GetRelativePath(copy, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target);
-            }
+            if (!Directory.Exists(kept)) { await Shaders.InstallAsync(_ => { }); CopyFolder(Shaders.Folder, kept); }
+            else CopyFolder(kept, Shaders.Folder);
         }
         else await Shaders.InstallAsync(_ => { });
+        Assert.True(Shaders.HasDepth);
+        Assert.True(File.Exists(Path.Combine(Shaders.Folder, "reshade-shaders", "Shaders", "BlimpFloor.fx")));
+        Assert.True(Shaders.RoShadeMenu);
+        if (Environment.GetEnvironmentVariable("BLIMP_PRESET") is { Length: > 0 } preset) Shaders.Preset = preset;
         Assert.True(Shaders.IsInstalled);
         Assert.NotEmpty(Shaders.Presets());
         Assert.Contains(Shaders.Preset, Shaders.Presets());
@@ -57,5 +58,15 @@ public sealed class OnlineTests : IDisposable
         Assert.False(Shaders.IsRunning());
         foreach (var log in Directory.GetFiles(Shaders.Folder, "*.log")) File.Copy(log, Path.Combine(folder, Path.GetFileName(log)), true);
         Assert.NotEqual(File.ReadAllBytes(Path.Combine(folder, "before.png")), File.ReadAllBytes(Path.Combine(folder, "after.png")));
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, true);
+        }
     }
 }

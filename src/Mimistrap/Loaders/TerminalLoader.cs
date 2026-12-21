@@ -11,7 +11,8 @@ internal sealed class TerminalLoader : StyledLoader
     public TerminalLoader(LoaderOptions options)
         : base(options, 800, 520, Brushes.Black, radius: 8, outline: ColorBrush(0x484848))
     {
-        Foreground = ColorBrush(0xF2F2F2);
+        Foreground = BuildColor = ColorBrush(0xF2F2F2);
+        BuildTop = 498;
         var caption = ColorBrush(0x1F1F1F);
         Place(new Border { Background = caption, CornerRadius = new CornerRadius(7, 7, 0, 0) }, 1, 1, 798, 39);
         Place(new Border { Background = Brushes.Black, CornerRadius = new CornerRadius(8, 8, 0, 0) }, 12, 8, 200, 32);

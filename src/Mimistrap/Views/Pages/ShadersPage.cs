@@ -12,11 +12,11 @@ public class ShadersPage : SettingsPage
 
     private readonly SettingRow _state;
     private readonly Button _install, _open;
-    private readonly CheckBox _on;
+    private readonly CheckBox _on, _menu;
     private readonly ComboBox _preset = new() { MinWidth = 230 };
     private bool _busy, _filling;
 
-    public ShadersPage(Settings settings) : base(settings, "ReShade effects for Roblox: bloom, colours, sharpening and more. This is not native ReShade, because Roblox's anti-cheat blocks that. It draws a copy of the game with effects on top of it.")
+    public ShadersPage(Settings settings) : base(settings, "RoShade is back: its presets and its menu, in one click. Bloom, colours, sharpening and more. This is not native ReShade, because Roblox's anti-cheat blocks that. It draws a copy of the game with effects on top of it.")
     {
         Section("ReShade");
         _install = Ui.Button("Install", () => _ = InstallAsync(), accent: true);
@@ -28,11 +28,14 @@ public class ShadersPage : SettingsPage
 
         Section("Preset");
         _preset.SelectionChanged += (_, _) => { if (!_filling && _preset.SelectedItem is string p) Ui.Try(() => Shaders.Preset = p); };
-        Row("Preset for Roblox", "The look you start with. This is saved right away.", _preset, "ini effect look");
-        Row("Your own presets", "Any normal ReShade preset file (.ini). Effects that need depth, such as ray tracing and depth of field, don't work here.",
+        Row("Preset for Roblox", "Low is the lightest. The two with depth are the heaviest. This is saved right away.", _preset, "ini effect look");
+        Row("Your own presets", "Any normal ReShade preset file (.ini). Depth is estimated from the picture, so depth effects work but are less exact and cost the most.",
             Ui.Across(Ui.Button("Add preset", AddPreset), Ui.Button("Open folder", () => Ui.Try(() => { Directory.CreateDirectory(Shaders.PresetFolder); Ui.Open(Shaders.PresetFolder); }))), "import ini depth");
 
         Section("In the game");
+        _menu = new CheckBox { Style = (System.Windows.Style)System.Windows.Application.Current.Resources["Switch"] };
+        _menu.Click += (_, _) => Ui.Try(() => Shaders.RoShadeMenu = _menu.IsChecked == true);
+        Row("RoShade menu", "ReShade's own menu in dark blue. Off gives you Unishade's simpler menu. Applies the next time the shaders start.", _menu, "look style theme blue");
         Row("Press Home", "Opens the shader menu over the game, where you change effects live. Shaders cost some frame rate.", null, "menu key overlay fullscreen");
         Row("Made with Unishade and ReShade", "Unishade (MIT) draws the overlay, ReShade (BSD 3-Clause) runs the effects. Both come from their official pages. By installing you accept their licences.",
             Ui.Across(Ui.Button("Unishade", () => Ui.Open("https://github.com/" + Shaders.Repo)), Ui.Button("ReShade licence", () => Ui.Open("https://github.com/crosire/reshade/blob/main/LICENSE.md"))), "credits license");
@@ -43,9 +46,10 @@ public class ShadersPage : SettingsPage
         if (_busy) return;
         var ready = Shaders.IsInstalled;
         _state.Description = ready ? "Installed." : "Not installed. One click downloads everything.";
-        _install.Content = ready ? "Update" : "Install";
+        _install.Content = ready ? "Repair" : "Install";
         _install.IsEnabled = true;
-        _open.IsEnabled = _on.IsEnabled = _preset.IsEnabled = ready;
+        _open.IsEnabled = _on.IsEnabled = _menu.IsEnabled = _preset.IsEnabled = ready;
+        _menu.IsChecked = !ready || Shaders.RoShadeMenu;
         _filling = true;
         _preset.ItemsSource = Shaders.Presets();
         _preset.SelectedItem = Shaders.Preset;

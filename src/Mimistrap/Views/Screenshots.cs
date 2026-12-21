@@ -21,7 +21,7 @@ public static class Screenshots
         Active = true;
         Directory.CreateDirectory(folder);
         Ui.ApplyTheme(theme);
-        var sample = new Settings { Theme = theme };
+        var sample = new Settings { Theme = theme, Programs = { new Companion { Path = Paths.Executable } } };
         FlagImport.Read("""{"DFIntDebugFRMQualityLevelOverride":"21","FFlagPlayerListReskin4":"False","FFlagExampleAddedByHand":"1"}""", sample.FastFlags).ApplyTo(sample.FastFlags);
         var main = new MainWindow(sample, null) { ShowActivated = false };
         main.Show();
@@ -49,10 +49,10 @@ public static class Screenshots
         setup.Hide();
         foreach (var style in LoaderCatalog.All)
         {
-            var w = style.Create(LoaderOptions.From(new Settings()));
+            var w = style.Create(LoaderOptions.From(new Settings { LoaderShowBuild = true }));
             w.ShowActivated = false;
             w.SetStatus("Installing Roblox...");
-            w.SetProgress(0.4);
+            w.SetProgress(0.4); w.SetBuild("production", "0.700.0.7000000");
             w.Show();
             await Settle(500);
             Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}.png"), "Light");

@@ -10,8 +10,32 @@ public record ToolRelease(string Version, string Url, string Sha256, long Size);
 public static class ToolDownload
 {
     /// <summary>Newest finished release that has a matching file, or null.</summary>
-    public static async Task<ToolRelease?> LatestAsync(string repo, string filePattern, CancellationToken ct = default) =>
-        Pick(await TextAsync($"https://api.github.com/repos/{repo}/releases?per_page=30", ct), filePattern);
+    public static async Task<ToolRelease?> LatestAsync(string repo, string filePattern, CancellationToken ct = default)
+    {
+        try { return Pick(await TextAsync($"https://api.github.com/repos/{repo}/releases?per_page=30", ct), filePattern); }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests)
+        {
+            // GitHub answers only 60 such questions an hour. Its normal pages have no such limit and show the same hashes.
+            Logger.Write("GitHub's limit is reached, reading the release page instead");
+            using var page = await Http.Client.GetAsync($"https://github.com/{repo}/releases/latest", HttpCompletionOption.ResponseHeadersRead, ct);
+            page.EnsureSuccessStatusCode();
+            var tag = Regex.Match(page.RequestMessage!.RequestUri!.AbsolutePath, "/releases/tag/([^/]+)$").Groups[1].Value;
+            return tag.Length == 0 ? null : PickFromPage(await TextAsync($"https://github.com/{repo}/releases/expanded_assets/{tag}", ct), Uri.UnescapeDataString(tag), filePattern);
+        }
+    }
+
+    /// <summary>Same as <see cref="Pick"/> for the HTML list of files. The size is not in it, so it is 0.</summary>
+    public static ToolRelease? PickFromPage(string html, string tag, string filePattern)
+    {
+        foreach (var row in Regex.Split(html, "<li ").Skip(1))
+        {
+            var link = Regex.Match(row, "href=\"(/[^\"]+/releases/download/[^\"]+/([^\"/]+))\"");
+            var hash = Regex.Match(row, "sha256:([0-9a-f]{64})");
+            if (link.Success && hash.Success && Regex.IsMatch(Uri.UnescapeDataString(link.Groups[2].Value), filePattern))
+                return new(tag, "https://github.com" + link.Groups[1].Value, hash.Groups[1].Value, 0);
+        }
+        return null;
+    }
 
     public static ToolRelease? Pick(string json, string filePattern)
     {
@@ -52,14 +76,15 @@ public static class ToolDownload
                 response.EnsureSuccessStatusCode();
                 await using var input = await response.Content.ReadAsStreamAsync(ct);
                 await using var output = File.Create(part);
+                var size = release.Size > 0 ? release.Size : response.Content.Headers.ContentLength ?? throw new InvalidDataException("The size of the download is unknown.");
                 var buffer = new byte[81920];
                 long done = 0;
                 for (int n; (n = await input.ReadAsync(buffer, ct)) > 0;)
                 {
                     done += n;
-                    if (done > release.Size) throw new InvalidDataException("The download is larger than expected.");
+                    if (done > size) throw new InvalidDataException("The download is larger than expected.");
                     await output.WriteAsync(buffer.AsMemory(0, n), ct);
-                    progress?.Invoke((double)done / release.Size);
+                    progress?.Invoke((double)done / size);
                 }
             }
             string hash;

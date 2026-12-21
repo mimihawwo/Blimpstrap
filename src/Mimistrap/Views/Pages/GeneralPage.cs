@@ -26,6 +26,8 @@ public class GeneralPage : SettingsPage
         Row("Clean now", "Shows what would be deleted first.", Ui.Button("Clean now", CleanNow), "cleaner");
 
         Section("Files");
+        Row("Backup", "Saves every setting and FastFlag to one file. Mod files are not in it. Loading one keeps your install folder and the programs that start with Roblox.",
+            Ui.Across(Ui.Button("Save backup", SaveBackup), Ui.Button("Load backup", LoadBackup)), "export import settings transfer");
         Row("Setup", "Go through the welcome steps again.", Ui.Button("Open setup", OpenSetup), "welcome first run tour");
         Row("Logs", "Useful when something goes wrong.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Logs); }), "log support");
         Row("Blimpstrap data", "Settings, mods and icons.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Base); }), "folder");
@@ -35,6 +37,26 @@ public class GeneralPage : SettingsPage
         Row("Terms of use", "What you agreed to when you started this launcher.", Ui.Button("Read", () => TermsWindow.Read(Window.GetWindow(this)!)), "ban risk responsibility rules");
         Row($"Blimpstrap {typeof(App).Assembly.GetName().Version!.ToString(3)}", "Not affiliated with Roblox Corporation. Old Roblox icons are packaged by the Bloxstrap project (MIT licence) and belong to Roblox. Discord status uses DiscordRichPresence (MIT licence).",
             null, "version credits licence license");
+    }
+
+    private void SaveBackup()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = $"Blimpstrap backup {DateTime.Now:yyyy-MM-dd}.json", Filter = "Blimpstrap backup (*.json)|*.json" };
+        if (dlg.ShowDialog() == true) Ui.Try(() => File.WriteAllText(dlg.FileName, Settings.ToJson()));
+    }
+
+    private void LoadBackup()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Blimpstrap backup (*.json)|*.json" };
+        if (dlg.ShowDialog() != true) return;
+        Ui.Try(() =>
+        {
+            var restored = Settings.Restore(File.ReadAllText(dlg.FileName));
+            if (!Ui.Confirm("Replace all your settings and FastFlags with this backup? Blimpstrap restarts afterwards.")) return;
+            restored.Save();
+            System.Diagnostics.Process.Start(Paths.Executable, "--page Settings");
+            Environment.Exit(0);
+        });
     }
 
     private void OpenSetup()

@@ -112,7 +112,56 @@ public class FlagsPage : SettingsPage
         _editor = editor;
         Row("Where flags go", "Flags on Roblox's own list go straight to Roblox. All others are passed on through Fleasion, so they need Fleasion to be on.",
             Ui.Button("Reset all flags", ResetAll), "fastflag json import export preset editor fflag clear fleasion allowlist");
+        System.Windows.Automation.AutomationProperties.SetName(_profiles, "Profiles");
+        Row("Profiles", "Save the flags below under a name and switch between sets later. Type a new name to save another one.",
+            Ui.Across(_profiles, Ui.Button("Load", LoadProfile), Ui.Button("Save", SaveProfile), Ui.Button("Delete", DeleteProfile)), "set switch preset save");
         Add(editor);
+        ShowProfiles("");
+    }
+
+    private readonly ComboBox _profiles = new() { MinWidth = 170, IsEditable = true };
+    private FlagProfile? Chosen => Settings.FlagProfiles.FirstOrDefault(p => p.Name.Equals(_profiles.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private void ShowProfiles(string text)
+    {
+        _profiles.ItemsSource = Settings.FlagProfiles.Select(p => p.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
+        _profiles.Text = text;
+    }
+
+    private void LoadProfile()
+    {
+        if (Chosen is not { } p) { Ui.Warn("Choose a saved profile first."); return; }
+        Ui.Try(() =>
+        {
+            var flags = new System.Text.Json.Nodes.JsonObject();
+            FlagImport.Read(p.Flags, flags).ApplyTo(flags);
+            _editor.Remember();
+            Settings.FastFlags = flags;
+            _editor.Reload();
+        });
+    }
+
+    private void SaveProfile()
+    {
+        var name = _profiles.Text.Trim();
+        if (name.Length == 0) { Ui.Warn("Type a name for the profile first."); return; }
+        _editor.Commit();
+        var flags = Settings.FastFlags.ToJsonString();
+        if (Chosen is { } p)
+        {
+            if (p.Flags != flags && !Ui.Confirm($"Replace the profile \"{p.Name}\" with the flags below?")) return;
+            p.Flags = flags;
+        }
+        else Settings.FlagProfiles.Add(new FlagProfile { Name = name, Flags = flags });
+        ShowProfiles(name);
+    }
+
+    private void DeleteProfile()
+    {
+        if (Chosen is not { } p) { Ui.Warn("Choose a saved profile first."); return; }
+        if (!Ui.Confirm($"Delete the profile \"{p.Name}\"? The flags below stay as they are.")) return;
+        Settings.FlagProfiles.Remove(p);
+        ShowProfiles("");
     }
 
     public override void OnShown() => _editor.Reload();

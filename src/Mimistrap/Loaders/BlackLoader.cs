@@ -10,7 +10,8 @@ internal sealed class BlackLoader : StyledLoader
     public BlackLoader(LoaderOptions options)
         : base(options, 576, 482, Brushes.Black, radius: 8, outline: ColorBrush(0x45474C))
     {
-        Foreground = Brushes.White;
+        Foreground = BuildColor = Brushes.White;
+        BuildTop = 9;
         // The reference keeps its white tile even with Late 2015 selected for the window.
         if (IconLibrary.IsDefault(options.Icon))
         {

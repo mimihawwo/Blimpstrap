@@ -10,6 +10,7 @@ internal sealed class LegacyLoader : StyledLoader
     {
         if (older) FontFamily = new FontFamily("Tahoma");
         Place(AppIcon(), 20, 16, 32, 32);
+        BuildTop = 0;
         Status.FontSize = older ? 12 : 13;
         Status.Foreground = Brushes.Black;
         Place(Status, 58, 23, 286, 21);

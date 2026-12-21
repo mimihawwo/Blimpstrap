@@ -11,8 +11,6 @@ public class LoaderPage : SettingsPage
     public override string Group => "Look";
     public override string Glyph => "\uE790";
 
-    private LoaderWindow? _preview;
-
     public LoaderPage(Settings settings) : base(settings, "The window you see while Roblox updates and starts.")
     {
         Choice("Style", "The era each look comes from is in brackets.",
@@ -21,7 +19,8 @@ public class LoaderPage : SettingsPage
         Row("Icon", "Also used in the title bar and taskbar.",
             IconPicker.Create(Settings.LoaderIcon, Settings.LoaderIconPath, out _, (id, path) => { Settings.LoaderIcon = id; Settings.LoaderIconPath = path; }), "logo bootstrapper");
         Input("Title", "The name on the launch window.", () => Settings.LoaderTitle, v => Settings.LoaderTitle = v, 190, "name identity");
-        Toggle("Spin the logo", "Only for styles with a large logo.", () => Settings.LoaderSpin, v => Settings.LoaderSpin = v, "animation");
+        Toggle("Spin the logo", "Turns like the old Roblox loading screen (2017–2022). Only for styles with a large logo.", () => Settings.LoaderSpin, v => Settings.LoaderSpin = v, "animation");
+        Toggle("Show the Roblox build", "The release channel at the top left and the version at the top right.", () => Settings.LoaderShowBuild, v => Settings.LoaderShowBuild = v, "production version channel details");
         SoundRow();
         Row("Preview", "Uses your unsaved choices. Nothing is downloaded or started.", Ui.Button("Preview", Preview, accent: true), "test bootstrapper");
     }
@@ -43,11 +42,20 @@ public class LoaderPage : SettingsPage
             Ui.Button("Remove", () => { Settings.LoaderSoundPath = null; name.Text = ""; })), "music audio startup volume");
     }
 
-    private void Preview()
+    private void Preview() => LoaderPreview.Show(Settings, System.Windows.Window.GetWindow(this));
+}
+
+/// <summary>Opens the chosen launch window for a look. Used by the settings and the setup.</summary>
+public static class LoaderPreview
+{
+    private static LoaderWindow? _open;
+
+    public static void Show(Settings settings, System.Windows.Window? owner)
     {
-        if (_preview is not null) { _preview.Activate(); return; }
-        var w = _preview = LoaderCatalog.Create(Settings);
-        var sound = StartupSound.Play(Settings);
+        if (_open is not null) { _open.Activate(); return; }
+        var w = _open = LoaderCatalog.Create(settings);
+        w.SetBuild(LoaderCatalog.ChannelName(settings.Channel), State.Load().InstalledVersion ?? "0.751.0.7511602");
+        var sound = StartupSound.Play(settings);
         // walk through the same stages as a real launch, then stay on the last one
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         int tick = 0;
@@ -60,8 +68,8 @@ public class LoaderPage : SettingsPage
         }
         timer.Tick += (_, _) => Step();
         w.CancelRequested += () => w.CloseLoader();
-        w.Closed += (_, _) => { timer.Stop(); sound?.Stop(); _preview = null; };
-        w.Owner = System.Windows.Window.GetWindow(this);
+        w.Closed += (_, _) => { timer.Stop(); sound?.Stop(); _open = null; };
+        w.Owner = owner;
         Step();
         w.Show();
         timer.Start();

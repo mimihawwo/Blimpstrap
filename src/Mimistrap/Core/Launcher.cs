@@ -13,6 +13,9 @@ public class Launcher
     public event Action<string>? Status;
     public event Action<double?>? ProgressChanged; // null = indeterminate
 
+    /// <summary>Roblox version that is about to be installed or started.</summary>
+    public event Action<string>? BuildFound;
+
     public Launcher(Settings settings) => _settings = settings;
 
     /// <summary>Installs or updates, then writes flags and mods. Returns the version to run.</summary>
@@ -28,6 +31,7 @@ public class Launcher
         {
             var latest = await RobloxDeployment.GetLatestVersionAsync(_settings.Channel, ct);
             Logger.Write($"Latest {_settings.Channel}: {latest.Version} ({latest.VersionGuid})");
+            BuildFound?.Invoke(latest.Version);
 
             if (_state.Reinstall || !RobloxDeployment.IsInstalled(latest.VersionGuid))
             {
@@ -47,6 +51,7 @@ public class Launcher
                                    && RobloxDeployment.IsInstalled(fallback))
         {
             Logger.Write(ex, "Update check failed, launching installed version");
+            if (_state.InstalledVersion is { } old) BuildFound?.Invoke(old);
             versionGuid = fallback;
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)

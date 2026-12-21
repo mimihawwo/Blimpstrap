@@ -15,6 +15,7 @@ internal abstract class StyledLoader : LoaderWindow
         new Uri("/Blimpstrap;component/Loaders/LoaderButton.xaml", UriKind.Relative));
 
     private readonly Canvas _panel = new();
+    private readonly TextBlock _channel = new() { IsHitTestVisible = false }, _version = new() { IsHitTestVisible = false, TextAlignment = TextAlignment.Right };
     protected TextBlock Status { get; } = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     protected LoaderRail Rail { get; } = new();
 
@@ -47,8 +48,40 @@ internal abstract class StyledLoader : LoaderWindow
             Background = background, CornerRadius = new CornerRadius(radius),
             BorderBrush = outline, BorderThickness = new Thickness(outline is null ? 0 : 1)
         }, 0, 0, width, height);
+        if (options.ShowBuild)
+            Loaded += (_, _) => PlaceBuild();
         AutomationProperties.SetLiveSetting(Status, AutomationLiveSetting.Polite);
         Closed += (_, _) => Rail.Stop();
+    }
+
+    /// <summary>Distance of the build details from the top, for styles with something else up there.</summary>
+    protected int BuildTop { get; init; } = 5;
+    protected Brush? BuildColor { get; init; }
+
+    private void PlaceBuild()
+    {
+        foreach (var (text, x) in new[] { (_channel, 10), (_version, (int)_panel.Width / 2) })
+        {
+            if (text.Parent is not null) continue;
+            text.FontSize = 11;
+            text.FontFamily = new FontFamily("Segoe UI");
+            text.Foreground = BuildColor ?? Status.Foreground;
+            text.Opacity = 0.7;
+            Place(text, x, BuildTop, (int)_panel.Width / 2 - 10, 16);
+        }
+    }
+
+    public override void SetBuild(string channel, string version) => (_channel.Text, _version.Text) = (channel, version);
+
+    /// <summary>The drawing without its window, for showing inside another page. The window is never opened.</summary>
+    public FrameworkElement TakeDrawing()
+    {
+        if (Options.ShowBuild) PlaceBuild();
+        Content = null;
+        System.Windows.Documents.TextElement.SetForeground(_panel, Foreground);
+        System.Windows.Documents.TextElement.SetFontFamily(_panel, FontFamily);
+        System.Windows.Documents.TextElement.SetFontSize(_panel, FontSize);
+        return _panel;
     }
 
     protected static SolidColorBrush ColorBrush(int rgb) =>
@@ -79,7 +112,9 @@ internal abstract class StyledLoader : LoaderWindow
         logo.RenderTransformOrigin = new Point(0.5, 0.5);
         logo.RenderTransform = rotation;
         rotation.BeginAnimation(RotateTransform.AngleProperty,
-            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(3)) { RepeatBehavior = RepeatBehavior.Forever });
+            // timed from the 2017-2022 loading screen: one turn in two seconds, almost still at both ends
+            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(2))
+            { RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
         Closed += (_, _) => rotation.BeginAnimation(RotateTransform.AngleProperty, null);
     }
 

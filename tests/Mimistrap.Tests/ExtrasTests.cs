@@ -129,4 +129,57 @@ public sealed class ExtrasTests : IDisposable
         Assert.Equal(chosen, Shaders.OnlyUsedEffects(chosen, ""));
         Assert.StartsWith("[GENERAL]\r\n", Shaders.OnlyUsedEffects("[INPUT]", "b.ini"));
     }
+
+    [Fact]
+    public void Release_page_gives_the_same_facts_as_the_api()
+    {
+        var hash = new string('a', 64);
+        var html = $"<ul><li class=x><a href=\"/o/r/releases/download/v2/Other.zip\">x</a> sha256:{new string('b', 64)}</li><li class=x><a href=\"/o/r/releases/download/v2/Tool-2.exe\">x</a> sha256:{hash}</li></ul>";
+        var r = ToolDownload.PickFromPage(html, "v2", @"^Tool-[\d.]+\.exe$");
+        Assert.Equal(new ToolRelease("v2", "https://github.com/o/r/releases/download/v2/Tool-2.exe", hash, 0), r);
+        Assert.Null(ToolDownload.PickFromPage(html, "v2", "^Missing$"));
+    }
+
+    [Fact]
+    public void RoShade_presets_are_included_and_need_nothing_private()
+    {
+        var names = Shaders.RoShadePresets.ToList();
+        Assert.Equal(8, names.Count);
+        foreach (var name in names)
+        {
+            using var r = new StreamReader(typeof(Shaders).Assembly.GetManifestResourceStream("Shaders/" + name)!);
+            var text = r.ReadToEnd();
+            Assert.StartsWith("Techniques=", text);
+            Assert.DoesNotContain("Vividity", text);
+        }
+    }
+
+    [Fact]
+    public void RoShade_style_replaces_only_the_style_part()
+    {
+        var ini = Shaders.WithRoShadeStyle("[GENERAL]\r\nA=1\r\n[STYLE]\r\nFont=x\r\n[SCREENSHOT]\r\nB=2\r\n");
+        Assert.StartsWith("[GENERAL]\r\nA=1\r\n[SCREENSHOT]\r\nB=2\r\n", ini);
+        Assert.DoesNotContain("Font=x", ini);
+        Assert.Contains("\r\nButton=0.149020,0.262745,0.513725,1.000000\r\n", ini);
+        Assert.Equal(ini, Shaders.WithRoShadeStyle(ini));
+    }
+
+    [Fact]
+    public void Backup_keeps_what_belongs_to_this_pc()
+    {
+        var other = new Settings { RobloxRoot = "X:\\", LoaderTitle = "Hi", Programs = { new Companion { Path = "evil.exe" } } };
+        other.FlagProfiles.Add(new FlagProfile { Name = "Fast", Flags = "{\"A\":1}" });
+        var mine = new Settings { RobloxRoot = "D:\\", TermsAccepted = true, Programs = { new Companion { Path = "mine.exe" } } };
+        var s = mine.Restore(other.ToJson());
+        Assert.Equal(("D:\\", "Hi", true, "mine.exe", "Fast"), (s.RobloxRoot, s.LoaderTitle, s.TermsAccepted, s.Programs.Single().Path, s.FlagProfiles.Single().Name));
+        Assert.Throws<InvalidDataException>(() => mine.Restore("{}"));
+        Assert.Throws<InvalidDataException>(() => mine.Restore("[1"));
+    }
+
+    [Fact]
+    public void Damaged_new_settings_fall_back()
+    {
+        var s = Settings.Parse("{\"DiscordMode\":\"Off\",\"Priority\":\"Realtime\",\"Programs\":[null,{\"Path\":\"\"},{\"Path\":\"a.exe\",\"Arguments\":null}],\"FlagProfiles\":null}");
+        Assert.Equal(("Normal", 1, "", 0), (s.Priority, s.Programs.Count, s.Programs[0].Arguments, s.FlagProfiles.Count));
+    }
 }

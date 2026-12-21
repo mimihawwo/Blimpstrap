@@ -17,20 +17,22 @@ public static class Shaders
     public static string PresetFolder => Path.Combine(Folder, "presets");
     public static bool IsInstalled => File.Exists(Exe) && File.Exists(Path.Combine(Folder, "dxgi.dll"));
 
+    /// <summary>One known version, because the menu change in Assets/Shaders/Unishade.exe is built from exactly this one.</summary>
+    private static readonly ToolRelease Release = new("0.6.4", $"https://github.com/{Repo}/releases/download/v0.6.4/Unishade-Setup-0.6.4.exe",
+        "32e13d4d17a65cac67edbc0dab0081cdf3863d5c0e703338b87f98ef015209e3", 0);
+
     /// <summary>Downloads Unishade, ReShade and the effect packs into the tools folder. Also updates them.</summary>
     public static async Task InstallAsync(Action<string> status, CancellationToken ct = default)
     {
         if (IsRunning()) throw new InvalidOperationException("Close Roblox and Unishade first.");
-        status("Looking for the newest version...");
-        var release = await ToolDownload.LatestAsync(Repo, @"^Unishade-Setup-[\d.]+\.exe$", ct)
-                      ?? throw new InvalidOperationException("No download was found on Unishade's GitHub page.");
+        var release = Release;
         var setup = Path.Combine(Paths.Tools, "Unishade-Setup.exe");
         await ToolDownload.DownloadAsync(release, setup, p => status($"Downloading... {p:P0}"), ct);
 
-        status("Installing ReShade and its effects. This takes about a minute...");
+        status("Installing ReShade and its effects. This takes a minute or two...");
         var log = Path.Combine(Paths.Logs, "Shaders-setup.log");
         var start = new ProcessStartInfo(setup) { UseShellExecute = false };
-        foreach (var a in new[] { "--silent", "--portable", "--accept-reshade-license", "--dir", Folder, "--components", "reshade,presets", "--log", log })
+        foreach (var a in new[] { "--silent", "--portable", "--accept-reshade-license", "--dir", Folder, "--components", "reshade,presets,depth", "--log", log })
             start.ArgumentList.Add(a);
         using var p = Process.Start(start) ?? throw new InvalidOperationException("Setup did not start.");
         try { await p.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromMinutes(10), ct); }
@@ -38,6 +40,10 @@ public static class Shaders
         File.Delete(setup);
         // 2 = installed, but one of the optional effect packs could not be downloaded
         if (p.ExitCode is not (0 or 2) || !IsInstalled) throw new InvalidOperationException($"Setup failed. Details are in {log}");
+        // the same program with one change: Home can open ReShade's own menu (tools/unishade)
+        Unpack("Unishade.exe", Exe);
+        // floor reflections for guessed depth, because the usual ones turn its bumps into smears
+        Unpack("BlimpFloor.fx", Path.Combine(Folder, "reshade-shaders", "Shaders", "BlimpFloor.fx"));
         Configure();
         Logger.Write($"Shaders installed, Unishade {release.Version}, exit {p.ExitCode}");
     }
@@ -48,8 +54,79 @@ public static class Shaders
         var games = Path.Combine(Folder, "games.ini");
         if (!File.Exists(games)) File.WriteAllText(games, "[Games]\r\nCount=1\r\n[Game0]\r\nExecutable=RobloxPlayerBeta.exe\r\nName=Roblox\r\nEnabled=1\r\n");
         if (Read("Menu", "DiscordPresence").Length == 0) Write("Menu", "DiscordPresence", "0"); // the launcher has its own
-        if (Preset.Length == 0 && Presets().FirstOrDefault() is { } first) Preset = first;
+        Write("Menu", "CheckForUpdates", "0"); // the launcher updates it
+        AddRoShadePresets();
+        if (Read("Menu", "ReShadeMenu").Length == 0) RoShadeMenu = true;
+        if (Preset.Length == 0) Preset = Presets().FirstOrDefault(p => p == "RoShade High.ini") ?? Presets().FirstOrDefault() ?? "";
         PrepareReShade();
+    }
+
+    private static void AddRoShadePresets()
+    {
+        Directory.CreateDirectory(PresetFolder);
+        foreach (var name in RoShadePresets)
+        {
+            var target = Path.Combine(PresetFolder, name);
+            if (File.Exists(target)) continue; // may hold the user's changes
+            Unpack(name, target);
+        }
+    }
+
+    private static void Unpack(string name, string target)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var from = typeof(Shaders).Assembly.GetManifestResourceStream("Shaders/" + name)!;
+        using var to = File.Create(target);
+        from.CopyTo(to);
+    }
+
+    public static IEnumerable<string> RoShadePresets => typeof(Shaders).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("Shaders/") && n.EndsWith(".ini")).Select(n => n["Shaders/".Length..]);
+
+    public static bool HasDepth => File.Exists(Path.Combine(Folder, "depth-anything-v2-small.onnx"));
+
+    /// <summary>True: Home opens ReShade's own menu in RoShade's dark blue. False: it opens Unishade's menu.</summary>
+    public static bool RoShadeMenu
+    {
+        get => Read("Menu", "ReShadeMenu") == "1";
+        set
+        {
+            Write("Menu", "ReShadeMenu", value ? "1" : "0");
+            var file = Path.Combine(Folder, "ReShade.ini");
+            if (value && File.Exists(file)) File.WriteAllText(file, WithRoShadeStyle(File.ReadAllText(file)));
+        }
+    }
+
+    /// <summary>Colours measured from a RoShade screenshot: grey-black panels, dark blue buttons, no rounded corners.</summary>
+    public static string WithRoShadeStyle(string ini)
+    {
+        var lines = ini.Split("\r\n").ToList();
+        int at = lines.IndexOf("[STYLE]");
+        if (at >= 0)
+        {
+            int end = lines.FindIndex(at + 1, l => l.StartsWith('['));
+            lines.RemoveRange(at, (end < 0 ? lines.Count : end) - at);
+        }
+        while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        static string Color(int rgb, double alpha = 1) => string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{(rgb >> 16) / 255.0:0.000000},{(rgb >> 8 & 255) / 255.0:0.000000},{(rgb & 255) / 255.0:0.000000},{alpha:0.000000}");
+        const int text = 0xE6E4E4, panel = 0x211F1F, field = 0x2B2829, fieldHover = 0x383536, line = 0x5B5657,
+            blue = 0x264383, blueHover = 0x3059B8, bright = 0x2E64D2, grab = 0x2B3F6C;
+        lines.AddRange(["", "[STYLE]", "StyleIndex=4", "EditorStyleIndex=0", @"Font=C:\Windows\Fonts\seguisb.ttf", "FontSize=14"]);
+        foreach (var (names, rgb, alpha) in new[]
+        {
+            ("Text", text, 1.0), ("TextDisabled", 0x8A8788, 1), ("WindowBg PopupBg DockingEmptyBg", panel, 1), ("ChildBg BorderShadow", 0, 0),
+            ("Border Separator", line, 1), ("FrameBg ScrollbarBg", field, 1), ("FrameBgHovered FrameBgActive", fieldHover, 1),
+            ("TitleBg TitleBgActive TitleBgCollapsed MenuBarBg", 0x254485, 1), ("CheckMark TextLink NavCursor", bright, 1),
+            ("ScrollbarGrab SliderGrab", grab, 1), ("ScrollbarGrabHovered ScrollbarGrabActive SliderGrabActive", blueHover, 1),
+            ("Button Header", blue, 1), ("ButtonHovered HeaderHovered", blueHover, 1), ("ButtonActive HeaderActive", bright, 1),
+            ("SeparatorHovered SeparatorActive ResizeGripHovered ResizeGripActive TabSelectedOverline", bright, 1), ("ResizeGrip", blue, 1),
+            ("Tab TabDimmed", 0x2D59C0, 1), ("TabHovered TabSelected TabDimmedSelected", bright, 1), ("DockingPreview TextSelectedBg", bright, 0.5), ("ModalWindowDimBg", 0, 0.6),
+        })
+            foreach (var name in names.Split(' ')) lines.Add($"{name}={Color(rgb, alpha)}");
+        foreach (var part in new[] { "Window", "Child", "Frame", "Popup", "Scrollbar", "Grab", "Tab" }) lines.Add(part + "Rounding=0.000000");
+        lines.Add("");
+        return string.Join("\r\n", lines);
     }
 
     /// <summary>Compiling every effect takes over a minute. ReShade can load only the ones in use, but only when it knows

@@ -13,7 +13,8 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [~] Several Roblox windows
 - [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Classic Roblox: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
 - [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it and a fix is coming
-- [~] ReShade over the game (not native, no depth effects). Drawing over a test window works
+- [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
+- [ ] Vividity's own effects (`VividityFloorSSR.fx`, `VividityDepthGuard.fx`): no licence to copy them, so `BlimpFloor.fx` replaces the reflections
 - [~] Old escape menu, top bar, leaderboard, chat box, joining screen: from 2020 to 2025, needs Fleasion
 - [-] Menus from before 2020: no flag left in Roblox
 
@@ -22,7 +23,8 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] Eight launch window styles by era, with preview (built by GPT-6.3 Astra; the 2008 one is an approximation)
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window
-- [x] First-run setup, short and skippable
+- [x] Launch window: optional Roblox build details, logo spin like 2017-2022
+- [x] First-run setup with live preview, install folder and shortcuts
 
 ## 3. Everyday
 - [x] Shortcuts with own name and icon, also straight into a game
@@ -31,11 +33,15 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [~] Recent games
 - [~] Close Roblox when leaving a game
 - [x] Cleaner
+- [x] Backup file for all settings, FastFlag profiles
+- [~] Programs that start and close with Roblox, Roblox priority
 
 ## Check in a real game
 Everything marked `[~]`, plus: cancel during install, a slow teleport with "Close Roblox when I leave a game" on, and whether each engine setting has a visible effect.
 
 ## Later
+- [ ] Show where the game server is (asks an outside website about the server address, so off by default)
+- [ ] Play time per game
 - [ ] "Join server" button on Discord: needs log lines that prove a server is public
 - [ ] Roblox Studio: own install and shortcut
 - [ ] Update notice for Blimpstrap itself (needs a place to publish releases)

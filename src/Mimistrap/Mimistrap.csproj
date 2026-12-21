@@ -22,6 +22,7 @@
     <Resource Include="Assets\logo.png" />
     <EmbeddedResource Include="Assets\flag-allowlist.json" LogicalName="flag-allowlist.json" Condition="Exists('Assets\flag-allowlist.json')" />
     <EmbeddedResource Include="Assets\Mods\*" LogicalName="Mods/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\Shaders\*" LogicalName="Shaders/%(Filename)%(Extension)" />
     <Resource Include="Assets\Icons\*.ico" />
     <Resource Include="Assets\mimistrap.ico" />
   </ItemGroup>

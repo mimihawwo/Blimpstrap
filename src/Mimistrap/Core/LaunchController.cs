@@ -43,6 +43,7 @@ public class LaunchController
         {
             var launcher = new Launcher(_settings);
             launcher.Status += s => loader.Dispatcher.BeginInvoke(() => { if (!_cts.IsCancellationRequested) loader.SetStatus(s); });
+            launcher.BuildFound += v => loader.Dispatcher.BeginInvoke(() => loader.SetBuild(LoaderCatalog.ChannelName(_settings.Channel), v));
             launcher.ProgressChanged += p => loader.Dispatcher.BeginInvoke(() => loader.SetProgress(p));
             // off the UI thread, so Cancel also works while files are being unpacked
             result = await Task.Run(() => launcher.PrepareAndLaunchAsync(_uri, _cts.Token));
@@ -74,8 +75,11 @@ public class LaunchController
         if (_settings.ShadersEnabled)
             try { Shaders.Start(minimized: true); } catch (Exception ex) { Logger.Write(ex, "Shaders could not start"); }
         if (result.WithFleasion) result = await FollowRestartAsync(result);
+        Companions.SetPriority(result.Process, _settings.Priority);
+        Companions.Start(_settings);
         await new SessionWatcher(_settings, result).RunAsync();
         if (_settings.ShadersEnabled && RunningClients() == 0) Shaders.Stop();
+        if (SessionWatcher.IsNeeded(_settings) && RunningClients() == 0) Companions.Close(_settings);
         await maintenance;
     }
 

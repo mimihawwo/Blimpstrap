@@ -1,0 +1,74 @@
+diff --git a/src/config.cpp b/src/config.cpp
+index 66325de..0d3ab52 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -17,6 +17,7 @@ namespace
+ std::atomic<int> autoSavePresets = -1;
+ std::atomic<int> debugInfo = -1;
+ std::atomic<int> updateChecks = -1;
++std::atomic<int> reshadeMenuFirst = -1;
+ std::atomic<int> keepEffectsVisible = -1;
+ std::atomic<int> discordPresence = -1;
+ std::atomic<float> menuScale = 0.0f;
+@@ -429,6 +430,11 @@ void SetMenuScale(float scale)
+         Log(LogLevel::Warning, L"Could not save the menu size to RobloxShadeHost.ini. It applies until Unishade closes.");
+ }
+ 
++bool ReShadeMenuFirst()
++{
++    return CachedFlag(reshadeMenuFirst, L"ReShadeMenu", false);
++}
++
+ bool UpdateChecksEnabled()
+ {
+     return CachedFlag(updateChecks, L"CheckForUpdates", true);
+diff --git a/src/config.h b/src/config.h
+index 91c60fe..1bd4fee 100644
+--- a/src/config.h
++++ b/src/config.h
+@@ -118,6 +118,8 @@ float MenuScale();
+ void SetMenuScale(float scale);
+ 
+ // Whether the host asks GitHub for a newer version when it starts, from RobloxShadeHost.ini. On unless turned off.
++// Blimpstrap: the menu shortcut opens ReShade's own menu instead of Unishade's.
++bool ReShadeMenuFirst();
+ bool UpdateChecksEnabled();
+ void SetUpdateChecksEnabled(bool enabled);
+ 
+diff --git a/src/menu.cpp b/src/menu.cpp
+index ad0e17a..b969735 100644
+--- a/src/menu.cpp
++++ b/src/menu.cpp
+@@ -3780,7 +3780,22 @@ void OnOverlay(effect_runtime* runtime)
+     ImGuiStyle& style = ImGui::GetStyle();
+     const ImGuiStyle saved = style;
+     Guarded([] {
+-        const bool menu = g.editMode && !ReShadeMenuOpen();
++        // Blimpstrap: with ReShadeMenu=1, ReShade's own menu opens at once, and closing it returns to the game.
++        static bool passedOn = false;
++        if (!g.editMode)
++            passedOn = false;
++        const bool direct = g.editMode && ReShadeMenuFirst();
++        if (direct && !ReShadeMenuOpen())
++        {
++            if (passedOn)
++                PostMessageW(g.overlay, kLeaveMenuMessage, 0, 0);
++            else
++            {
++                passedOn = true;
++                OpenReShadeMenu(true);
++            }
++        }
++        const bool menu = g.editMode && !direct && !ReShadeMenuOpen();
+         UpdateFrame(menu);
+         DrawOverlay(menu);
+     });
+@@ -3899,7 +3914,7 @@ void ShowStartHint()
+     if (!AddonRegistered() || m.hintShown)
+         return;
+     m.hintShown = true;
+-    ShowToast("opens the Unishade menu", Utf8(g.inputHotkey), kHintDuration);
++    ShowToast(ReShadeMenuFirst() ? "opens the RoShade menu" : "opens the Unishade menu", Utf8(g.inputHotkey), kHintDuration);
+ }
+ 
+ void RequestScreenshot(bool beforeAfter)

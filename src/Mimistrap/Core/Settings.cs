@@ -20,6 +20,10 @@ public class Settings
     /// <summary>Allow several Roblox windows at once.</summary>
     public bool MultiInstance { get; set; } = true;
     public bool ExitOnLeave { get; set; } = false;
+    /// <summary>Normal, AboveNormal or High.</summary>
+    public string Priority { get; set; } = "Normal";
+    public List<Companion> Programs { get; set; } = new();
+    public List<FlagProfile> FlagProfiles { get; set; } = new();
 
     // --- Roblox window ---
     /// <summary>Append the experience name to the Roblox window title while in a game.</summary>
@@ -37,6 +41,8 @@ public class Settings
     public string LoaderIcon { get; set; } = "late-2015";
     public string? LoaderIconPath { get; set; }
     public bool LoaderSpin { get; set; } = false;
+    /// <summary>Shows the release channel and Roblox version in the top corners.</summary>
+    public bool LoaderShowBuild { get; set; } = false;
     public string? LoaderSoundPath { get; set; }
     public double LoaderSoundVolume { get; set; } = 0.4;
 
@@ -122,6 +128,10 @@ public class Settings
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
+        if (s.Priority is not ("Normal" or "AboveNormal" or "High")) s.Priority = d.Priority;
+        s.Programs = (s.Programs ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Path)).ToList();
+        foreach (var p in s.Programs) p.Arguments ??= "";
+        s.FlagProfiles = (s.FlagProfiles ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Name) && p.Flags is not null).ToList();
         s.Mods ??= d.Mods;
         s.Mods.Repair();
         if (!double.IsFinite(s.LoaderSoundVolume)) s.LoaderSoundVolume = d.LoaderSoundVolume;
@@ -135,6 +145,27 @@ public class Settings
         }
         return s;
     }
+
+    /// <summary>
+    /// Settings from a backup file. What belongs to this PC stays: the install folder, and the programs that start with
+    /// Roblox, because a file from someone else must not be able to start anything here.
+    /// </summary>
+    public Settings Restore(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(nameof(LoaderStyle), out _)) throw new JsonException();
+            var s = Parse(json);
+            s.RobloxRoot = RobloxRoot;
+            s.Programs = Clone().Programs;
+            s.SetupDone = SetupDone;
+            s.TermsAccepted = TermsAccepted;
+            return s;
+        }
+        catch (JsonException) { throw new InvalidDataException("That file is not a Blimpstrap backup."); }
+    }
+
     public void Save()
     {
         Paths.EnsureCreated();

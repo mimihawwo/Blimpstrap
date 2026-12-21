@@ -27,7 +27,7 @@ public class SessionWatcher
 
     public static bool IsNeeded(Settings s) =>
         DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.KeepHistory || s.ExitOnLeave
-        || s.MultiInstance || s.ShadersEnabled; // both last as long as the window does
+        || s.MultiInstance || s.ShadersEnabled || s.Programs.Any(p => p.CloseAfter); // all last as long as the window does
 
     public async Task RunAsync()
     {

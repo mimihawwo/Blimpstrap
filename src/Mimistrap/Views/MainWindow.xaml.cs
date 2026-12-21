@@ -32,8 +32,8 @@ public partial class MainWindow : Window
             new ClassicPage(settings, flags), new ModsPage(settings),
             new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
             new LoaderPage(settings), new ShortcutsPage(settings),
-            new RobloxSettingsPage(settings), new ShadersPage(settings), new FleasionPage(settings),
-            new GeneralPage(settings), new AboutPage(settings),
+            new RobloxSettingsPage(settings, flags), new ShadersPage(settings), new FleasionPage(settings),
+            new GeneralPage(settings), new AboutPage(settings), new ChangelogPage(settings),
         };
         foreach (var group in _pages.GroupBy(p => p.Group))
         {
@@ -41,6 +41,10 @@ public partial class MainWindow : Window
             foreach (var p in group.Where(p => p.ParentPage is null)) Nav.Items.Add(NavItem(p));
         }
         Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
+
+        ShowPicture();
+        Chrome.Attach(this);
+        if (!Screenshots.Active && !fromSetup) RememberPlace();
 
         Logo.MouseEnter += (_, _) => Look.Pop(Logo);
         if (fromSetup && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette, arrive: false);
@@ -64,7 +68,63 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The picture behind the settings, under a veil of the theme's own colours so everything stays readable.</summary>
+    public void ShowPicture()
+    {
+        var file = _settings.AppPicture is { } name ? Path.Combine(Paths.Base, name) : null;
+        Picture.Visibility = Visibility.Collapsed;
+        if (!File.Exists(file)) return;
+        try
+        {
+            var image = new System.Windows.Media.Imaging.BitmapImage();
+            image.BeginInit();
+            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; // or the file could not be replaced
+            image.CreateOptions = System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreImageCache;
+            image.DecodePixelWidth = 1920;
+            image.UriSource = new Uri(file);
+            image.EndInit();
+            Picture.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+            Picture.Opacity = _settings.AppPictureStrength;
+            Picture.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) { Logger.Write(ex, "The background picture can't be shown"); }
+    }
+
+    /// <summary>Opens where it was closed, also when it filled the screen.</summary>
+    private void RememberPlace()
+    {
+        var state = State.Load();
+        if (state.Window is { Length: 4 } w && w.All(double.IsFinite) && Fits(new Rect(w[0], w[1], Math.Max(MinWidth, w[2]), Math.Max(MinHeight, w[3])), Screens()) is { } place)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            (Left, Top, Width, Height) = (place.X, place.Y, place.Width, place.Height);
+        }
+        if (state.WindowFull) WindowState = WindowState.Maximized;
+        Closing += (_, _) => // afterwards the window no longer knows where it was
+        {
+            try
+            {
+                var now = State.Load(); // a launch may have written to it meanwhile
+                var r = RestoreBounds;
+                if (!r.IsEmpty) now.Window = [r.X, r.Y, r.Width, r.Height];
+                now.WindowFull = WindowState == WindowState.Maximized;
+                now.Save();
+            }
+            catch (Exception ex) { Logger.Write(ex, "The window's place could not be saved"); }
+        };
+    }
+
+    private static Rect Screens() => new(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+
+    /// <summary>The place if its title bar can still be reached, or null, for example when that screen is gone.</summary>
+    public static Rect? Fits(Rect window, Rect screens)
+    {
+        var grip = Rect.Intersect(new Rect(window.X, window.Y, window.Width, 40), screens);
+        return !grip.IsEmpty && grip.Width >= 200 && grip.Height >= 30 ? window : null;
+    }
+
     public IEnumerable<string> PageNames => _pages.Select(p => p.Title);
+    public IEnumerable<SettingRow> RowsOf(string title) => _pages.First(p => p.Title == title).Rows;
     public FrameworkElement? CurrentBody => ((PageHost.Content as SettingsPage)?.Content as ScrollViewer)?.Content as FrameworkElement;
     public void GoToPage(string title) => Select(_pages.First(p => p.Title == title));
 
@@ -154,6 +214,8 @@ public partial class MainWindow : Window
             foreach (var p in _pages) p.CommitEdits();
             _settings.Save();
             _savedJson = _settings.ToJson();
+            foreach (var old in Directory.GetFiles(Paths.Base, "Background.*"))
+                if (Path.GetFileName(old) != _settings.AppPicture) File.Delete(old); // a former background picture
             if (Installation.IsInstalled && !Paths.Same(Paths.App, Paths.AppTarget)) Installation.Install(); // the folder was changed
             (PageHost.Content as SettingsPage)?.OnShown(); // the install folder may have changed
             StatusText.Text = $"Saved at {DateTime.Now:HH:mm:ss}. Changes apply the next time Roblox starts.";

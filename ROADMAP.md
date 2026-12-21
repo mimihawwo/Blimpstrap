@@ -16,12 +16,15 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it; their unreleased test build can be picked by hand
 - [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
 - [ ] Vividity's own effects (`VividityFloorSSR.fx`, `VividityDepthGuard.fx`): no licence to copy them, so `BlimpFloor.fx` replaces the reflections
+- [~] Title bar from Windows or Roblox's own (`FFlagCustomTitleBarM1Enabled9`), needs Fleasion
+- [x] Own window frame, remembered place, colour themes, background picture
+- [ ] Mimi's own Fleasion builds: needs a GitHub project (`Fleasion.MimiRepo`), until then the file is picked by hand
 - [~] Old escape menu, top bar (with the 2021 logo), leaderboard, chat box, joining screen, tool bar: from 2020 to 2025, needs Fleasion
 - [-] Menus from before 2020: no flag left in Roblox
 
 ## 2. Look and feel
 - [x] Pages and names like Bloxstrap 2.9.1, Fast Flag Editor like its own
-- [x] Blimp flies in step with the loading bar, sky by the time of day, first start goes from the animation into the setup
+- [x] Blimp flies in step with the loading bar, circles while there is nothing to measure, sky by the time of day, first start goes from the animation into the setup
 - [~] "Customizing Blimpstrap" on Discord (one application for both names, built in)
 - [x] New settings app: pages, search, native window, light and dark. Own colours, animations and an About page
 - [x] Opening scene, and the same sky as a launch window with seven colour sets

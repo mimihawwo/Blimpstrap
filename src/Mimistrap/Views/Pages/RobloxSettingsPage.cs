@@ -22,7 +22,11 @@ public class RobloxSettingsPage : SettingsPage
     private readonly SettingRow _quality;
     private bool _filling;
 
-    public RobloxSettingsPage(Settings settings) : base(settings, "The settings from Roblox's own Esc menu, without starting a game. They count for every launcher and work without Fleasion.")
+    private readonly ComboBox _bar;
+    private readonly SettingRow _barRow;
+    private readonly EnginePreset _barPreset = EnginePresets.All.First(p => p.Id == "title-bar");
+
+    public RobloxSettingsPage(Settings settings, FlagEditor editor) : base(settings, "The settings from Roblox's own Esc menu, without starting a game. They count for every launcher and work without Fleasion.")
     {
         _state.TextWrapping = TextWrapping.Wrap;
         _state.Margin = new Thickness(0, 4, 0, 0);
@@ -35,6 +39,15 @@ public class RobloxSettingsPage : SettingsPage
             .Help("Roblox's own menu always has 10 steps. For all 21 levels, use Graphics quality on the Fast Flags page.");
         Flip(Fullscreen, "Start in fullscreen", "The same as pressing F11.", "f11 screen");
         Flip(Statistics, "Performance numbers", "Shows memory, processor, graphics card and ping at the top of the screen.", "stats fps counter ping shift f5");
+
+        _bar = new ComboBox { MinWidth = 190, ItemsSource = _barPreset.Options.Select(o => o.Label).ToList() };
+        _bar.SelectionChanged += (_, _) =>
+        {
+            if (_filling || _bar.SelectedIndex < 0) return;
+            editor.Remember();
+            _barPreset.Set(Settings.FastFlags, _bar.SelectedIndex);
+        };
+        _barRow = Row(_barPreset.Title, "", _bar, _barPreset.Keywords + " fleasion").Help("This is a hidden switch in Roblox and not one of its settings. It needs Fleasion, and the Save button below.");
 
         Section("Sound and control");
         Slide(Volume, "Volume", "Roblox's own volume.", 0, 1, 0.05, v => $"{v:P0}", "sound audio master mute");
@@ -118,6 +131,10 @@ public class RobloxSettingsPage : SettingsPage
         _filling = true;
         try
         {
+            bool fleasion = Core.Fleasion.IsInstalled && Settings.FleasionMode != "Off";
+            _bar.IsEnabled = fleasion || Screenshots.Active;
+            _bar.SelectedIndex = _barPreset.Current(Settings.FastFlags);
+            _barRow.Description = _barPreset.Description + (fleasion ? "" : " Needs Fleasion.");
             var now = Load();
             foreach (var fill in _fill) fill(now);
             _lock.IsChecked = Locked;

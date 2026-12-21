@@ -316,7 +316,9 @@ public static class Ui
     public static void Open(string target) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });
 
-    public static void ApplyTheme(string theme)
+    private static string _colours = "blimp";
+    /// <param name="colours">Id of an <see cref="AppColours"/>. Null keeps the current ones.</param>
+    public static void ApplyTheme(string theme, string? colours = null)
     {
         Application.Current.ThemeMode = theme switch
         {
@@ -324,6 +326,7 @@ public static class Ui
             "Dark" => ThemeMode.Dark,
             _ => ThemeMode.System,
         };
-        Look.Apply(theme);
+        Look.Apply(theme, colours ?? _colours);
+        _colours = colours ?? _colours;
     }
 }

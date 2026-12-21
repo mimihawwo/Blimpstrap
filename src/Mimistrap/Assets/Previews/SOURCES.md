@@ -18,4 +18,4 @@ Dates refer to the post or recording. Confidence describes the visual match. All
 | avatar-new.png | [Published decal of the dark room](https://create.roblox.com/store/asset/7267168442/) | likely | Same block scene, no character. Not a verified capture of the Windows editor. |
 | avatar-old.png | [Empty dressing room, a published game picture](https://www.roblox.com/games/6378174547/) | likely | Shelves, clothes, divider and lit platform, no character. |
 | backpack-old.png | [2020 top bar announcement](https://devforum.roblox.com/t/480226) · 2020 | sure | Numbered translucent tool boxes. There is no confirmed picture of the 2026 test version. |
-
+| emoji-windows10.png, emoji-windows8.png | Drawn from the fonts Blimpstrap downloads, [rbxcustom-fontemojis](https://github.com/bloxstraplabs/rbxcustom-fontemojis) | sure | Three emoji each. The designs belong to Microsoft. |

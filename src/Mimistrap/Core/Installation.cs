@@ -133,6 +133,7 @@ public static class Installation
             foreach (var f in new[] { Paths.Modifications, Paths.ModPacks, Paths.PresetFiles, Paths.Icons }) Folder(f);
             Files("Settings*.json");
             Files("History.json");
+            Files("Background.*");
         }
         Files("State.json");
         Try("Windows' list of apps", () => Registry.CurrentUser.DeleteSubKeyTree(RegistryKey, false));

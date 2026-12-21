@@ -9,7 +9,7 @@ namespace Mimistrap.Loaders;
 public record LoaderOptions(string Title, ImageSource Icon, bool Spin, bool ShowBuild = false, string SkyColors = "dusk")
 {
     public static LoaderOptions From(Settings s) =>
-        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild, s.SkyPalette);
+        new(string.IsNullOrWhiteSpace(s.LoaderTitle) ? "Roblox" : s.LoaderTitle, LoaderCatalog.Get(s.LoaderStyle).Shows(LoaderParts.Sky) ? IconLibrary.Load("mimistrap") : IconLibrary.Load(s.LoaderIcon, s.LoaderIconPath), s.LoaderSpin, s.LoaderShowBuild, s.SkyPalette);
 }
 
 /// <summary>

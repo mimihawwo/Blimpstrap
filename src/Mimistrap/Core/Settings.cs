@@ -39,6 +39,12 @@ public class Settings
 
     // --- Appearance ---
     public string Theme { get; set; } = "System"; // System, Light, Dark
+    /// <summary>Colours of Blimpstrap's own windows, an id from Views/AppColours.</summary>
+    public string AppColours { get; set; } = "blimp";
+    /// <summary>A picture behind the settings, stored in <see cref="Paths.Base"/>. Null = only the colours.</summary>
+    public string? AppPicture { get; set; }
+    /// <summary>How much of that picture shows, 0.1 to 0.9.</summary>
+    public double AppPictureStrength { get; set; } = 0.35;
 
     /// <summary>Id of a style in <see cref="Loaders.LoaderCatalog"/>.</summary>
     public string LoaderStyle { get; set; } = "classic-light";
@@ -82,6 +88,8 @@ public class Settings
     // --- Extras ---
     /// <summary>Off, Auto (only while its makers say it works) or Always.</summary>
     public string FleasionMode { get; set; } = "Auto";
+    /// <summary>Mimi (with ReShade's own menu) or Official.</summary>
+    public string ShadersVersion { get; set; } = "Mimi";
     /// <summary>Start the ReShade overlay together with Roblox.</summary>
     public bool ShadersEnabled { get; set; } = false;
 
@@ -138,6 +146,9 @@ public class Settings
 
         var d = new Settings();
         s.Theme ??= d.Theme;
+        s.AppColours ??= d.AppColours;
+        if (!(s.AppPictureStrength is >= 0.1 and <= 0.9)) s.AppPictureStrength = d.AppPictureStrength;
+        if (s.AppPicture is not null && Path.GetFileName(s.AppPicture) != s.AppPicture) s.AppPicture = null; // only a name, never a way out of our folder
         s.LoaderStyle ??= d.LoaderStyle;
         s.LoaderTitle ??= d.LoaderTitle;
         s.LoaderIcon ??= d.LoaderIcon;
@@ -145,6 +156,7 @@ public class Settings
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
+        if (s.ShadersVersion is not ("Mimi" or "Official")) s.ShadersVersion = d.ShadersVersion;
         if (s.Priority is not ("Normal" or "AboveNormal" or "High")) s.Priority = d.Priority;
         s.Programs = (s.Programs ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Path)).ToList();
         foreach (var p in s.Programs) p.Arguments ??= "";
@@ -226,6 +238,9 @@ public class State
     public string? AppFolder { get; set; }
     /// <summary>A former place of the program that could not be emptied yet, because it was running from there.</summary>
     public string? OldAppFolder { get; set; }
+    /// <summary>Where the settings window was, as left, top, width and height, and whether it filled the screen.</summary>
+    public double[]? Window { get; set; }
+    public bool WindowFull { get; set; }
     /// <summary>Who opened Roblox links before Blimpstrap did.</summary>
     public Dictionary<string, string> PreviousLinks { get; set; } = new();
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>

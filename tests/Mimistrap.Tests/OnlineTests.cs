@@ -60,6 +60,23 @@ public sealed class OnlineTests : IDisposable
         Assert.NotEqual(File.ReadAllBytes(Path.Combine(folder, "before.png")), File.ReadAllBytes(Path.Combine(folder, "after.png")));
     }
 
+    [Fact]
+    public async Task Official_shaders_install_and_uninstall()
+    {
+        if (!On) return;
+        await Shaders.InstallAsync(_ => { }, official: true);
+        Assert.Equal((true, "Official"), (Shaders.IsInstalled, Shaders.InstalledVersion));
+        Assert.Equal(("Home", "Ctrl+F8"), (Shaders.MenuKey, Shaders.SwitchKey));
+        Shaders.SwitchKey = "End";
+        Assert.Equal("End", Shaders.SwitchKey);
+        Assert.Throws<InvalidOperationException>(() => Shaders.MenuKey = "End");
+        Assert.Throws<InvalidOperationException>(Shaders.OpenMenu); // nothing is running
+        Shaders.Uninstall();
+        Assert.False(Shaders.IsInstalled);
+        Assert.NotEmpty(Shaders.Presets()); // those stay
+        Assert.Equal([Shaders.PresetFolder], Directory.GetFileSystemEntries(Shaders.Folder));
+    }
+
     private static void CopyFolder(string from, string to)
     {
         foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))

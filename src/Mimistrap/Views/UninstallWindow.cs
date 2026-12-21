@@ -29,6 +29,7 @@ public class UninstallWindow : Window
         bar.Margin = new Thickness(0, 18, 0, 0);
         _status.Margin = new Thickness(0, 12, 0, 0);
         Content = new StackPanel { Margin = new Thickness(26, 20, 26, 20), Children = { Ui.Text("Uninstall Blimpstrap?", 22, FontWeights.Bold), text, _all, _status, bar } };
+        Chrome.Attach(this);
         Closing += (_, e) => e.Cancel = _busy;
     }
 

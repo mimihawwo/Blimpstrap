@@ -56,7 +56,7 @@ internal sealed class SkyPilot
     private void Show()
     {
         _rail.Drive(_flight.Left, _flight.Right);
-        (_sky.Away, _sky.Facing, _sky.Power, _sky.Wind) = ((_flight.Place - 0.5) * _width, _flight.Facing, _flight.Power, _flight.Wind);
+        (_sky.Away, _sky.Far, _sky.Heading, _sky.Power, _sky.Wind) = ((_flight.Place - 0.5) * _width, _flight.Far, _flight.Heading, _flight.Power, _flight.Wind);
         _sky.Pose();
     }
 }

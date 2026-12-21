@@ -155,6 +155,16 @@ public class PreviewPicker : Button
         Dispatcher.BeginInvoke(() => (Tiles.Items[Math.Max(0, Tiles.SelectedIndex)] as ListBoxItem)?.Focus(), DispatcherPriority.Input);
     }
 
+    /// <summary>What opens, laid out without opening it. For pictures of it.</summary>
+    public FrameworkElement Laid()
+    {
+        Fill();
+        Card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Card.Arrange(new Rect(Card.DesiredSize));
+        Card.UpdateLayout();
+        return Card;
+    }
+
     public void Close() { _popup.IsOpen = false; Focus(); }
 
     public void Pick(int index)
@@ -217,19 +227,56 @@ public static class Pictures
         return stream is null ? null : BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
     }
 
-    /// <summary>A cursor on a bright and on a dark ground.</summary>
+    /// <summary>The known cursors as drawings, because their real files are only about 20 pixels large.</summary>
+    private static readonly Dictionary<string, (string Path, double Width, double Height, int Fill, int Edge, double Line, bool Shadow)> Drawn = new()
+    {
+        ["now"] = ("M 1,0.9 L 13.2,11.4 Q 14.2,12.6 12.7,12.8 L 8.6,12.9 L 10.8,18.4 Q 11.1,19.9 9.8,20.4 Q 8.5,20.8 7.8,19.4 L 5.6,14.4 L 2.4,17.3 Q 1,18.2 0.9,16.6 L 0.6,1.2 Q 0.6,0.5 1,0.9 Z", 14, 21, 0xFFFFFF, 0x141414, 1.15, true),
+        ["2013"] = ("M 0.5,1.1 L 16.5,15.9 L 16.5,16.5 L 8.4,16.5 L 1.4,23.5 L 0.5,23.5 Z", 17, 24, 0x202020, 0xFFFFFF, 1, false),
+        ["2006"] = ("M 2.2,2.2 L 25.4,9.9 L 17.2,14.4 L 38,30.9 L 30.3,36 L 15.4,16.4 L 8,21.6 Z", 41, 39, 0xFFFFFF, 0x000000, 2.6, false),
+    };
+
+    /// <summary>One of <see cref="Drawn"/>, sharp at every size.</summary>
+    public static ImageSource KnownCursor(string id)
+    {
+        var c = Drawn[id];
+        var shape = Geometry.Parse(c.Path);
+        double scale = 108 / Math.Max(c.Width, c.Height);
+        var pen = new Pen(Look.Solid(c.Edge), c.Line) { LineJoin = c.Shadow ? PenLineJoin.Round : PenLineJoin.Miter };
+        return OnGrounds(c.Width * scale, c.Height * scale, dc =>
+        {
+            dc.PushTransform(new ScaleTransform(scale, scale));
+            if (c.Shadow)
+                for (int i = 1; i <= 12; i++)
+                {
+                    dc.PushTransform(new TranslateTransform(0, 1.1));
+                    dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(9, 0, 0, 0)), i * 0.4) { LineJoin = PenLineJoin.Round }, shape);
+                    dc.Pop();
+                }
+            dc.DrawGeometry(Look.Solid(c.Fill), pen, shape);
+            dc.Pop();
+        });
+    }
+
+    private static ImageSource OnGrounds(double w, double h, Action<DrawingContext> cursor) => Draw(dc =>
+    {
+        dc.DrawRectangle(Look.Solid(0xE9E6EF), null, new Rect(0, 0, Width / 2, Height));
+        dc.DrawRectangle(Look.Solid(0x3A3645), null, new Rect(Width / 2, 0, Width / 2, Height));
+        foreach (var middle in new[] { Width / 4, Width * 3 / 4 })
+        {
+            dc.PushTransform(new TranslateTransform(middle - w / 2, (Height - h) / 2));
+            cursor(dc);
+            dc.Pop();
+        }
+    });
+
+    /// <summary>A cursor file on a bright and on a dark ground.</summary>
     public static ImageSource? Cursor(byte[]? png)
     {
         if (png is null) return null;
         var picture = Trim(BitmapFrame.Create(new MemoryStream(png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad));
         double scale = 108.0 / Math.Max(picture.PixelWidth, picture.PixelHeight);
         double w = picture.PixelWidth * scale, h = picture.PixelHeight * scale;
-        return Draw(dc =>
-        {
-            dc.DrawRectangle(Look.Solid(0xE9E6EF), null, new Rect(0, 0, Width / 2, Height));
-            dc.DrawRectangle(Look.Solid(0x3A3645), null, new Rect(Width / 2, 0, Width / 2, Height));
-            foreach (var middle in new[] { Width / 4, Width * 3 / 4 }) dc.DrawImage(picture, new Rect(middle - w / 2, (Height - h) / 2, w, h));
-        });
+        return OnGrounds(w, h, dc => dc.DrawImage(picture, new Rect(0, 0, w, h)));
     }
 
     /// <summary>Cuts off the empty edges, which are most of a cursor file.</summary>

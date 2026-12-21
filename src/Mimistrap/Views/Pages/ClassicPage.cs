@@ -47,9 +47,9 @@ public class ClassicPage : PresetPage
             [new(null, $"{Own} (oof)")], "OGG sounds (*.ogg)|*.ogg", "old oof ouch reset")
             .Help("Your own sound must be an OGG Vorbis file. Some games play a sound of their own instead.");
         Pick("Mouse cursor", "Pick an old one or your own picture.", ModPresets.Cursor,
-            [new(null, Own, () => Pictures.Cursor(Read(ModPresets.RobloxFile(@"content\textures\Cursors\KeyboardMouse\ArrowFarCursor.png")))),
-             new("2013", "2013 (Angular)", () => Pictures.Cursor(ModPresets.Asset("cursor-2013.png"))),
-             new("2006", "2006 (Cartoony)", () => Pictures.Cursor(ModPresets.Asset("cursor-2006.png")))],
+            [new(null, Own, () => Pictures.KnownCursor("now")),
+             new("2013", "2013 (Angular)", () => Pictures.KnownCursor("2013")),
+             new("2006", "2006 (Cartoony)", () => Pictures.KnownCursor("2006"))],
             "PNG pictures (*.png)|*.png", "mouse pointer arrow old", file => Pictures.Cursor(Read(file)))
             .Help("Your own cursor is a PNG picture. It is resized to 64 x 64 pixels for you. The middle of the picture is the point that clicks.");
         Pick("Avatar editor background", "The old one is the dressing room from before 2020.", ModPresets.AvatarBackground,
@@ -63,7 +63,7 @@ public class ClassicPage : PresetPage
              new("windows10.ttf", "Windows 10", () => EmojiSet("windows10.ttf", 10240, 22000)),
              new("windows8.ttf", "Windows 8", () => EmojiSet("windows8.ttf", 9200, 10240))],
             "Fonts (*.ttf)|*.ttf", "emoticon smiley type", Pictures.Emoji)
-            .Help("The Windows emoji are downloaded once from GitHub when you choose them. After that they have a picture here too. Your own emoji font must be a TTF file.");
+            .Help("The Windows emoji are downloaded once from GitHub when you choose them. Your own emoji font must be a TTF file.");
 
         var menus = EnginePresets.All.Where(p => p.Section == "Classic menus").ToList();
         Section("Old menus");
@@ -105,11 +105,11 @@ public class ClassicPage : PresetPage
 
     private static byte[]? Read(string? file) => File.Exists(file) ? File.ReadAllBytes(file) : null;
 
-    /// <summary>The downloaded font, or before that the one of this Windows if it is the same generation.</summary>
+    /// <summary>A stored picture, the downloaded font, or before that the one of this Windows if it is the same generation.</summary>
     private static ImageSource? EmojiSet(string name, int fromBuild, int toBuild)
     {
         var build = Environment.OSVersion.Version.Build;
-        return Pictures.Emoji(Path.Combine(Paths.PresetFiles, name)) ?? (build >= fromBuild && build < toBuild
+        return Pictures.Embedded("emoji-" + Path.GetFileNameWithoutExtension(name)) ?? Pictures.Emoji(Path.Combine(Paths.PresetFiles, name)) ?? (build >= fromBuild && build < toBuild
             ? Pictures.Emoji(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguiemj.ttf")) : null);
     }
 
@@ -187,7 +187,7 @@ public class ClassicPage : PresetPage
             await Change("Downloading...", async () =>
             {
                 await ModPresets.DownloadEmojiAsync(value);
-                builtIn[at] = new(value, builtIn[at].Label, () => Pictures.Emoji(Path.Combine(Paths.PresetFiles, value))); // now it has a picture
+                if (builtIn[at].Picture is null) builtIn[at] = new(value, builtIn[at].Label, () => Pictures.Emoji(Path.Combine(Paths.PresetFiles, value))); // now it has a picture
                 return value;
             });
         };

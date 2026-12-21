@@ -102,6 +102,7 @@ public class Sky : Grid
     private readonly Airship _airship;
     private readonly TranslateTransform _move = new();
     private readonly RotateTransform _tilt = new();
+    private readonly ScaleTransform _distance = new();
     private TimeSpan _last;
     private double _age, _drift, _turns, _painted;
     private string _palette;
@@ -111,8 +112,10 @@ public class Sky : Grid
     public Grid Blimp { get; }
     /// <summary>Distance from the blimp's normal place, to the right.</summary>
     public double Away { get; set; }
-    /// <summary>1 = nose to the right, -1 = to the left.</summary>
-    public double Facing { get; set; } = 1;
+    /// <summary>0..1: smaller and higher up, for the back of a circle.</summary>
+    public double Far { get; set; }
+    /// <summary>Angle of the nose, seen from above. See <see cref="Airship.Pose"/>.</summary>
+    public double Heading { get; set; }
     /// <summary>0..1: the propeller and the tilt.</summary>
     public double Power { get; set; } = 0.15;
     /// <summary>Speed of the clouds.</summary>
@@ -162,7 +165,7 @@ public class Sky : Grid
         }
         Children.Add(back);
 
-        _airship = new Airship(blimp, _lines) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { _tilt, _move } } };
+        _airship = new Airship(blimp, _lines) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { _tilt, _distance, _move } } };
         Blimp = new Grid { Children = { _airship }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Children.Add(Blimp);
         Paint();
@@ -222,10 +225,11 @@ public class Sky : Grid
     {
         const double lead = 200;
         foreach (var (move, x, speed) in _clouds) move.X = (x + lead + _drift * speed) % (_width + lead + 30) - lead;
-        _airship.Pose(Facing, _turns);
+        _airship.Pose(Heading, _turns);
         _move.X = Away;
-        _move.Y = -_size * 0.035 * Math.Sin(_age * 1.2);
-        _tilt.Angle = 5 * Power * Facing + 1.5 * Math.Sin(_age * 0.85);
+        _move.Y = -_size * (0.035 * Math.Sin(_age * 1.2) + 0.2 * Far);
+        _distance.ScaleX = _distance.ScaleY = 1 - 0.32 * Far;
+        _tilt.Angle = 5 * Power * Math.Cos(Heading) + 1.5 * Math.Sin(_age * 0.85);
     }
 
     private void Paint()
@@ -291,10 +295,13 @@ public static class OpeningScene
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 170, 0, 0),
         };
         sky.Children.Add(name);
-        Grid.SetRowSpan(sky, 9);
-        Grid.SetColumnSpan(sky, 9);
-        Panel.SetZIndex(sky, 100);
-        over.Children.Add(sky);
+        // the scene is made for the normal size and grows when the window fills the screen
+        (sky.Width, sky.Height) = (window.Width, window.Height);
+        var stage = new Viewbox { Child = sky, Stretch = Stretch.UniformToFill };
+        Grid.SetRowSpan(stage, 9);
+        Grid.SetColumnSpan(stage, 9);
+        Panel.SetZIndex(stage, 100);
+        over.Children.Add(stage);
 
         bool leaving = false;
         void Leave()
@@ -304,7 +311,7 @@ public static class OpeningScene
             sky.IsHitTestVisible = false;
             var time = TimeSpan.FromMilliseconds(380);
             var fade = new DoubleAnimation(1, 0, time);
-            fade.Completed += (_, _) => over.Children.Remove(sky);
+            fade.Completed += (_, _) => over.Children.Remove(stage);
             sky.BeginAnimation(UIElement.OpacityProperty, fade);
             fly.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(window.Width * 0.8, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
         }

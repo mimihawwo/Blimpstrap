@@ -22,10 +22,12 @@ public static class Shaders
         "32e13d4d17a65cac67edbc0dab0081cdf3863d5c0e703338b87f98ef015209e3", 0);
 
     /// <summary>Downloads Unishade, ReShade and the effect packs into the tools folder. Also updates them.</summary>
-    public static async Task InstallAsync(Action<string> status, CancellationToken ct = default)
+    /// <param name="official">Unishade as its makers publish it. False = Mimi's version, which opens ReShade's own menu.</param>
+    public static async Task InstallAsync(Action<string> status, bool official = false, CancellationToken ct = default)
     {
         if (IsRunning()) throw new InvalidOperationException("Close Roblox and Unishade first.");
-        var release = Release;
+        status("Looking for the download...");
+        var release = official ? await ToolDownload.LatestAsync(Repo, @"^Unishade-Setup-[\d.]+\.exe$", ct) ?? throw new InvalidOperationException("Unishade's download could not be found.") : Release;
         var setup = Path.Combine(Paths.Tools, "Unishade-Setup.exe");
         await ToolDownload.DownloadAsync(release, setup, p => status($"Downloading... {p:P0}"), ct);
 
@@ -41,11 +43,59 @@ public static class Shaders
         // 2 = installed, but one of the optional effect packs could not be downloaded
         if (p.ExitCode is not (0 or 2) || !IsInstalled) throw new InvalidOperationException($"Setup failed. Details are in {log}");
         // the same program with one change: Home can open ReShade's own menu (tools/unishade)
-        Unpack("Unishade.exe", Exe);
+        if (!official) Unpack("Unishade.exe", Exe);
         // floor reflections for guessed depth, because the usual ones turn its bumps into smears
         Unpack("BlimpFloor.fx", Path.Combine(Folder, "reshade-shaders", "Shaders", "BlimpFloor.fx"));
         Configure();
+        Write("Blimpstrap", "Version", official ? "Official" : "Mimi");
         Logger.Write($"Shaders installed, Unishade {release.Version}, exit {p.ExitCode}");
+    }
+
+    /// <summary>Whose version is installed: "Mimi" or "Official".</summary>
+    public static string InstalledVersion => Read("Blimpstrap", "Version") == "Official" ? "Official" : "Mimi";
+
+    /// <summary>Removes ReShade, Unishade and the effects. The presets stay for the next time.</summary>
+    public static void Uninstall()
+    {
+        if (LaunchController.RunningClients() > 0) throw new InvalidOperationException("Close Roblox first.");
+        Stop();
+        if (!Directory.Exists(Folder)) return;
+        for (int i = 0; IsRunning() && i < 20; i++) Thread.Sleep(100); // its files are in use until it is really gone
+        foreach (var f in Directory.GetFiles(Folder)) File.Delete(f);
+        foreach (var d in Directory.GetDirectories(Folder)) if (!Paths.Same(d, PresetFolder)) Directory.Delete(d, true);
+        Logger.Write("Shaders removed");
+    }
+
+    /// <summary>Keys Unishade accepts here. They work while Roblox is in front.</summary>
+    public static readonly string[] Keys = ["Home", "End", "Insert", "Delete", "PageUp", "PageDown", "Pause", "ScrollLock", "F2", "F4", "F6", "F7", "F8", "F9", "F10", "Ctrl+F8", "Ctrl+Home"];
+    public static string MenuKey { get => Key("ToggleKey", "Home"); set => SetKey("ToggleKey", value); }
+    public static string SwitchKey { get => Key("OverlayToggleKey", "Ctrl+F8"); set => SetKey("OverlayToggleKey", value); }
+    private static string Key(string name, string normal) => Read("Input", name) is { Length: > 0 } key ? key : normal;
+
+    private static void SetKey(string name, string key)
+    {
+        if (key == (name == "ToggleKey" ? SwitchKey : MenuKey)) throw new InvalidOperationException($"{key} already does the other thing. Pick another key.");
+        Write("Input", name, key);
+        // Unishade gives F7 to comparing. The same key twice would turn one of them off
+        if (key == "F7") Write("Input", "CompareKey", "");
+    }
+
+    /// <summary>Opens the shader menu over the game, like the key does.</summary>
+    public static void OpenMenu() => Press(1);
+    /// <summary>Turns the effects of the running game off or on, like the key does.</summary>
+    public static void Switch() => Press(2);
+
+    private static void Press(int shortcut)
+    {
+        var overlay = FindWindow("RobloxShadeHost", null);
+        GetWindowThreadProcessId(overlay, out var pid);
+        var running = Running();
+        bool ours = running.Any(p => p.Id == pid);
+        foreach (var p in running) p.Dispose();
+        if (overlay == 0 || !ours) throw new InvalidOperationException("The shaders aren't running. Start Roblox first.");
+        if (LaunchController.RunningClients() == 0) throw new InvalidOperationException("Start Roblox first. The shaders are drawn over its window.");
+        AllowSetForegroundWindow(pid); // the menu wants to come to the front
+        PostMessage(overlay, 0x0312 /* WM_HOTKEY */, shortcut, 0);
     }
 
     /// <summary>Only fills in what is missing, so choices made in the shader menu stay.</summary>
@@ -236,6 +286,9 @@ public static class Shaders
         if (!WritePrivateProfileString(section, key, value, Ini)) throw new IOException("The shader settings could not be saved.");
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string type, string? title);
+    [DllImport("user32.dll")] private static extern bool PostMessage(nint h, uint msg, nint w, nint l);
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int pid);
     private delegate bool EnumProc(nint hwnd, nint param);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc proc, nint param);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out int pid);

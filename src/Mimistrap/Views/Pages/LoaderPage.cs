@@ -12,13 +12,17 @@ public class LoaderPage : SettingsPage
     public override string Glyph => "\uE790";
 
     private readonly StackPanel _byScene, _byStyle;
+    private readonly PreviewPicker _colours = new("Colours");
     private readonly SettingRow _colors, _time, _title, _spin, _icon;
 
     public LoaderPage(Settings settings) : base(settings, "How Blimpstrap and its launch window look.")
     {
         Section("Blimpstrap");
         Choice("Theme", "", new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") },
-            () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); }, "dark mode light");
+            () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); ShowColours(); }, "dark mode light");
+        _colours.Chosen += v => { Settings.AppColours = v!; Ui.ApplyTheme(Settings.Theme, v); ShowColours(); };
+        Row("Colours", "", _colours, "theme background accent " + string.Join(' ', AppColours.All.Select(c => c.Name)));
+        PictureRow();
         Toggle("Opening scene", "The blimp flies in when this window opens.", () => Settings.OpeningScene, v => { Settings.OpeningScene = v; Arrange(); }, "splash loading screen animation intro")
             .Help("A click or any key skips it.");
         _byScene = Add(new StackPanel());
@@ -47,6 +51,43 @@ public class LoaderPage : SettingsPage
         Arrange();
     }
 
+    private void ShowColours() => _colours.Show(AppColours.All.Select(c => new PreviewChoice(c.Id, c.Name, () => c.Picture(Look.Dark))).ToList(), AppColours.Get(Settings.AppColours).Id);
+
+    public override void OnShown() { base.OnShown(); ShowColours(); }
+
+    /// <summary>A picture behind the settings, and how strong it is.</summary>
+    private void PictureRow()
+    {
+        (SettingRow strength, Button remove) = (null!, null!);
+        remove = Ui.Button("Remove", () => { Settings.AppPicture = null; Changed(); });
+        void Changed()
+        {
+            strength.Shown = Settings.AppPicture is not null;
+            remove.IsEnabled = Settings.AppPicture is not null;
+            (System.Windows.Window.GetWindow(this) as MainWindow)?.ShowPicture();
+        }
+        Row("Background picture", "Your own picture behind these pages.", Ui.Across(Ui.Button("Choose picture", () =>
+        {
+            var dlg = new OpenFileDialog { Title = "Choose a background", Filter = "Pictures (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp" };
+            if (dlg.ShowDialog() == true) Ui.Try(() => { Settings.AppPicture = AddPicture(dlg.FileName); Changed(); });
+        }), remove), "wallpaper image custom theme");
+        strength = Slide("Picture strength", "", 0.1, 0.9, 0.05, () => Settings.AppPictureStrength, v => { Settings.AppPictureStrength = Math.Round(v, 2); (System.Windows.Window.GetWindow(this) as MainWindow)?.ShowPicture(); }, v => $"{v:P0}", "opacity transparency background");
+        strength.Shown = Settings.AppPicture is not null;
+        remove.IsEnabled = Settings.AppPicture is not null;
+    }
+
+    /// <summary>Keeps a copy, so the background stays when the original is moved. Throws when it is not a picture.</summary>
+    public static string AddPicture(string file)
+    {
+        using (var check = File.OpenRead(file))
+            try { _ = System.Windows.Media.Imaging.BitmapDecoder.Create(check, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation, System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0].PixelWidth; }
+            catch (Exception ex) when (ex is NotSupportedException or FileFormatException) { throw new InvalidDataException("This is not a picture that can be used."); }
+        Directory.CreateDirectory(Paths.Base);
+        var name = $"Background.{DateTime.Now:yyyyMMddHHmmss}{Path.GetExtension(file)}";
+        File.Copy(file, Path.Combine(Paths.Base, name), true);
+        return name;
+    }
+
     /// <summary>Shows only what the chosen style uses. The sky rows are next to the thing that uses them; hidden settings keep their value.</summary>
     private void Arrange()
     {
@@ -62,7 +103,7 @@ public class LoaderPage : SettingsPage
         _time.Shown = sky || Settings.OpeningScene;
         _colors.Shown = _time.Shown && !Settings.SkyFollowsTime;
         _colors.Description = !sky ? "For the opening scene." : Settings.OpeningScene ? "Also for the opening scene." : "";
-        _icon.Description = sky ? "In the taskbar." : "Also used in the taskbar.";
+        _icon.Shown = !sky; // the blimp is the picture there
         _title.Shown = style.Shows(LoaderParts.Title);
         _spin.Shown = style.Shows(LoaderParts.BigLogo);
     }

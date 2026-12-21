@@ -13,57 +13,54 @@ public class SkyTests060
     [Theory]
     [InlineData(1 / 30.0)]
     [InlineData(1 / 60.0)]
-    [InlineData(1 / 144.0)]
-    public void Endless_blimp_stays_above_the_white_part(double frame)
+    [InlineData(1 / 240.0)]
+    public void Without_progress_the_blimp_circles_and_the_bar_only_goes_right(double frame)
     {
         var f = new SkyFlight();
-        double low = 1, high = 0;
-        for (double t = 0; t < 60; t += frame)
+        double low = 1, high = 0, far = 0;
+        for (double t = 0; t < 20; t += frame)
         {
+            double left = f.Left;
             f.Step(frame);
-            Assert.Equal((f.Left + f.Right) / 2, f.Place, 9);
+            Assert.True(f.Left > left || f.Left < 0, "the bar went back"); // it starts again where nobody sees it
             Assert.Equal(SkyFlight.Segment, f.Right - f.Left, 9);
-            Assert.InRange(f.Left, -1e-9, 1);
-            Assert.InRange(f.Right, 0, 1 + 1e-9);
-            (low, high) = (Math.Min(low, f.Place), Math.Max(high, f.Place));
+            (low, high, far) = (Math.Min(low, f.Place), Math.Max(high, f.Place), Math.Max(far, f.Far));
         }
-        Assert.Equal(SkyFlight.Segment / 2, low, 2); // it really reaches both ends
+        Assert.Equal(SkyFlight.Segment / 2, low, 2);
         Assert.Equal(1 - SkyFlight.Segment / 2, high, 2);
+        Assert.Equal(1, far, 2);
     }
 
-    [Fact]
-    public void Blimp_faces_the_way_it_flies()
+    /// <summary>A launch with everything in it: checking, installing in jumps, a second download, a short gap, and waiting for Roblox.</summary>
+    private static double? Launch(double t) => t switch { < 4.3 => null, < 9 => (t - 4.3) / 10, < 9.2 => null, < 11 => 0.47, < 12 => 0.44, < 15 => 0.9, < 19 => 0.05, < 23 => null, < 26 => 0.3, < 31 => 1, _ => null };
+
+    [Theory]
+    [InlineData(1 / 30.0)]
+    [InlineData(1 / 60.0)]
+    [InlineData(1 / 240.0)]
+    public void Blimp_never_jumps_and_never_flies_backwards(double frame)
     {
         var f = new SkyFlight();
-        for (int i = 0; i < 1200; i++)
+        for (double t = 0; t < 45; t += frame)
         {
-            double before = f.Place;
-            f.Step(Frame);
-            double speed = (f.Place - before) / Frame;
-            if (Math.Abs(speed) > 0.33) Assert.Equal(Math.Sign(speed), f.Facing, 3);
+            f.Progress = Launch(t);
+            var (place, far, heading, right) = (f.Place, f.Far, f.Heading, f.Right);
+            f.Step(frame);
+            double speed = (f.Place - place) / frame;
+            Assert.InRange(Math.Abs(speed), 0, 2.2);
+            Assert.InRange(Math.Abs(f.Far - far) / frame, 0, 3);
+            double turned = Math.Abs(Math.IEEERemainder(f.Heading - heading, 2 * Math.PI)) / frame;
+            Assert.True(turned < 6, $"turned {turned} at {t}");
+            if (Math.Abs(speed) > 0.12) Assert.True(Math.Sign(speed) == Math.Sign(Math.Cos(f.Heading)), $"backwards at {t}: {speed}, {f.Heading}");
+            Assert.True(f.Right >= right - 1e-9 || f.Left <= 0, "the bar went back");
         }
     }
 
     [Fact]
     public void Blimp_turns_like_a_round_body()
     {
-        Assert.Equal((0, Math.PI), (Airship.Angle(1), Airship.Angle(-1)));
-        Assert.Equal(82, Airship.HalfWidth(Airship.Angle(0)), 6); // its round front, not a thin line
-        for (double f = -1; f <= 1; f += 0.01) Assert.InRange(Airship.HalfWidth(Airship.Angle(f)), 82 - 1e-9, 172 + 1e-9);
-    }
-
-    [Fact]
-    public void Switching_never_jumps()
-    {
-        var f = new SkyFlight();
-        double Now(int i) => i * Frame;
-        for (int i = 0; i < 3000; i++)
-        {
-            f.Progress = Now(i) switch { < 4.3 => null, < 9 => (Now(i) - 4.3) / 10, < 11 => 0.47, < 14.7 => null, < 15 => 0.9, < 15.2 => null, < 20 => 0.2, _ => 0.6 };
-            var (place, left, right) = (f.Place, f.Left, f.Right);
-            f.Step(Frame);
-            foreach (var (a, b) in new[] { (place, f.Place), (left, f.Left), (right, f.Right) }) Assert.InRange(Math.Abs(a - b), 0, 0.04);
-        }
+        Assert.Equal(82, Airship.HalfWidth(Math.PI / 2), 6); // its round front, not a thin line
+        for (double a = -Math.PI; a <= Math.PI; a += 0.01) Assert.InRange(Airship.HalfWidth(a), 82 - 1e-9, 172 + 1e-9);
     }
 
     [Fact]
@@ -81,21 +78,26 @@ public class SkyTests060
         Assert.True(fast.Power > slow.Power * 1.5 && fast.Wind > slow.Wind);
         Assert.InRange(stalled.Power, 0, 0.01);
         Assert.Equal(0.8, stalled.Right, 2);
-        Assert.Equal(0, stalled.Left);
+        Assert.Equal((0, 0), (stalled.Left, stalled.Heading));
         Assert.Equal(SkyFlight.Segment / 2 + 0.8 * (1 - SkyFlight.Segment), stalled.Place, 2);
     }
 
     [Fact]
-    public void Blimp_leaves_at_the_end_and_comes_back_to_the_bar()
+    public void A_full_bar_stays_full_while_the_blimp_circles()
     {
         var f = new SkyFlight { Progress = 0.9 };
         f.Settle();
         f.Progress = 1;
         for (int i = 0; i < 180; i++) f.Step(Frame);
-        Assert.True(f.Place > 1.5);
         f.Progress = null;
-        for (int i = 0; i < 400; i++) f.Step(Frame);
-        Assert.Equal((f.Left + f.Right) / 2, f.Place, 9);
+        double low = 1, high = 0;
+        for (int i = 0; i < 600; i++)
+        {
+            f.Step(Frame);
+            Assert.Equal((0, 1), (f.Left, Math.Round(f.Right, 2)));
+            (low, high) = (Math.Min(low, f.Place), Math.Max(high, f.Place));
+        }
+        Assert.True(low < 0.16 && high > 0.84);
     }
 
     [Fact]

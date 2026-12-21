@@ -25,6 +25,8 @@ public static class Screenshots
         FlagImport.Read("""{"DFIntDebugFRMQualityLevelOverride":"21","FFlagPlayerListReskin4":"False","FFlagExampleAddedByHand":"1"}""", sample.FastFlags).ApplyTo(sample.FastFlags);
         var main = new MainWindow(sample, null) { ShowActivated = false };
         Away(main).Show();
+        await Settle(300);
+        File.WriteAllText(Path.Combine(folder, "frame.txt"), Chrome.Report(main));
         foreach (var name in main.PageNames)
         {
             main.GoToPage(name);
@@ -32,11 +34,14 @@ public static class Screenshots
             Save((FrameworkElement)main.Content, Path.Combine(folder, $"page-{name}.png"), theme);
             // the whole page, also what is below the fold
             if (main.CurrentBody is { } body) Save(body, Path.Combine(folder, $"full-{name}.png"), theme);
+            foreach (var row in main.RowsOf(name))
+                if (row.Control is Pages.PreviewPicker picker && (row.Title is "Colours" or "Mouse cursor" or "Emoji")) Save(picker.Laid(), Path.Combine(folder, $"pick-{row.Title}.png"), theme);
         }
         var terms = TermsWindow.Sample();
         Away(terms).Show();
         await Settle(400);
         Save((FrameworkElement)terms.Content, Path.Combine(folder, "terms.png"), theme);
+        File.AppendAllText(Path.Combine(folder, "frame.txt"), Chrome.Report(terms));
         terms.Hide();
         var uninstall = new UninstallWindow { ShowActivated = false };
         Away(uninstall).Show();
@@ -56,7 +61,7 @@ public static class Screenshots
         for (int i = 0; i < 9; i++)
         {
             var ship = new Airship(240, Look.Solid(0xD63A86));
-            ship.Pose(1 - i / 4.0, 0.03);
+            ship.Pose(i * Math.PI / 4, 0.03);
             System.Windows.Controls.Canvas.SetLeft(ship, 30 + i * 300);
             System.Windows.Controls.Canvas.SetTop(ship, 40);
             turning.Children.Add(ship);
@@ -66,6 +71,30 @@ public static class Screenshots
         await Settle(300);
         Save(turning, Path.Combine(folder, "turning.png"), "Dark");
         stage.Hide();
+        // the blimp's way without progress, one picture for each eighth of its circle
+        var loop = new System.Windows.Controls.Canvas { Width = 640 * 4, Height = 360 * 2 };
+        for (int i = 0; i < 8; i++)
+        {
+            var sky = new Sky(640, 360, "dusk", 210);
+            sky.Blimp.Margin = new Thickness(0, 0, 0, 70);
+            var flight = new SkyFlight();
+            for (int step = 0; step < i * SkyFlight.Period / 8 * 100; step++) flight.Step(0.01);
+            (sky.Away, sky.Far, sky.Heading, sky.Power) = ((flight.Place - 0.5) * 520, flight.Far, flight.Heading, flight.Power);
+            (sky.Width, sky.Height) = (640, 360);
+            sky.Pose();
+            var bar = new System.Windows.Shapes.Rectangle { Width = Math.Max(0, Math.Min(1, flight.Right) - Math.Max(0, flight.Left)) * 520, Height = 8, Fill = Brushes.White };
+            System.Windows.Controls.Canvas.SetLeft(sky, i % 4 * 640);
+            System.Windows.Controls.Canvas.SetTop(sky, i / 4 * 360);
+            System.Windows.Controls.Canvas.SetLeft(bar, i % 4 * 640 + 60 + Math.Max(0, flight.Left) * 520);
+            System.Windows.Controls.Canvas.SetTop(bar, i / 4 * 360 + 292);
+            loop.Children.Add(sky);
+            loop.Children.Add(bar);
+        }
+        var round = Away(new Window { Content = loop, SizeToContent = SizeToContent.WidthAndHeight });
+        round.Show();
+        await Settle(300);
+        Save(loop, Path.Combine(folder, "circle.png"), "Dark");
+        round.Hide();
         foreach (var style in LoaderCatalog.All)
         {
             var w = style.Create(LoaderOptions.From(new Settings { LoaderShowBuild = true }));

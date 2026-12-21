@@ -44,21 +44,14 @@ public sealed class Airship : FrameworkElement
         return b;
     }
 
-    /// <summary>The angle for a direction: 0 = nose to the right, half a turn = to the left, and the nose points at the viewer in between.</summary>
-    public static double Angle(double facing)
-    {
-        double t = Math.Acos(Math.Clamp(facing, -1, 1)) / Math.PI;
-        return Math.PI * t * t * (3 - 2 * t);
-    }
-
     /// <summary>Half the width of the hull at an angle. It is never narrower than its round front.</summary>
     public static double HalfWidth(double angle) => Math.Sqrt(Math.Pow(Long * Math.Cos(angle), 2) + Math.Pow(Round * Math.Sin(angle), 2));
 
-    /// <param name="facing">1 = nose to the right, -1 = to the left.</param>
+    /// <param name="angle">Seen from above: 0 = nose to the right, a quarter turn = to the viewer, half a turn = to the left, three quarters = away.</param>
     /// <param name="turns">How often the propeller has turned.</param>
-    public void Pose(double facing, double turns)
+    public void Pose(double angle, double turns)
     {
-        double angle = Angle(facing), cos = Math.Cos(angle), sin = Math.Sin(angle);
+        double cos = Math.Cos(angle), sin = Math.Sin(angle), front = Math.Abs(sin); // front: how much of the round end shows
         Point At(double x, double y, double z) => new((x - Middle) * cos - z * sin, y);
         bool Seen(double x, double z) => x / (Long * Long) * sin + z / (Round * Round) * cos > -1e-9;
         static double Radius(double x) => Round * Math.Sqrt(Math.Max(0, 1 - x * x / (Long * Long)));
@@ -66,17 +59,7 @@ public sealed class Airship : FrameworkElement
         using var dc = _drawing.RenderOpen();
         dc.PushTransform(new MatrixTransform(_scale, 0, 0, _scale, Width / 2, -Top * _scale));
 
-        // the tail is behind the hull, because the nose is what comes round to the front
-        double spin = turns * 2 * Math.PI;
-        const double tail = -186, blade = 37;
-        var tip = new Vector(blade * Math.Sin(spin) * -sin, blade * Math.Cos(spin));
-        var hub = At(tail, 0, 0);
-        dc.DrawLine(_line, hub, At(-Long + 6, 0, 0));
-        dc.DrawLine(_blade, hub + tip, hub - tip);
-        dc.DrawEllipse(Skin, null, hub, 8.5, 8.5);
-        foreach (int side in new[] { -1, 1 })
-            dc.DrawGeometry(Skin, _skin, Shape(true, At(-134, side * 43, 0), At(-170, side * 87, 0), At(-116, side * 87, 0), At(-66, side * 43, 0)));
-
+        if (sin >= 0) Tail(); // behind the hull while the nose comes round to the front
         foreach (double x in new[] { -24.0, 36 }) dc.DrawLine(_strut, At(x, 60, 0), At(x, 101, 0));
         dc.DrawEllipse(Hull, null, At(0, 0, 0), HalfWidth(angle), Round);
 
@@ -84,25 +67,39 @@ public sealed class Airship : FrameworkElement
         foreach (int side in new[] { -1, 1 })
             Trace(dc, Enumerable.Range(0, 13).Select(i => -170 + i * 76 / 12.0).Select(x => (x, 0.0, side * Radius(x))));
         // the stripes: a bow on each side, which closes to a ring while the front comes round
-        double reach = Math.PI / 180 * (50 + 40 * Smooth(sin));
+        double reach = Math.PI / 180 * (50 + 40 * Smooth(front));
         foreach (var (at, bow) in new[] { (-54.0, 15.0), (60.0, 15.0) })
             foreach (int side in new[] { -1, 1 })
                 Trace(dc, Enumerable.Range(-12, 25).Select(i =>
                 {
                     double a = reach * i / 12, r = Radius(at) - 2;
-                    double x = at + bow * (1 - Math.Pow(a / (Math.PI / 180 * 50), 2)) * (1 - Smooth(sin));
+                    double x = at + bow * (1 - Math.Pow(a / (Math.PI / 180 * 50), 2)) * (1 - Smooth(front));
                     return (x, r * Math.Sin(a), side * r * Math.Cos(a));
                 }));
 
         // the cabin is a box, so from the front it is as wide as it is deep
-        double half = 50 * Math.Abs(cos) + 24 * sin;
+        double half = 50 * Math.Abs(cos) + 24 * front;
         dc.DrawRoundedRectangle(Skin, null, new Rect(At(6, 0, 0).X - half, 97, half * 2, 38), 16, 16);
         int near = cos >= 0 ? 1 : -1;
         if (Math.Abs(cos) > 0.12)
             foreach (double x in new[] { -22.0, 6, 34 }) dc.DrawEllipse(_lines, null, At(x, 116, near * 24), 7 * Math.Abs(cos), 7);
-        if (sin > 0.12)
-            foreach (double z in new[] { -11.0, 11 }) dc.DrawEllipse(_lines, null, At(56, 116, z), 7 * sin, 7);
+        if (front > 0.12)
+            foreach (double z in new[] { -11.0, 11 }) dc.DrawEllipse(_lines, null, At(sin > 0 ? 56 : -44, 116, z), 7 * front, 7);
+        if (sin < 0) Tail();
         dc.Pop();
+
+        void Tail()
+        {
+            double spin = turns * 2 * Math.PI;
+            const double tail = -186, blade = 37;
+            var tip = new Vector(blade * Math.Sin(spin) * -sin, blade * Math.Cos(spin));
+            var hub = At(tail, 0, 0);
+            dc.DrawLine(_line, hub, At(-Long + 6, 0, 0));
+            dc.DrawLine(_blade, hub + tip, hub - tip);
+            dc.DrawEllipse(Skin, null, hub, 8.5, 8.5);
+            foreach (int side in new[] { -1, 1 })
+                dc.DrawGeometry(Skin, _skin, Shape(true, At(-134, side * 43, 0), At(-170, side * 87, 0), At(-116, side * 87, 0), At(-66, side * 43, 0)));
+        }
 
         // draws the parts of a line on the hull that are on the near side
         void Trace(DrawingContext to, IEnumerable<(double X, double Y, double Z)> points)

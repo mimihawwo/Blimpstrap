@@ -14,23 +14,15 @@ public class AboutPage : SettingsPage
     {
         Add(new SkyBanner("Blimpstrap", $"Roblox, set up your way.  Version {typeof(App).Assembly.GetName().Version!.ToString(3)}", () => settings.SkyPalette));
 
-        Section("New in this version");
-        foreach (var (glyph, title, text) in new[]
-        {
-            ("\uE8FD", "Bloxstrap's categories", "Integrations, Bootstrapper, Mods, Fast Flags, Appearance and Shortcuts, in the order you know."),
-            ("\uE8B9", "Pictures before you pick", "See old menus, cursors, emoji and skies under Mods before you use them."),
-            ("\uE7C1", "New Fast Flag Editor", "Works like Bloxstrap's. Graphics quality is a slider up to 21."),
-            ("\uE790", "A sky that knows the time", "The blimp flies along with the loading bar, from sunrise to night. Turn it on under Appearance."),
-            ("\uE8F2", "Customizing Blimpstrap", "Discord can show it while this window is open."),
-        })
-        {
-            var badge = Ui.Glyph(glyph, 20);
-            badge.Margin = new Thickness(2, 0, 18, 0);
-            DockPanel.SetDock(badge, Dock.Left);
-            var card = new Border { Child = new DockPanel { Children = { badge, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(title, 14, FontWeights.SemiBold), Ui.Muted(text) } } } } };
-            card.SetResourceReference(StyleProperty, "Card");
-            Add(card);
-        }
+        Section("Made by");
+        var face = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Child = new TextBlock { Text = "M", FontSize = 19, FontWeight = FontWeights.Bold, Foreground = System.Windows.Media.Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+        face.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+        face.Margin = new Thickness(0, 0, 14, 0);
+        DockPanel.SetDock(face, Dock.Left);
+        var mimi = new Border { Child = new DockPanel { Children = { face, new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text("Mimi", 15, FontWeights.SemiBold), Ui.Muted("Creator of Blimpstrap") } } } } };
+        mimi.SetResourceReference(StyleProperty, "Card");
+        Add(mimi);
+        Link("Changelog", "What is new in each version.", "Changelog", "new version update news history");
 
         Section("Thanks to", "Blimpstrap uses work from these projects.");
         void Credit(string name, string what, string url) => Row(name, what, Ui.Button("Open", () => Ui.Open(url)), "credits licence license");

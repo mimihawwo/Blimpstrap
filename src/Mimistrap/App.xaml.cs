@@ -21,7 +21,8 @@ public partial class App : Application
 
         var settings = Settings.Load();
         Installation.Locate();
-        Ui.ApplyTheme(settings.Theme);
+        FocusOutline.Use();
+        Ui.ApplyTheme(settings.Theme, settings.AppColours);
         History.Load(); // also deletes games older than five days
 
         var arg = e.Args.FirstOrDefault();

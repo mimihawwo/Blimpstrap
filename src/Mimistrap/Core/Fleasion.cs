@@ -15,6 +15,8 @@ public record FleasionStatus(ToolRelease? Latest, bool? Works, string Notice);
 public static class Fleasion
 {
     public const string Repo = "fleasion/Fleasion";
+    /// <summary>GitHub project with Mimi's own builds. Empty = there is none yet, so the user picks the file.</summary>
+    public const string MimiRepo = "";
     public static string Exe => Path.Combine(Paths.Tools, "Fleasion", "Fleasion.exe");
     private static string VersionFile => Path.Combine(Paths.Tools, "Fleasion", "version.txt");
     /// <summary>Fleasion's own settings. Settable so tests never touch the real file.</summary>
@@ -56,6 +58,15 @@ public static class Fleasion
         await ToolDownload.DownloadAsync(release, Exe, p => status($"Downloading Fleasion {release.Version}... {p:P0}"), ct);
         File.WriteAllText(VersionFile, release.Version);
         Logger.Write($"Fleasion {release.Version} installed");
+    }
+
+    /// <summary>Removes the program. Its own settings stay for the next time.</summary>
+    public static void Uninstall()
+    {
+        // it takes its changes to Windows back when it closes normally, so it must not be killed
+        if (Running()) throw new InvalidOperationException("Close Fleasion first: right-click its icon next to the clock and pick Exit.");
+        if (Directory.Exists(Path.GetDirectoryName(Exe))) Directory.Delete(Path.GetDirectoryName(Exe)!, true);
+        Logger.Write("Fleasion removed");
     }
 
     /// <summary>Uses a Fleasion.exe the user already has, for example a test version from its makers.</summary>

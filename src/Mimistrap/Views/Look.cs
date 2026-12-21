@@ -15,10 +15,13 @@ public static class Look
 
     private static bool _listening;
     private static string _theme = "System";
+    private static AppColours _colours = AppColours.All[0];
+    /// <summary>The app is dark right now, chosen here or by Windows.</summary>
+    public static bool Dark => _theme == "Dark" || _theme != "Light" && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
-    public static void Apply(string theme)
+    public static void Apply(string theme, string colours)
     {
-        _theme = theme;
+        (_theme, _colours) = (theme, AppColours.Get(colours));
         if (!_listening)
         {
             _listening = true;
@@ -32,13 +35,15 @@ public static class Look
         "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed",
         "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed", "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed",
         "ComboBoxItemPillFillBrush", "TextControlFocusedBorderBrush", "DataGridRowSelectedBackgroundThemeBrush", "DataGridRowSelectedForegroundThemeBrush" };
-    private static readonly int[] AccentColours = { 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xD63A86, 0x7A2A5E, 0xFFFFFF };
+    /// <summary>For each of those: 0 to 2 = the accent, normal, pointed at and pressed. 3 = white, 4 = a softer white, 5 = the selected page.</summary>
+    private static readonly int[] AccentColours = { 0, 1, 2, 3, 4, 0, 1, 2, 3, 3, 4, 0, 1, 2, 0, 1, 2, 0, 0, 5, 3 };
 
-    /// <summary>Blimpstrap's own accent. A window with its own theme needs it too, because that theme comes with the blue one.</summary>
-    public static void Pink(ResourceDictionary r)
+    /// <summary>The chosen accent. A window with its own theme needs it too, because that theme comes with the blue one.</summary>
+    public static void Tint(ResourceDictionary r)
     {
         if (SystemParameters.HighContrast) return;
-        foreach (var (key, rgb) in Accent.Zip(AccentColours)) r[key] = Solid(rgb);
+        foreach (var (key, which) in Accent.Zip(AccentColours))
+            r[key] = Solid(which switch { < 3 => _colours.Accent[which], 3 => 0xFFFFFF, 4 => 0xF3E6EE, _ => _colours.Chosen[0] });
     }
 
     private static void Colour()
@@ -54,17 +59,19 @@ public static class Look
             r["NavHoverBrush"] = Brushes.Transparent;
             return;
         }
-        var dark = _theme == "Dark" || _theme != "Light" && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
-        Pink(r);
-        r["ComboBoxDropDownBackground"] = Solid(dark ? 0x241A3A : 0xFFFBFD);
-        r["SkyBrush"] = dark ? Fade(90, 0x120D22, 0x1C1233, 0x2A1538) : Fade(90, 0xFFF8FC, 0xF8F0FB, 0xF1E6F8);
-        r["NavSelectedBrush"] = dark ? Fade(0, 0x7A2A5E, 0x46234F) : Fade(0, 0xF6BEDA, 0xF3DDF0);
-        r["NavSelectedTextBrush"] = Solid(dark ? 0xFFFFFF : 0x4A1035);
-        r["NavHoverBrush"] = new SolidColorBrush(dark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(28, 160, 40, 110));
+        bool dark = Dark;
+        var accent = Rgb(_colours.Accent[0]);
+        Tint(r);
+        r["ComboBoxDropDownBackground"] = new SolidColorBrush(dark ? Mix(Rgb(_colours.Dark[1]), Colors.White, 0.05) : Rgb(_colours.Light[0]));
+        r["SkyBrush"] = Fade(90, dark ? _colours.Dark : _colours.Light);
+        r["NavSelectedBrush"] = dark ? Fade(0, _colours.Chosen) : new LinearGradientBrush(Mix(Rgb(_colours.Light[1]), accent, 0.28), Mix(Rgb(_colours.Light[1]), accent, 0.1), 0);
+        r["NavSelectedTextBrush"] = new SolidColorBrush(dark ? Colors.White : Mix(accent, Colors.Black, 0.62));
+        r["NavHoverBrush"] = new SolidColorBrush(dark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(28, accent.R, accent.G, accent.B));
     }
 
     public static SolidColorBrush Solid(int rgb) => new(Rgb(rgb));
     private static Color Rgb(int rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    private static Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
     public static LinearGradientBrush Fade(double angle, params int[] rgb)
     {
         var stops = new GradientStopCollection(rgb.Select((c, i) => new GradientStop(Rgb(c), i / (double)Math.Max(1, rgb.Length - 1))));

@@ -10,7 +10,8 @@ public class FleasionPage : SettingsPage
     public override string Glyph => "\uE8AB";
 
     private readonly SettingRow _status, _installed, _use;
-    private readonly Button _install, _open;
+    private readonly Button _install, _open, _remove;
+    private readonly ComboBox _version;
     private FleasionStatus? _now;
     private bool _busy;
 
@@ -20,9 +21,12 @@ public class FleasionPage : SettingsPage
         _status = Row("Does it work today?", "Checking...", Ui.Button("Check again", () => _ = CheckAsync()), "broken patched error 529");
         _install = Ui.Button("Install", () => _ = InstallAsync());
         _open = Ui.Button("Open", () => Ui.Try(Fleasion.Open));
-        _installed = Row("Fleasion", "", Ui.Across(_install, _open), "download update version replacer dashboard");
-        Row("Use a file you have", "For a test version from Fleasion's makers.", Ui.Button("Choose file", UseOwn), "beta own exe test build")
-            .Help("Blimpstrap copies the file, always starts it with Roblox and doesn't update it. \"Go back\" above switches to the normal version again.");
+        _remove = Ui.Button("Uninstall", Remove);
+        _version = new ComboBox { MinWidth = 190, ItemsSource = new[] { "Official", "Mimi's version" }, SelectedIndex = Fleasion.IsOwnFile ? 1 : 0 };
+        _version.SelectionChanged += (_, _) => Refresh();
+        Row("Version", "", _version, "official mimi own beta test build source")
+            .Help("Official: the newest finished version from its makers, updated by itself. Mimi's version: a Fleasion.exe you pick yourself, for example a test version. It always starts with Roblox and is not updated.");
+        _installed = Row("Fleasion", "", Ui.Across(_install, _open, _remove), "download update version replacer dashboard remove delete uninstall own exe");
 
         Section("Starting with Roblox");
         _use = Choice("Use Fleasion", "\"When it works\" checks its official page at each launch. It installs, updates and starts Fleasion by itself, and leaves it out while it is broken.",
@@ -45,19 +49,36 @@ public class FleasionPage : SettingsPage
     {
         ((ComboBox)_use.Control!).SelectedIndex = Settings.FleasionMode switch { "Auto" => 0, "Always" => 1, _ => 2 }; // the Mods page can change it too
         var version = Fleasion.InstalledVersion;
-        var newer = _now?.Latest is { } l && l.Version != version;
-        if (Fleasion.IsOwnFile)
+        bool newer = _now?.Latest is { } l && l.Version != version, installed = Fleasion.IsInstalled, own = Fleasion.IsOwnFile;
+        _version.IsEnabled = !_busy;
+        _remove.Visibility = installed ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        _remove.IsEnabled = _open.IsEnabled = installed && !_busy;
+        if (Mimis)
         {
-            _installed.Description = "You are using your own file.";
-            _install.Content = "Go back";
+            _installed.Description = own ? "Mimi's version is installed." : (installed ? $"The official {version} is installed. " : "") + "Mimi's version is not online yet, so pick the file yourself.";
+            _install.Content = own ? "Change file" : "Choose file";
+            _install.IsEnabled = !_busy;
+            return;
+        }
+        if (own)
+        {
+            _installed.Description = "Mimi's version is installed. Press Change to go back to the official one.";
+            _install.Content = "Change";
             _install.IsEnabled = !_busy && newer;
-            _open.IsEnabled = !_busy;
             return;
         }
         _installed.Description = !Fleasion.IsInstalled ? _now is { Latest: null } ? "Not installed. GitHub is busy, so the download can't be found right now. Try again later." : "Not installed." : newer ? $"Installed: {version}. {_now!.Latest!.Version} is available." : $"Installed: {version}.";
         _install.Content = Fleasion.IsInstalled ? "Update" : "Install";
         _install.IsEnabled = !_busy && newer;
-        _open.IsEnabled = !_busy && Fleasion.IsInstalled;
+    }
+
+    private bool Mimis => _version.SelectedIndex == 1;
+
+    private void Remove()
+    {
+        if (!Ui.Confirm("Uninstall Fleasion? Old menus and other things that need it stop working. Its own settings stay.")) return;
+        Ui.Try(() => { Fleasion.Uninstall(); Settings.FleasionMode = "Off"; }); // or the next launch would install it again
+        Refresh();
     }
 
     /// <summary>Whoever installs it wants it to run.</summary>
@@ -85,6 +106,7 @@ public class FleasionPage : SettingsPage
 
     private async Task InstallAsync()
     {
+        if (Mimis && Fleasion.MimiRepo.Length == 0) { UseOwn(); return; }
         if (_now?.Latest is not { } latest) return;
         _busy = true;
         Refresh();

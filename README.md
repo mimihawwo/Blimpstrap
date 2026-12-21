@@ -9,10 +9,10 @@ The pages follow Bloxstrap 2.9.1, so they feel familiar.
 - **Bootstrapper:** installs and updates Roblox from its own servers (checksums verified), website links, priority, install folder, repair.
 - **Mods:** mod packs from ZIP files or folders, and presets with a picture of each: old menus, cursors, sounds, avatar background, emoji, font and skybox. Roblox's own files come back when you turn them off.
 - **Fast Flags:** presets, a graphics quality slider, and an editor with import, export, search, undo and profiles.
-- **Appearance:** theme, launch windows from different eras, and the Blimp sky that can follow the time of day.
+- **Appearance:** nine colour themes, your own background picture, launch windows from different eras, and the Blimp sky that can follow the time of day.
 - **Shortcuts:** on the desktop or in the Start menu, with own name and icon, also straight into a game.
 - **Roblox settings:** frame rate limit, quality, volume, mouse, text size and more, without starting a game.
-- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade).
+- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off. The official Unishade can be used instead of Mimi's version.
 - **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. In Auto mode it starts only while its makers say it works.
 
 No autostart, no tray icon, no analytics.

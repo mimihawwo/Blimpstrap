@@ -41,6 +41,8 @@ public class TermsWindow : Window
         bar.Margin = new Thickness(0, 22, 0, 0);
         body.Children.Add(bar);
         Content = body;
+        SetResourceReference(BackgroundProperty, "SkyBrush");
+        Chrome.Attach(this);
     }
 
     public static bool Ask(Settings settings)

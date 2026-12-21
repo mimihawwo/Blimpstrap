@@ -1,0 +1,64 @@
+using System.Windows;
+using System.Windows.Controls;
+using Mimistrap.Core;
+
+namespace Mimistrap.Views.Pages;
+
+public class ChangelogPage : SettingsPage
+{
+    public override string Title => "Changelog";
+    public override string Group => "App";
+    public override string? ParentPage => "About";
+    public override string Glyph => "\uE81C";
+
+    public static readonly (string Version, string[] Changes)[] Versions =
+    [
+        ("0.8.0",
+        [
+            "Blimpstrap has its own title bar, and opens where you closed it, also when it filled the screen.",
+            "Nine colour themes and your own background picture, under Appearance.",
+            "While Roblox loads, the blimp flies in a circle instead of back and forth.",
+            "ReShade: buttons and keys to open the menu and to turn the shaders on and off, an Uninstall button, and a choice between Mimi's version and the official one.",
+            "Fleasion: an Uninstall button and a choice between the official version and Mimi's.",
+            "Choose between Roblox's title bar and the one from Windows, under Roblox settings (needs Fleasion).",
+            "Sharp cursor pictures, a smoother 2013 cursor, and pictures for the Windows 10 and Windows 8 emoji.",
+            "Alt+Tab no longer draws a frame around things.",
+        ]),
+        ("0.7.0",
+        [
+            "The terms come first, then the opening scene. The setup can install and start Roblox.",
+            "Blimpstrap is installed in the folder you choose.",
+            "The blimp turns like a real one.",
+            "Clean pictures of the avatar editor, and the old tool bar.",
+        ]),
+        ("0.6.0",
+        [
+            "Categories in the order you know from Bloxstrap.",
+            "Pictures of old menus, cursors, emoji and skies before you pick them.",
+            "A new Fast Flag Editor, and graphics quality up to 21.",
+            "The sky of the launch window can follow the time of day.",
+            "Discord can show that you are customizing Blimpstrap.",
+        ]),
+        ("0.5.0", ["Install and uninstall, shortcut switches, Roblox's own settings, fonts and the blimp launch window."]),
+        ("0.4.0", ["Blimpstrap's own look, animations and the About page."]),
+    ];
+
+    public ChangelogPage(Settings settings) : base(settings, "What is new in each version.")
+    {
+        foreach (var (version, changes) in Versions)
+        {
+            Section("Version " + version);
+            var list = new StackPanel();
+            foreach (var change in changes)
+            {
+                var dot = Ui.Text("•");
+                dot.Margin = new Thickness(0, 0, 10, 0);
+                DockPanel.SetDock(dot, Dock.Left);
+                list.Children.Add(new DockPanel { Margin = new Thickness(0, 3, 0, 3), Children = { dot, Ui.Text(change, 13.5) } });
+            }
+            var card = new Border { Child = list };
+            card.SetResourceReference(StyleProperty, "Card");
+            Add(card);
+        }
+    }
+}

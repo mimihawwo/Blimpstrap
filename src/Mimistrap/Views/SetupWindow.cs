@@ -47,7 +47,7 @@ public class SetupWindow : Window
         Background = Brushes.Black;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        ThemeMode = ThemeMode.Dark; global::Mimistrap.Views.Look.Pink(Resources); // the backdrop is dark, so the controls must be too
+        ThemeMode = ThemeMode.Dark; global::Mimistrap.Views.Look.Tint(Resources); // the backdrop is dark, so the controls must be too
 
         _pages = new Func<FrameworkElement>[] { Welcome, PickLook, Place, Playing, Extras, Ready };
         _skip = Ui.Button("Skip setup", () => { _robloxShortcut = _appShortcut = false; _ = Finish(install: false); });
@@ -78,6 +78,7 @@ public class SetupWindow : Window
         _shade = _sky.Shade(-1, 0);
         Content = new Grid { Children = { _sky, layout } };
         Closing += (_, e) => e.Cancel = _busy; // not halfway through installing
+        Chrome.Attach(this, light: true);
         Go(0, 0);
         if (Look.Moves) Intro();
     }
@@ -86,7 +87,8 @@ public class SetupWindow : Window
     private void Intro()
     {
         var black = new Border { Background = Brushes.Black };
-        ((Grid)Content).Children.Add(black);
+        var scene = (Grid)_sky.Parent;
+        scene.Children.Add(black);
         _bar.IsHitTestVisible = false;
         _bar.Opacity = _line!.Opacity = _name!.Opacity = 0;
         _shade.Opacity = SceneShade;
@@ -106,7 +108,7 @@ public class SetupWindow : Window
             bool fast = skipped.Task.IsCompleted;
             PreviewMouseDown -= Skip;
             PreviewKeyDown -= Skip;
-            ((Grid)Content).Children.Remove(black);
+            scene.Children.Remove(black);
             if (!IsLoaded) return;
             int ms = fast ? 350 : 1000;
             Fade(_name, 1, 200);
@@ -300,10 +302,16 @@ public class SetupWindow : Window
     {
         var p = Page("Pick a look", "This is what you see while Roblox starts. You can change it later under Appearance.");
         var show = new ContentControl { Focusable = false, HorizontalAlignment = HorizontalAlignment.Center, Height = 205, Margin = new Thickness(0, 6, 0, 0) };
-        void Redraw() => show.Content = LoaderCatalog.Drawing(_settings, 480, 205);
+        FrameworkElement icon = null!;
+        void Redraw()
+        {
+            show.Content = LoaderCatalog.Drawing(_settings, 480, 205);
+            icon.Visibility = LoaderCatalog.Get(_settings.LoaderStyle).Shows(LoaderParts.Sky) ? Visibility.Collapsed : Visibility.Visible;
+        }
         p.Children.Add(Line("Settings theme", "", Pick(new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") }, _settings.Theme, v => { _settings.Theme = v; Ui.ApplyTheme(v); })));
         p.Children.Add(Line("Launch window", "Shown while Roblox starts.", Pick(LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")).ToList(), _settings.LoaderStyle, v => { _settings.LoaderStyle = v; Redraw(); })));
-        p.Children.Add(Line("Launch window icon", "", IconPicker.Create(_settings.LoaderIcon, _settings.LoaderIconPath, out _, (id, path) => { _settings.LoaderIcon = id; _settings.LoaderIconPath = path; Redraw(); })));
+        icon = Line("Launch window icon", "", IconPicker.Create(_settings.LoaderIcon, _settings.LoaderIconPath, out _, (id, path) => { _settings.LoaderIcon = id; _settings.LoaderIconPath = path; Redraw(); }));
+        p.Children.Add(icon);
         Redraw();
         p.Children.Add(show);
         var try_ = Ui.Button("Preview full size", () => LoaderPreview.Show(_settings, this));

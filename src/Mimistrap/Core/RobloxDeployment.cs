@@ -143,6 +143,7 @@ public static partial class RobloxDeployment
         if (Directory.Exists(staging)) Directory.Delete(staging, true);
         Directory.CreateDirectory(staging);
         Mark(staging);
+        if (File.Exists(Path.Combine(target, KeepMark))) File.WriteAllText(Path.Combine(staging, KeepMark), "");
 
         foreach (var pkg in packages)
         {
@@ -265,8 +266,24 @@ public static partial class RobloxDeployment
     public static void Mark(string version) => File.WriteAllText(Path.Combine(version, OwnMark), "Installed by Blimpstrap");
 
     /// <summary>Another launcher may keep its Roblox in the same folder under the same kind of name, so only ours may be deleted.</summary>
-    private static bool IsOwn(string dir) => OwnFolder().Match(Path.GetFileName(dir)) is { Success: true } m
+    public static bool IsOwn(string dir) => OwnFolder().Match(Path.GetFileName(dir)) is { Success: true } m
         && (m.Groups[1].Success || m.Groups[2].Success || File.Exists(Path.Combine(dir, OwnMark)));
+
+    private const string KeepMark = ".keep";
+    /// <summary>Picked by hand under Roblox versions, so it stays until the user removes it.</summary>
+    public static void Keep(string versionGuid) => File.WriteAllText(Path.Combine(VersionDirectory(versionGuid), KeepMark), "");
+
+    /// <summary>Deletes one version, if Blimpstrap installed it. Call with the lock held.</summary>
+    public static void Remove(string versionGuid)
+    {
+        var dir = VersionDirectory(versionGuid);
+        if (!Directory.Exists(dir) || !IsOwn(dir)) return;
+        if (InUse(dir)) throw new InvalidOperationException("Roblox is running from this version. Close Roblox and try again.");
+        var doomed = dir + ".old";
+        if (Directory.Exists(doomed)) Directory.Delete(doomed, true);
+        Directory.Move(dir, doomed); // fails as a whole while a file inside is open
+        Directory.Delete(doomed, true);
+    }
 
     /// <summary>Up to 0.9.0 the versions had no mark. Back then nothing else could be in the folder, so all of them are ours.</summary>
     public static void MarkOlderInstalls()
@@ -292,8 +309,11 @@ public static partial class RobloxDeployment
         if (!Directory.EnumerateFileSystemEntries(versions).Any()) Directory.Delete(versions);
     }
 
-    /// <summary>Removes old versions and leftovers. Skips anything Blimpstrap didn't install itself, and does nothing during an install.</summary>
-    public static void Cleanup(string keepVersionGuid)
+    /// <summary>
+    /// Removes old versions and leftovers. Skips anything Blimpstrap didn't install itself and everything picked by hand,
+    /// and does nothing during an install.
+    /// </summary>
+    public static void Cleanup(params string?[] keep)
     {
         if (!Directory.Exists(Paths.Versions)) return;
         using var held = TryLock();
@@ -301,7 +321,7 @@ public static partial class RobloxDeployment
         foreach (var dir in Directory.GetDirectories(Paths.Versions))
         {
             var name = Path.GetFileName(dir);
-            if (name == keepVersionGuid || !IsOwn(dir) || InUse(dir)) continue;
+            if (keep.Contains(name) || !IsOwn(dir) || !name.Contains('.') && File.Exists(Path.Combine(dir, KeepMark)) || InUse(dir)) continue;
             try
             {
                 // Renaming fails while any file inside is open, so a live client is never half-deleted.

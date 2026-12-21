@@ -13,6 +13,9 @@ public class Settings
     /// <summary>Folder chosen by the user for Roblox itself. Null = %LOCALAPPDATA%\Mimistrap.</summary>
     public string? RobloxRoot { get; set; }
 
+    /// <summary>The build every launch uses, such as version-c1f9d027352b4852. Null = always the newest.</summary>
+    public string? RobloxVersion { get; set; }
+
     /// <summary>Raw FastFlags written to ClientSettings/ClientAppSettings.json (Player only).</summary>
     public JsonObject FastFlags { get; set; } = new();
     /// <summary>Off keeps the flags in the settings, but Roblox starts without them.</summary>
@@ -55,6 +58,8 @@ public class Settings
     public bool LoaderSpin { get; set; } = false;
     /// <summary>Shows the release channel and Roblox version in the top corners.</summary>
     public bool LoaderShowBuild { get; set; } = false;
+    /// <summary>Shows Roblox's name for the build (version-...) instead of its number.</summary>
+    public bool LoaderBuildName { get; set; } = false;
     /// <summary>Colours of the Blimp sky, a <see cref="Views.Sky"/> palette id.</summary>
     public string SkyColors { get; set; } = "dusk";
     /// <summary>The sky takes its colours from the time of day instead of <see cref="SkyColors"/>.</summary>
@@ -157,6 +162,7 @@ public class Settings
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         if (s.ShadersVersion is not ("Mimi" or "Official")) s.ShadersVersion = d.ShadersVersion;
+        if (!Builds.IsId(s.RobloxVersion)) s.RobloxVersion = null;
         if (s.Priority is not ("Normal" or "AboveNormal" or "High")) s.Priority = d.Priority;
         s.Programs = (s.Programs ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Path)).ToList();
         foreach (var p in s.Programs) p.Arguments ??= "";
@@ -187,6 +193,7 @@ public class Settings
             if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty(nameof(LoaderStyle), out _)) throw new JsonException();
             var s = Parse(json);
             s.RobloxRoot = RobloxRoot;
+            s.RobloxVersion = RobloxVersion;
             s.Programs = Clone().Programs;
             s.SetupDone = SetupDone;
             s.TermsAccepted = TermsAccepted;
@@ -232,6 +239,8 @@ public class State
 {
     public string? InstalledVersionGuid { get; set; }
     public string? InstalledVersion { get; set; }
+    /// <summary>The newest build that was started. It stays while an older one is the default, so going back needs no download.</summary>
+    public string? NewestVersionGuid { get; set; }
     /// <summary>See <see cref="RobloxDeployment.MarkOlderInstalls"/>.</summary>
     public bool VersionsMarked { get; set; }
     /// <summary>Set by Repair: the next launch installs Roblox again even if it looks complete.</summary>

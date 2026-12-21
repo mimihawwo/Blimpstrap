@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         _pages = new()
         {
             new IntegrationsPage(settings), new GamesPage(settings), new DiscordPage(settings),
-            new LaunchPage(settings),
+            new LaunchPage(settings), new VersionsPage(settings),
             new ClassicPage(settings, flags), new ModsPage(settings),
             new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
             new LoaderPage(settings), new ShortcutsPage(settings),

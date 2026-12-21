@@ -13,6 +13,12 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.10.0",
+        [
+            "Roblox versions: install older builds back to April 2024 from a list, by name or by link, and choose which one every shortcut and Play button starts.",
+            "Builds you pick stay installed until you remove them. \"Always the newest\" is still the default.",
+            "The launch window can show the build's name (version-...) instead of its number.",
+        ]),
         ("0.9.1",
         [
             "The folder you pick is exactly the folder that is used, also on a whole drive or next to other programs. What is already installed stays where it is.",

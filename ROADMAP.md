@@ -41,6 +41,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] Install, update and uninstall like any Windows program
 - [x] Shortcuts with own name and icon, one switch each, also straight into a game
 - [x] Install folder of your choice, repair
+- [~] Roblox versions: install builds back to April 2024, choose the default one. Not yet tried whether Roblox lets an old one join games
 - [~] Discord: off, Roblox or Blimpstrap badge, with preview
 - [~] Recent games
 - [~] Close Roblox when leaving a game
@@ -59,5 +60,5 @@ Everything marked `[~]`, plus: cancel during install, a slow teleport with "Clos
 - [ ] Update notice for Blimpstrap itself (needs a place to publish releases)
 
 ## Left out on purpose
-Autostart, tray, analytics, shop, hosted mod browser, old client archive, Snap Tap, packet and driver tuning,
+Autostart, tray, analytics, shop, hosted mod browser, clients older than Roblox still offers, Snap Tap, packet and driver tuning,
 automatic account access, own Roblox client.

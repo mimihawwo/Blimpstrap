@@ -100,7 +100,7 @@ public static class Screenshots
             var w = style.Create(LoaderOptions.From(new Settings { LoaderShowBuild = true }));
             w.ShowActivated = false;
             w.SetStatus("Installing Roblox...");
-            w.SetProgress(0.4); w.SetBuild("production", "0.700.0.7000000");
+            w.SetProgress(0.4); w.SetBuild("production", "version-c1f9d027352b4852"); // the longest it can be
             Away(w).Show();
             await Settle(500);
             Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}.png"), "Light");

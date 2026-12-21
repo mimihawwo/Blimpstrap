@@ -14,7 +14,7 @@ public class Launcher
     public event Action<double?>? ProgressChanged; // null = indeterminate
 
     /// <summary>Roblox version that is about to be installed or started.</summary>
-    public event Action<string>? BuildFound;
+    public event Action<ClientVersion>? BuildFound;
 
     public Launcher(Settings settings) => _settings = settings;
 
@@ -22,19 +22,22 @@ public class Launcher
     /// <param name="allowFallback">Use the installed version when the update fails. Never applies to a requested repair.</param>
     public async Task<string> PrepareAsync(CancellationToken ct, bool allowFallback = true)
     {
-        Status?.Invoke("Checking for Roblox updates...");
+        var chosen = _settings.RobloxVersion; // null = always the newest
+        Status?.Invoke(chosen is null ? "Checking for Roblox updates..." : "Checking Roblox...");
         ProgressChanged?.Invoke(null);
         using var installLock = await RobloxDeployment.LockAsync(ct);
 
         string versionGuid;
         try
         {
-            var latest = await RobloxDeployment.GetLatestVersionAsync(_settings.Channel, ct);
-            Logger.Write($"Latest {_settings.Channel}: {latest.Version} ({latest.VersionGuid})");
-            BuildFound?.Invoke(latest.Version);
+            var latest = chosen is null ? await RobloxDeployment.GetLatestVersionAsync(_settings.Channel, ct) : new ClientVersion(Builds.NumberOf(chosen), chosen);
+            Logger.Write($"{(chosen is null ? "Latest" : "Chosen")}: {latest.Version} ({latest.VersionGuid})");
+            BuildFound?.Invoke(latest);
 
             if (_state.Reinstall || !RobloxDeployment.IsInstalled(latest.VersionGuid))
             {
+                if (chosen is not null && !await Builds.ExistsAsync(chosen, ct))
+                    throw new InvalidOperationException($"Roblox no longer offers {latest.Version}. Pick another one under Roblox versions.");
                 Status?.Invoke($"Installing Roblox {latest.Version}...");
                 await RobloxDeployment.InstallAsync(_settings.Channel, latest.VersionGuid,
                     (done, total) => ProgressChanged?.Invoke(total == 0 ? null : (double)done / total), ct);
@@ -43,16 +46,18 @@ public class Launcher
             }
 
             versionGuid = latest.VersionGuid;
+            _state.NewestVersionGuid ??= _state.InstalledVersionGuid; // up to 0.9.1 only the newest was ever installed
             _state.InstalledVersionGuid = latest.VersionGuid;
-            _state.InstalledVersion = latest.Version;
+            _state.InstalledVersion = chosen is null ? latest.Version : Builds.NumberOf(chosen); // the number may only be known once it is installed
+            if (chosen is null) _state.NewestVersionGuid = latest.VersionGuid;
             _state.VersionsMarked = true;
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && allowFallback && !_state.Reinstall
+        catch (Exception ex) when (!ct.IsCancellationRequested && allowFallback && chosen is null && !_state.Reinstall
                                    && _state.InstalledVersionGuid is { } fallback
                                    && RobloxDeployment.IsInstalled(fallback))
         {
             Logger.Write(ex, "Update check failed, launching installed version");
-            if (_state.InstalledVersion is { } old) BuildFound?.Invoke(old);
+            BuildFound?.Invoke(new(_state.InstalledVersion ?? fallback, fallback));
             versionGuid = fallback;
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)

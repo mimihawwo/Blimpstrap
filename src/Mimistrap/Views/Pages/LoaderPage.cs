@@ -45,8 +45,10 @@ public class LoaderPage : SettingsPage
         _title = Input("Title", "The name on the launch window.", () => Settings.LoaderTitle, v => Settings.LoaderTitle = v, 190, "name identity");
         _spin = Toggle("Spin the logo", "", () => Settings.LoaderSpin, v => Settings.LoaderSpin = v, "animation")
             .Help("It turns like the old Roblox loading screen (2017–2022).");
-        Toggle("Show the Roblox build", "", () => Settings.LoaderShowBuild, v => Settings.LoaderShowBuild = v, "production version channel details")
-            .Help("Small text in the corners of the launch window: the release channel on the left and the version on the right.");
+        Choice("Show the Roblox build", "", [("Off", "Off"), ("Number", "Number (0.751.0.…)"), ("Name", "Name (version-c1f9…)")],
+            () => !Settings.LoaderShowBuild ? "Off" : Settings.LoaderBuildName ? "Name" : "Number",
+            v => (Settings.LoaderShowBuild, Settings.LoaderBuildName) = (v != "Off", v == "Name"), "production version channel details hash guid")
+            .Help("Small text in the corners of the launch window: the release channel on the left and the build on the right.");
         SoundRow();
         Arrange();
     }
@@ -138,7 +140,7 @@ public static class LoaderPreview
     {
         if (_open is not null) { _open.Activate(); return; }
         var w = _open = LoaderCatalog.Create(settings);
-        w.SetBuild(LoaderCatalog.ChannelName(settings.Channel), State.Load().InstalledVersion ?? "0.751.0.7511602");
+        w.SetBuild(LoaderCatalog.ChannelName(settings.Channel), LoaderCatalog.BuildText(settings));
         var sound = StartupSound.Play(settings);
         // walk through the same stages as a real launch, then stay on the last one
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };

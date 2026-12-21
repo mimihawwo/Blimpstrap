@@ -28,6 +28,7 @@ public class AboutPage : SettingsPage
         void Credit(string name, string what, string url) => Row(name, what, Ui.Button("Open", () => Ui.Open(url)), "credits licence license");
         Credit("Bloxstrap and Fishstrap", "Old icons, cursors, sounds, how Roblox's own settings work, and the idea of it all (MIT licence).", "https://github.com/bloxstraplabs/bloxstrap");
         Credit("Unishade", "Draws ReShade over the game (MIT licence).", "https://github.com/" + Shaders.Repo);
+        Credit("Roblox Version Archive", "The names of recent Roblox builds (Apache 2.0 licence).", "https://github.com/" + Builds.ArchiveRepo);
         Credit("ReShade", "Runs the effects (BSD 3-Clause licence).", "https://github.com/crosire/reshade");
         Credit("Fleasion", "Swaps game files while you play (GPL-3.0). A separate program.", "https://github.com/" + Fleasion.Repo);
 

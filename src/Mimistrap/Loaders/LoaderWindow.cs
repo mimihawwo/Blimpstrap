@@ -69,13 +69,20 @@ public static partial class LoaderCatalog
     /// <summary>Roblox calls its normal release channel LIVE; players know it as production.</summary>
     public static string ChannelName(string channel) => channel.Equals("LIVE", StringComparison.OrdinalIgnoreCase) ? "production" : channel;
 
+    /// <summary>The build in the corner, the way the user wants it, before a launch has found the real one.</summary>
+    public static string BuildText(Settings settings)
+    {
+        var state = State.Load();
+        return settings.LoaderBuildName ? settings.RobloxVersion ?? state.InstalledVersionGuid ?? "version-c1f9d027352b4852" : state.InstalledVersion ?? "0.751.0.7511602";
+    }
+
     /// <summary>The chosen launch window drawn inside a page, scaled to fit. It opens nothing.</summary>
     public static FrameworkElement Drawing(Settings settings, double width, double height)
     {
         var w = Create(settings);
         w.SetStatus("Installing Roblox...");
         w.SetProgress(0.45);
-        w.SetBuild("production", State.Load().InstalledVersion ?? "0.751.0.7511602");
+        w.SetBuild("production", BuildText(settings));
         var drawing = ((StyledLoader)w).TakeDrawing();
         w.CloseLoader(); // it was never shown, but the app would wait for it when it exits
         return new System.Windows.Controls.Viewbox

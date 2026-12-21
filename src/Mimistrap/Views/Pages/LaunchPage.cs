@@ -21,6 +21,7 @@ public class LaunchPage : SettingsPage
             Ui.Button("Install Blimpstrap", () => GeneralPage.InstallHere(this), accent: true), "uninstall setup");
         Section("Roblox");
         _version = Row("Roblox Player", "", Ui.Across(_check = Ui.Button("Check for updates", CheckUpdate), Ui.Button("Repair", Repair)), "install update repair version");
+        Link("Roblox versions", "Install an older Roblox, and choose which one starts.", "Roblox versions", "downgrade rdd build");
         _links = Row("Website links", "", Ui.Button("Make default", Register), "default launcher protocol play button browser");
 
         Section("Behaviour");
@@ -44,7 +45,8 @@ public class LaunchPage : SettingsPage
     {
         _notInstalled.Visibility = Installation.IsInstalled ? Visibility.Collapsed : Visibility.Visible;
         var state = State.Load();
-        _version.Description = state.InstalledVersion is { } v && state.InstalledVersionGuid is { } id && RobloxDeployment.IsInstalled(id) ? $"Installed: {v}" : "Not installed yet. It installs on the first launch.";
+        _version.Description = state.InstalledVersion is { } v && state.InstalledVersionGuid is { } id && RobloxDeployment.IsInstalled(id) ? $"Installed: {v} ({id})" : "Not installed yet. It installs on the first launch.";
+        if (Settings.RobloxVersion is not null) _version.Description += "\nYou chose this one under Roblox versions, so Roblox isn't updated.";
         var ours = ProtocolHandler.IsRegistered();
         _links.Description = ours ? "Blimpstrap opens Roblox when you press Play on the website." : "Another launcher opens Roblox when you press Play on the website.";
         _links.Control!.IsEnabled = !ours;
@@ -57,8 +59,8 @@ public class LaunchPage : SettingsPage
         {
             var latest = await RobloxDeployment.GetLatestVersionAsync(Settings.Channel);
             _version.Description = RobloxDeployment.IsInstalled(latest.VersionGuid)
-                ? $"Installed: {latest.Version}. This is the latest version."
-                : $"Version {latest.Version} is available. It installs on the next launch.";
+                ? $"Installed: {latest.Version} ({latest.VersionGuid}). This is the latest version."
+                : Settings.RobloxVersion is null ? $"Version {latest.Version} is available. It installs on the next launch." : $"Version {latest.Version} is available. To use it, choose \"Always the newest\" under Roblox versions.";
         }
         catch (Exception ex)
         {

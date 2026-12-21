@@ -43,7 +43,7 @@ public class LaunchController
         {
             var launcher = new Launcher(_settings);
             launcher.Status += s => loader.Dispatcher.BeginInvoke(() => { if (!_cts.IsCancellationRequested) loader.SetStatus(s); });
-            launcher.BuildFound += v => loader.Dispatcher.BeginInvoke(() => loader.SetBuild(LoaderCatalog.ChannelName(_settings.Channel), v));
+            launcher.BuildFound += v => loader.Dispatcher.BeginInvoke(() => loader.SetBuild(LoaderCatalog.ChannelName(_settings.Channel), _settings.LoaderBuildName ? v.VersionGuid : v.Version));
             launcher.ProgressChanged += p => loader.Dispatcher.BeginInvoke(() => loader.SetProgress(p));
             // off the UI thread, so Cancel also works while files are being unpacked
             result = await Task.Run(() => launcher.PrepareAndLaunchAsync(_uri, _cts.Token));
@@ -68,7 +68,7 @@ public class LaunchController
             try
             {
                 Cleaner.Run(_settings);
-                if (State.Load().InstalledVersionGuid is { } keep) RobloxDeployment.Cleanup(keep);
+                if (State.Load() is { InstalledVersionGuid: { } used } state) RobloxDeployment.Cleanup(used, state.NewestVersionGuid);
             }
             catch (Exception ex) { Logger.Write(ex, "Maintenance failed"); }
         });

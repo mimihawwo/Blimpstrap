@@ -202,7 +202,7 @@ public class SetupWindow : Window
         if (play || OpenSettings is null) { Close(); return; }
         var next = Ui.InFront(OpenSettings());
         next.WindowStartupLocation = WindowStartupLocation.Manual;
-        (next.Left, next.Top) = (Math.Max(0, Left + (Width - next.Width) / 2), Math.Max(0, Top + (Height - next.Height) / 2));
+        (next.Left, next.Top) = (Left + (Width - next.Width) / 2, Top + (Height - next.Height) / 2);
         next.ContentRendered += (_, _) => Close(); // only when the other one is there, so nothing flashes in between
         next.Show();
     }

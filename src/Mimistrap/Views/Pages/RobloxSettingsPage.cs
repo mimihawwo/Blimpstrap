@@ -18,6 +18,8 @@ public class RobloxSettingsPage : SettingsPage
     private readonly List<Action<RobloxSettings>> _fill = new();
     private readonly CheckBox _lock = Switch("Keep these settings");
     private readonly Button _restore;
+    private const string QualityText = "1 is the fastest and 10 looks best.";
+    private readonly SettingRow _quality;
     private bool _filling;
 
     public RobloxSettingsPage(Settings settings) : base(settings, "The settings from Roblox's own Esc menu, without starting a game. They count for every launcher and work without Fleasion.")
@@ -29,8 +31,8 @@ public class RobloxSettingsPage : SettingsPage
         Section("Picture");
         List<(string, string)> rates = [("-1", "Roblox's default (60)"), .. new[] { 30, 60, 75, 90, 120, 144, 165, 180, 240, 360 }.Select(n => ($"{n}", $"{n} FPS")), ("9999", "No limit")];
         Pick(FrameRate, "Frame rate limit", "Roblox's own menu stops at 240. Going higher makes the PC work harder, and some games can act up.", rates, "fps unlocker cap framerate", v => $"{v} FPS");
-        Pick(Quality, "Graphics quality", "The quality bar. A quality set on the Graphics page wins over this one.",
-            [("0", "Automatic"), .. Enumerable.Range(1, 10).Select(n => ($"{n}", n switch { 1 => "1 (fastest)", 10 => "10 (best)", _ => $"{n}" }))], "level render");
+        _quality = Slide(Quality, "Graphics quality", QualityText, 0, 10, 1, v => v == 0 ? "Automatic" : $"{v:0}", "level render automatic 21")
+            .Help("Roblox's own menu always has 10 steps. For all 21 levels, use Graphics quality on the Fast Flags page.");
         Flip(Fullscreen, "Start in fullscreen", "The same as pressing F11.", "f11 screen");
         Flip(Statistics, "Performance numbers", "Shows memory, processor, graphics card and ping at the top of the screen.", "stats fps counter ping shift f5");
 
@@ -87,12 +89,12 @@ public class RobloxSettingsPage : SettingsPage
         Row(title, description, combo, keywords + " " + string.Join(' ', options.Select(o => o.Label)));
     }
 
-    private void Slide(RobloxSetting s, string title, string description, double min, double max, double step, Func<double, string> show, string keywords)
+    private SettingRow Slide(RobloxSetting s, string title, string description, double min, double max, double step, Func<double, string> show, string keywords)
     {
         var slider = new Slider { Width = 180, Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step * 2, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(slider, title);
         var text = Ui.Muted("");
-        text.Width = 48;
+        text.Width = 66;
         text.TextAlignment = TextAlignment.Right;
         text.VerticalAlignment = VerticalAlignment.Center;
         // the file is written once the slider rests, not at every step on the way
@@ -100,7 +102,7 @@ public class RobloxSettingsPage : SettingsPage
         rest.Tick += (_, _) => { rest.Stop(); Change(() => Set(s, slider.Value)); };
         slider.ValueChanged += (_, e) => { text.Text = show(e.NewValue); if (!_filling) { rest.Stop(); rest.Start(); } };
         _fill.Add(now => { if (rest.IsEnabled) return; slider.Value = now.Number(s); text.Text = show(now.Number(s)); });
-        Row(title, description, Ui.Across(slider, text), keywords);
+        return Row(title, description, Ui.Across(slider, text), keywords);
     }
 
     private void Change(Action write)
@@ -119,6 +121,8 @@ public class RobloxSettingsPage : SettingsPage
             var now = Load();
             foreach (var fill in _fill) fill(now);
             _lock.IsChecked = Locked;
+            _quality.Description = Settings.FastFlags["DFIntDebugFRMQualityLevelOverride"] is { } level
+                ? $"The Fast Flags page holds it at level {Flags.Text(level)} of 21, so this slider does nothing right now." : QualityText;
             _restore.IsEnabled = HasBackup;
             _state.Text = LaunchController.RunningClients() > 0 ? "Roblox is open. Close it before you change something here."
                 : Exists ? "Changes count at once, from the next time Roblox starts. There is nothing to save."

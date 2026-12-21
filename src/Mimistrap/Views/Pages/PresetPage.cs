@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Mimistrap.Core;
 
 namespace Mimistrap.Views.Pages;
@@ -28,6 +29,7 @@ public abstract class PresetPage : SettingsPage
             box.Unchecked += (_, _) => Set(p, 0);
             control = box;
         }
+        else if (p.IsSlider) control = Steps(p);
         else
         {
             var combo = new ComboBox { MinWidth = 190, ItemsSource = p.Options.Select(o => o.Label).ToList() };
@@ -35,14 +37,47 @@ public abstract class PresetPage : SettingsPage
             control = combo;
         }
         _controls.Add((p, control));
-        Row(p.Title, p.Supported ? p.Description : $"{p.Description} Needs Fleasion.", control,
-            p.Keywords + " " + string.Join(' ', p.Options.Select(o => o.Label)));
+        var row = Row(p.Title, p.Description, control, $"{p.Keywords} {p.Help} {(p.Supported ? "" : "needs fleasion")} {string.Join(' ', p.Options.Select(o => o.Label))}");
+        if (!p.Supported) MarkFleasion(row);
+        if (p.Help is not null) row.Help(p.Help);
     }
 
-    private void Set(EnginePreset p, int option)
+    /// <summary>A small tag after the title.</summary>
+    private static void MarkFleasion(SettingRow row)
+    {
+        var tag = new Border { Child = Ui.Muted("Needs Fleasion", 11), Padding = new Thickness(7, 1, 7, 2), Margin = new Thickness(8, 0, 0, 0), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Only works while Fleasion is on, because this flag is not on Roblox's own list." };
+        tag.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
+        tag.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
+        ((Panel)((Panel)((Panel)row.Child).Children[0]).Children[0]).Children.Add(tag); // row > texts > title line
+    }
+
+    /// <summary>Slider over the options with the chosen one next to it.</summary>
+    private Panel Steps(EnginePreset p)
+    {
+        var slider = new Slider { Width = 200, Maximum = p.Options.Length - 1, TickFrequency = 1, IsSnapToTickEnabled = true, SmallChange = 1, LargeChange = 3, VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(slider, p.Title);
+        var text = Ui.Muted("");
+        text.Width = 100;
+        text.TextAlignment = TextAlignment.Right;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        // one drag is one step for Undo
+        var moving = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        moving.Tick += (_, _) => moving.Stop();
+        slider.ValueChanged += (_, _) =>
+        {
+            if (_refreshing) return;
+            Set(p, (int)slider.Value, remember: !moving.IsEnabled);
+            text.Text = p.Options[(int)slider.Value].Label;
+            moving.Stop();
+            moving.Start();
+        };
+        return Ui.Across(slider, text);
+    }
+
+    private void Set(EnginePreset p, int option, bool remember = true)
     {
         if (_refreshing) return;
-        Editor.Remember();
+        if (remember) Editor.Remember();
         p.Set(Settings.FastFlags, option);
     }
 
@@ -54,6 +89,11 @@ public abstract class PresetPage : SettingsPage
             var i = p.Current(Settings.FastFlags);
             if (c is CheckBox box) box.IsChecked = i == 1;
             else if (c is ComboBox combo) combo.SelectedIndex = i; // -1 shows empty: set by hand to another value
+            else if (c is Panel { Children: [Slider slider, TextBlock text] })
+            {
+                slider.Value = Math.Max(0, i);
+                text.Text = i < 0 ? "Set by hand" : p.Options[i].Label;
+            }
         }
         _refreshing = false;
     }
@@ -65,22 +105,24 @@ public class GraphicsPage : PresetPage
     public override string Group => "Main";
     public override string Glyph => "\uE7C1";
 
-    public GraphicsPage(Settings settings, FlagEditor editor) : base(settings, editor, "How Roblox looks and how fast it runs. Roblox Studio is never changed.")
+    public GraphicsPage(Settings settings, FlagEditor editor) : base(settings, editor, "Change how Roblox looks and how fast it runs. Roblox Studio is never changed.")
     {
-        Section("Quick setup");
-        Row("Older PC", "Lowest quality, no edge smoothing, no grass and no terrain detail. The last one needs Fleasion.", Ui.Button("Use", () =>
+        // same headings and order as Bloxstrap 2.9.1
+        Add(Ui.Text("Presets", 20, FontWeights.SemiBold));
+        Section("Rendering and Graphics");
+        AddPresets("Graphics");
+        Link("Framerate limit", "It is one of Roblox's own settings now.", "Roblox settings", "fps unlocker cap frame rate");
+        Row("Set up for an older PC", "Lowest quality, and no anti-aliasing, grass or terrain textures.", Ui.Button("Use", () =>
         {
             Editor.Remember();
             foreach (var (id, option) in EnginePresets.OlderPc) EnginePresets.All.First(p => p.Id == id).Set(Settings.FastFlags, option);
             OnShown();
-        }), "low end laptop performance fps preset");
-        Row("Frame rate", "The limit is on the Roblox settings page.", Ui.Button("Open", () => (Window.GetWindow(this) as MainWindow)?.GoToPage("Roblox settings")), "fps unlocker cap");
-        Section("Picture");
-        AddPresets("Graphics");
-        Section("User interface");
+        }), "low end laptop performance fps preset quick setup").Help("Changes four of the settings above. Terrain textures only go away while Fleasion is on. The rest works without it.");
+        Section("User Interface and Layout");
         AddPresets("Screen");
-        Link("Fast Flag Editor", "Add, import and change single flags.", "Fast Flag Editor");
-        Row("Lighting, shadows and effects", "Roblox deleted the flags for choosing the lighting and for turning off shadows and post-processing. A low graphics quality still turns most of it off.", null, "voxel shadow map future post processing bloom texture");
+        Add(new Border { Height = 16 });
+        Row("Reset everything to defaults", "Removes every Fast Flag, also the ones you added yourself.", Ui.Button("Reset", () => { Editor.ResetAll(); OnShown(); }), "clear remove all");
+        Link("Fast Flag Editor", "Manage your own Fast Flags. Use with caution.", "Fast Flag Editor", "fastflag json import export profiles fflag");
     }
 }
 
@@ -93,71 +135,21 @@ public class FlagsPage : SettingsPage
 
     private readonly FlagEditor _editor;
 
-    public FlagsPage(Settings settings, FlagEditor editor) : base(settings, "Every flag that is set, including the ones from Graphics and Roblox window.")
+    public FlagsPage(Settings settings, FlagEditor editor) : base(settings, "Manage your own Fast Flags. Double-click a name or value to edit it.")
     {
-        _editor = editor;
-        Row("Where flags go", "Flags on Roblox's own list go straight to Roblox. All others are passed on through Fleasion, so they need Fleasion to be on.",
-            Ui.Button("Reset all flags", ResetAll), "fastflag json import export preset editor fflag clear fleasion allowlist");
-        System.Windows.Automation.AutomationProperties.SetName(_profiles, "Profiles");
-        Row("Profiles", "Save the flags below under a name and switch between sets later. Type a new name to save another one.",
-            Ui.Across(_profiles, Ui.Button("Load", LoadProfile), Ui.Button("Save", SaveProfile), Ui.Button("Delete", DeleteProfile)), "set switch preset save");
-        Add(editor);
-        ShowProfiles("");
-    }
-
-    private readonly ComboBox _profiles = new() { MinWidth = 170, IsEditable = true };
-    private FlagProfile? Chosen => Settings.FlagProfiles.FirstOrDefault(p => p.Name.Equals(_profiles.Text.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    private void ShowProfiles(string text)
-    {
-        _profiles.ItemsSource = Settings.FlagProfiles.Select(p => p.Name).Order(StringComparer.OrdinalIgnoreCase).ToList();
-        _profiles.Text = text;
-    }
-
-    private void LoadProfile()
-    {
-        if (Chosen is not { } p) { Ui.Warn("Choose a saved profile first."); return; }
-        Ui.Try(() =>
+        _editor = Add(editor);
+        var scroll = (ScrollViewer)Content;
+        var body = (StackPanel)scroll.Content;
+        body.Children.RemoveAt(0); // the usual Back button: this page has it in the toolbar, like Bloxstrap
+        void Fit()
         {
-            var flags = new System.Text.Json.Nodes.JsonObject();
-            FlagImport.Read(p.Flags, flags).ApplyTo(flags);
-            _editor.Remember();
-            Settings.FastFlags = flags;
-            _editor.Reload();
-        });
-    }
-
-    private void SaveProfile()
-    {
-        var name = _profiles.Text.Trim();
-        if (name.Length == 0) { Ui.Warn("Type a name for the profile first."); return; }
-        _editor.Commit();
-        var flags = Settings.FastFlags.ToJsonString();
-        if (Chosen is { } p)
-        {
-            if (p.Flags != flags && !Ui.Confirm($"Replace the profile \"{p.Name}\" with the flags below?")) return;
-            p.Flags = flags;
+            var above = LayoutInformation.GetLayoutSlot(editor).Top;
+            editor.Height = Math.Max(240, scroll.ActualHeight - above - body.Margin.Top - body.Margin.Bottom);
         }
-        else Settings.FlagProfiles.Add(new FlagProfile { Name = name, Flags = flags });
-        ShowProfiles(name);
-    }
-
-    private void DeleteProfile()
-    {
-        if (Chosen is not { } p) { Ui.Warn("Choose a saved profile first."); return; }
-        if (!Ui.Confirm($"Delete the profile \"{p.Name}\"? The flags below stay as they are.")) return;
-        Settings.FlagProfiles.Remove(p);
-        ShowProfiles("");
+        scroll.SizeChanged += (_, _) => Fit();
+        body.SizeChanged += (_, _) => Fit();
     }
 
     public override void OnShown() => _editor.Reload();
     public override void CommitEdits() => _editor.Commit();
-
-    private void ResetAll()
-    {
-        if (Settings.FastFlags.Count == 0 || !Ui.Confirm($"Remove all {Settings.FastFlags.Count} FastFlags? You can press Undo afterwards.")) return;
-        _editor.Remember();
-        Settings.FastFlags.Clear();
-        _editor.Reload();
-    }
 }

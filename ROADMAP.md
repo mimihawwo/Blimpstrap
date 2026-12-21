@@ -10,7 +10,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [-] No title bar in fullscreen, hide GUI, lighting choice, no shadows, no post-processing, no terrain textures: not on Roblox's flag list
 - [x] FastFlags: import file, paste, export, search, undo, status per flag, read from other launchers
 - [?] Several Roblox windows: forbidden by Roblox since 11 December 2026, removed
-- [?] Mods (several packs, ZIP import), cursors, fonts, emoji, death sound: replacing files is forbidden. Simple folder kept, off by default
+- [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Classic Roblox: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
 - [?] Fleasion: patched, and asset swapping is forbidden
 - [?] ReShade: reported broken, no approval from Roblox
 - [-] Old escape menu, top bar, leaderboard: Lua code inside the client, pictures alone can't bring them back

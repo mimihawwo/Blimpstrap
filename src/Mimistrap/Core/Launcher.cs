@@ -58,7 +58,7 @@ public class Launcher
         Status?.Invoke("Applying settings...");
         ProgressChanged?.Invoke(null);
         Modifications.WriteFastFlags(versionGuid, _settings.FastFlags);
-        Modifications.Apply(versionGuid, _state, _settings.ApplyModifications);
+        Modifications.Apply(versionGuid, _state, _settings);
         _state.Save();
         return versionGuid;
     }

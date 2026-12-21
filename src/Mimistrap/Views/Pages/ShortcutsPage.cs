@@ -8,7 +8,7 @@ using Mimistrap.Loaders;
 
 namespace Mimistrap.Views.Pages;
 
-/// <summary>Switches that add or remove a shortcut at once, with its name and icon folded away below.</summary>
+/// <summary>Switches that add or remove a shortcut at once, arranged like Bloxstrap's, with names and icons folded away below.</summary>
 public class ShortcutsPage : SettingsPage
 {
     public override string Title => "Shortcuts";
@@ -26,9 +26,17 @@ public class ShortcutsPage : SettingsPage
 
     public ShortcutsPage(Settings settings) : base(settings, "Turn one on and it appears right away. Turn it off and it is gone.")
     {
-        Section("Blimpstrap and Roblox");
-        Simple("Launch Roblox", "Starts Roblox without the website.", "-player", "Roblox", "late-2015");
-        Simple("Blimpstrap settings", "Opens this window.", "", "Blimpstrap", "mimistrap");
+        var roblox = new Entry(this, "Launch Roblox", "-player", "Roblox", "late-2015");
+        var app = new Entry(this, "Blimpstrap settings", "", "Blimpstrap", "mimistrap");
+        foreach (var (where, box) in new (string, Func<Entry, CheckBox>)[] { ("Desktop", e => e.Desktop), ("Start menu", e => e.Start) })
+        {
+            Section(where);
+            Beside(() => { foreach (var e in new[] { roblox, app }) Row(e.Title, "", box(e), "shortcut icon"); });
+        }
+        Fold("Names and icons", "", () =>
+        {
+            foreach (var e in new[] { roblox, app }) Row(e.Title, "", Ui.Across(e.Name, e.Icon), "shortcut icon name rename");
+        });
 
         Section("Straight into a game");
         Row("Game", "A roblox.com game link, or the number in it. Private server codes are not saved.", _game, "place id experience link");
@@ -60,72 +68,63 @@ public class ShortcutsPage : SettingsPage
                 Ui.Button("Remove", () => Ui.Try(() => { File.Delete(s.File); OnShown(); })), ""));
     }
 
-    private void Simple(string title, string description, string arguments, string defaultName, string defaultIcon)
+    /// <summary>The switches, name and icon of one kind of shortcut.</summary>
+    private sealed class Entry
     {
-        bool filling = false;
-        Func<(string Id, string? Path)> selected = null!;
-        CheckBox Switch(string where)
+        public string Title { get; }
+        public CheckBox Desktop { get; } = new() { Style = (Style)Application.Current.Resources["Switch"] };
+        public CheckBox Start { get; } = new() { Style = (Style)Application.Current.Resources["Switch"] };
+        public TextBox Name { get; } = new() { Width = 200 };
+        public ComboBox Icon { get; }
+
+        private readonly string _arguments;
+        private readonly Func<(string Id, string? Path)> _selected;
+        private bool _filling;
+
+        public Entry(ShortcutsPage page, string title, string arguments, string defaultName, string defaultIcon)
         {
-            var box = new CheckBox { Style = (Style)Application.Current.Resources["Switch"] };
-            AutomationProperties.SetName(box, $"{title}: {where}");
-            return box;
+            (Title, _arguments, Name.Text) = (title, arguments, defaultName);
+            Icon = IconPicker.Create(defaultIcon, null, out _selected, (_, _) => { if (Desktop.IsChecked == true || Start.IsChecked == true) Rebuild(); });
+            Desktop.Click += (_, _) => Rebuild();
+            Start.Click += (_, _) => Rebuild();
+            Name.LostKeyboardFocus += (_, _) => Renamed();
+            Name.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Renamed(); };
+            page.Refresh += Fill;
         }
-        static TextBlock Label(string text) { var l = Ui.Muted(text); l.VerticalAlignment = VerticalAlignment.Center; return l; }
 
-        CheckBox desktop = Switch("desktop"), start = Switch("Start menu");
-        var name = new TextBox { Width = 220, Text = defaultName };
-        AutomationProperties.SetName(name, $"{title}: name");
-        ComboBox icon = null!;
-        icon = IconPicker.Create(defaultIcon, null, out selected, (_, _) => { if (desktop.IsChecked == true || start.IsChecked == true) Rebuild(); });
+        private List<Shortcut> Mine(List<Shortcut> all) => all.Where(s => s.Arguments == _arguments).ToList();
+        private (CheckBox Box, string Folder)[] Spots => [(Desktop, Shortcuts.Desktop), (Start, Shortcuts.StartMenu)];
+        private void Renamed() { if (Mine(Shortcuts.Ours()) is { Count: > 0 } m && m[0].Name != Name.Text.Trim()) Rebuild(); }
 
-        List<Shortcut> Mine(List<Shortcut> all) => all.Where(s => s.Arguments == arguments).ToList();
-        (CheckBox Box, string Folder)[] Spots() => [(desktop, Shortcuts.Desktop), (start, Shortcuts.StartMenu)];
-
-        void Rebuild()
+        private void Rebuild()
         {
-            if (filling) return;
+            if (_filling) return;
             Ui.Try(() =>
             {
                 var old = Mine(Shortcuts.Ours());
-                var (id, custom) = selected();
-                foreach (var (box, folder) in Spots())
+                var (id, custom) = _selected();
+                foreach (var (box, folder) in Spots)
                 {
                     // the new one first: when the name is taken, the old shortcut is still there
-                    var made = box.IsChecked == true ? Shortcuts.Create(folder, name.Text, arguments, IconLibrary.IcoFile(id, custom)) : null;
+                    var made = box.IsChecked == true ? Shortcuts.Create(folder, Name.Text, _arguments, IconLibrary.IcoFile(id, custom)) : null;
                     foreach (var s in old.Where(s => Paths.Same(s.Folder, folder) && !Paths.Same(s.File, made))) File.Delete(s.File);
                 }
             });
             Fill(Shortcuts.Ours());
         }
 
-        void Fill(List<Shortcut> all)
+        private void Fill(List<Shortcut> all)
         {
-            filling = true;
+            _filling = true;
             var mine = Mine(all);
-            foreach (var (box, folder) in Spots()) box.IsChecked = mine.Any(s => Paths.Same(s.Folder, folder));
+            foreach (var (box, folder) in Spots) box.IsChecked = mine.Any(s => Paths.Same(s.Folder, folder));
             if (mine.FirstOrDefault() is { } first)
             {
-                name.Text = first.Name;
-                IconPicker.Select(icon, Path.GetFileNameWithoutExtension(first.Icon), first.Icon);
+                Name.Text = first.Name;
+                IconPicker.Select(Icon, Path.GetFileNameWithoutExtension(first.Icon), first.Icon);
             }
-            filling = false;
+            _filling = false;
         }
-
-        desktop.Click += (_, _) => Rebuild();
-        start.Click += (_, _) => Rebuild();
-        void Renamed() { if (Mine(Shortcuts.Ours()) is { Count: > 0 } m && m[0].Name != name.Text.Trim()) Rebuild(); }
-        name.LostKeyboardFocus += (_, _) => Renamed();
-        name.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Renamed(); };
-        Refresh += Fill;
-
-        var second = Label("Start menu");
-        var controls = Ui.Across(Label("Desktop"), desktop, second, start);
-        second.Margin = new Thickness(22, 0, 0, 0);
-        Row(title, description, controls, "shortcut icon desktop start menu name").Margin = new Thickness(0, 0, 0, 2);
-        var iconLabel = Label("Icon");
-        var fields = Ui.Across(Label("Name"), name, iconLabel, icon);
-        iconLabel.Margin = new Thickness(22, 0, 0, 0);
-        Add(new Expander { Header = "Name and icon", Margin = new Thickness(0, 0, 0, 14), Content = fields });
     }
 
     private void Update()

@@ -65,7 +65,15 @@ public class ClassicPage : PresetPage
             .Help("The Windows emoji are downloaded once from GitHub when you choose them. After that they have a picture here too. Your own emoji font must be a TTF file.");
 
         var menus = EnginePresets.All.Where(p => p.Section == "Classic menus").ToList();
-        Section("Old menus", menus.Any(p => !p.Supported) ? "These only work while Fleasion is on." : null);
+        Section("Old menus");
+        var on = Ui.Button("", SetUpFleasion, accent: true);
+        var needs = Row("These need Fleasion", "", on, "fleasion locked");
+        Refresh += () =>
+        {
+            needs.Shown = menus.Any(p => !p.Supported) && !FleasionReady;
+            needs.Description = Fleasion.IsInstalled ? "It is installed, but turned off." : "Install it first. Then you can pick old menus here.";
+            on.Content = Fleasion.IsInstalled ? "Turn on" : "Set up Fleasion";
+        };
         foreach (var p in menus) AddMenu(p);
 
         Section("Miscellaneous");
@@ -85,6 +93,15 @@ public class ClassicPage : PresetPage
 
     public override void OnShown() { base.OnShown(); Refresh?.Invoke(); }
 
+    private bool FleasionReady => Fleasion.IsInstalled && Settings.FleasionMode != "Off";
+
+    private void SetUpFleasion()
+    {
+        if (!Fleasion.IsInstalled) { (Window.GetWindow(this) as MainWindow)?.GoToPage("Fleasion"); return; }
+        Settings.FleasionMode = "Auto";
+        Refresh?.Invoke();
+    }
+
     private static byte[]? Read(string? file) => File.Exists(file) ? File.ReadAllBytes(file) : null;
 
     /// <summary>The downloaded font, or before that the one of this Windows if it is the same generation.</summary>
@@ -101,7 +118,11 @@ public class ClassicPage : PresetPage
         var picker = new PreviewPicker(title);
         var choices = p.Options.Select((o, i) => i < names.Length
             ? new PreviewChoice(i.ToString(), names[i].Label, () => Pictures.Embedded(names[i].Picture)) : new PreviewChoice(i.ToString(), o.Label)).ToList();
-        void Fill() => picker.Show(choices, p.Current(Settings.FastFlags).ToString()); // -1 when the flags were set by hand
+        void Fill()
+        {
+            picker.Show(choices, p.Current(Settings.FastFlags).ToString()); // -1 when the flags were set by hand
+            picker.IsEnabled = p.Supported || FleasionReady || Screenshots.Active;
+        }
         picker.Chosen += option =>
         {
             Editor.Remember();

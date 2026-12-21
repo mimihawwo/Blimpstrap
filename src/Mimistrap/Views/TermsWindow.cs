@@ -46,7 +46,7 @@ public class TermsWindow : Window
     public static bool Ask(Settings settings)
     {
         if (settings.TermsAccepted) return true;
-        if (new TermsWindow(ask: true).ShowDialog() != true) return false;
+        if (Ui.InFront(new TermsWindow(ask: true)).ShowDialog() != true) return false;
         settings.TermsAccepted = true;
         settings.Save();
         return true;

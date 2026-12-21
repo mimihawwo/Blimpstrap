@@ -183,6 +183,29 @@ public sealed class ExtrasTests : IDisposable
         Assert.Equal(("Normal", 1, "", 0), (s.Priority, s.Programs.Count, s.Programs[0].Arguments, s.FlagProfiles.Count));
     }
 
+    [Fact]
+    public void Chosen_folder_is_used_once_and_an_old_one_is_kept()
+    {
+        var dir = Directory.CreateTempSubdirectory("mimi").FullName;
+        try
+        {
+            Assert.Equal(Path.Combine(dir, "Blimpstrap"), Paths.HomeIn(dir));
+            Assert.Equal(Path.Combine(dir, "Blimpstrap"), Paths.HomeIn(Path.Combine(dir, "Blimpstrap")));
+            Directory.CreateDirectory(Path.Combine(dir, "Mimistrap", "Versions"));
+            Assert.Equal(Path.Combine(dir, "Mimistrap"), Paths.HomeIn(dir));
+            Assert.False(new Settings().MultiInstance);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Own_fleasion_file_must_be_a_program()
+    {
+        var file = Path.GetTempFileName();
+        try { Assert.Throws<InvalidDataException>(() => Fleasion.UseOwn(file)); }
+        finally { File.Delete(file); }
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public void Install_and_uninstall_touch_only_our_own_things(bool everything)
     {
@@ -207,6 +230,20 @@ public sealed class ExtrasTests : IDisposable
             using (var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Installation.RegistryKey))
                 Assert.Equal($"\"{Paths.InstalledExe}\" --uninstall", key!.GetValue("UninstallString"));
             Assert.Equal("-player", Shortcuts.Ours().Single().Arguments);
+            Assert.Equal(Path.Combine(dir, "games", "Blimpstrap", "App"), Paths.App);
+
+            // another folder: the program moves there, and nothing of it stays behind
+            var before = Paths.App;
+            Paths.RobloxRoot = In("other");
+            Installation.Install(from);
+            Assert.Equal(Path.Combine(dir, "other", "Blimpstrap", "App"), Paths.App);
+            Assert.False(Directory.Exists(before));
+            Assert.Equal("-player", Shortcuts.Ours().Single().Arguments);
+            Paths.AppFolder = null;
+            Installation.Locate(); // a new start
+            Assert.Equal(Path.Combine(dir, "other", "Blimpstrap", "App"), Paths.App);
+            Paths.RobloxRoot = Path.Combine(dir, "games");
+            Installation.Install(from);
 
             // things that belong to someone else, next to ours
             File.WriteAllText(Path.Combine(Shortcuts.Desktop, "Other.lnk"), "");
@@ -219,7 +256,7 @@ public sealed class ExtrasTests : IDisposable
             Assert.False(File.Exists(link));
             Assert.True(File.Exists(Path.Combine(Shortcuts.Desktop, "Other.lnk")));
             Assert.True(File.Exists(Path.Combine(dir, "games", "mine.txt")));
-            Assert.False(Directory.Exists(Path.Combine(dir, "games", "Mimistrap")));
+            Assert.False(Directory.Exists(Path.Combine(dir, "games", "Blimpstrap", "Versions")));
             Assert.Equal(!everything, File.Exists(Paths.SettingsFile));
             Assert.Equal(!everything, File.Exists(Path.Combine(Paths.Modifications, "a.png")));
             Assert.Null(Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Installation.RegistryKey));
@@ -227,7 +264,7 @@ public sealed class ExtrasTests : IDisposable
         finally
         {
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(Installation.RegistryKey, false);
-            (Shortcuts.Desktop, Shortcuts.StartMenu, Installation.RegistryKey, Paths.Base, Paths.RobloxRoot) = (oldDesktop, oldStart, oldKey, oldBase, null);
+            (Shortcuts.Desktop, Shortcuts.StartMenu, Installation.RegistryKey, Paths.Base, Paths.RobloxRoot, Paths.AppFolder) = (oldDesktop, oldStart, oldKey, oldBase, null, null);
             Directory.Delete(dir, true);
         }
     }

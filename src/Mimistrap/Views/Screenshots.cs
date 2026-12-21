@@ -24,7 +24,7 @@ public static class Screenshots
         var sample = new Settings { Theme = theme, Programs = { new Companion { Path = Paths.Executable } } };
         FlagImport.Read("""{"DFIntDebugFRMQualityLevelOverride":"21","FFlagPlayerListReskin4":"False","FFlagExampleAddedByHand":"1"}""", sample.FastFlags).ApplyTo(sample.FastFlags);
         var main = new MainWindow(sample, null) { ShowActivated = false };
-        main.Show();
+        Away(main).Show();
         foreach (var name in main.PageNames)
         {
             main.GoToPage(name);
@@ -34,17 +34,17 @@ public static class Screenshots
             if (main.CurrentBody is { } body) Save(body, Path.Combine(folder, $"full-{name}.png"), theme);
         }
         var terms = TermsWindow.Sample();
-        terms.Show();
+        Away(terms).Show();
         await Settle(400);
         Save((FrameworkElement)terms.Content, Path.Combine(folder, "terms.png"), theme);
         terms.Hide();
         var uninstall = new UninstallWindow { ShowActivated = false };
-        uninstall.Show();
+        Away(uninstall).Show();
         await Settle(300);
         Save((FrameworkElement)uninstall.Content, Path.Combine(folder, "uninstall.png"), theme);
         uninstall.Hide();
         var setup = new SetupWindow(new Settings()) { ShowActivated = false };
-        setup.Show();
+        Away(setup).Show();
         for (int i = 0; i < setup.PageCount; i++)
         {
             setup.Go(i);
@@ -52,17 +52,38 @@ public static class Screenshots
             Save((FrameworkElement)setup.Content, Path.Combine(folder, $"setup-{i}.png"), "Dark");
         }
         setup.Hide();
+        var turning = new System.Windows.Controls.Canvas { Width = 300 * 9, Height = 230, Background = Look.Solid(0x6A2A80) };
+        for (int i = 0; i < 9; i++)
+        {
+            var ship = new Airship(240, Look.Solid(0xD63A86));
+            ship.Pose(1 - i / 4.0, 0.03);
+            System.Windows.Controls.Canvas.SetLeft(ship, 30 + i * 300);
+            System.Windows.Controls.Canvas.SetTop(ship, 40);
+            turning.Children.Add(ship);
+        }
+        var stage = Away(new Window { Content = turning, SizeToContent = SizeToContent.WidthAndHeight });
+        stage.Show();
+        await Settle(300);
+        Save(turning, Path.Combine(folder, "turning.png"), "Dark");
+        stage.Hide();
         foreach (var style in LoaderCatalog.All)
         {
             var w = style.Create(LoaderOptions.From(new Settings { LoaderShowBuild = true }));
             w.ShowActivated = false;
             w.SetStatus("Installing Roblox...");
             w.SetProgress(0.4); w.SetBuild("production", "0.700.0.7000000");
-            w.Show();
+            Away(w).Show();
             await Settle(500);
             Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}.png"), "Light");
             w.CloseLoader();
         }
+    }
+
+    /// <summary>Far outside every screen and not in the taskbar, so nobody at the PC is disturbed.</summary>
+    private static T Away<T>(T w) where T : Window
+    {
+        (w.WindowStartupLocation, w.Left, w.Top, w.ShowInTaskbar, w.ShowActivated) = (WindowStartupLocation.Manual, -20000, -20000, false, false);
+        return w;
     }
 
     private static async Task Settle(int ms)

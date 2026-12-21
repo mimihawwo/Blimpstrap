@@ -90,6 +90,13 @@ public static class Look
         move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(dy, 0, time) { BeginTime = begin, EasingFunction = Out });
     }
 
+    public static void Later(int ms, Action run)
+    {
+        var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        wait.Tick += (_, _) => { wait.Stop(); run(); };
+        wait.Start();
+    }
+
     /// <summary>A small bounce, for a clicked icon.</summary>
     public static void Pop(FrameworkElement e)
     {
@@ -100,31 +107,6 @@ public static class Look
         var pop = new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(420)) { EasingFunction = new BackEase { Amplitude = 0.9, EasingMode = EasingMode.EaseOut } };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-    }
-
-    /// <summary>The airship from the logo, without its tile. Same shapes as tools/make-logo.ps1.</summary>
-    public static FrameworkElement Blimp(double width, Brush body, Brush lines, ImageSource? ad = null)
-    {
-        static Geometry Geo(string d) => Geometry.Parse(d);
-        var g = new DrawingGroup();
-        using (var dc = g.Open())
-        {
-            var round = new Pen(body, 12) { LineJoin = PenLineJoin.Round };
-            dc.DrawGeometry(body, round, Geo("M 128,190 L 92,146 L 146,146 L 196,190 Z"));
-            dc.DrawGeometry(body, round, Geo("M 128,276 L 92,320 L 146,320 L 196,276 Z"));
-            dc.DrawEllipse(body, null, new Point(262, 233), 172, 82);
-            var line = new Pen(lines, 9) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-            dc.DrawLine(line, new Point(76, 233), new Point(168, 233));
-            dc.DrawGeometry(null, line, Geo("M 208,174 Q 238,233 208,292"));
-            dc.DrawGeometry(null, line, Geo("M 322,172 Q 352,233 322,294"));
-            if (ad is not null) dc.DrawImage(ad, new Rect(234, 188, 90, 90));
-            dc.DrawRoundedRectangle(body, null, new Rect(218, 330, 100, 38), 16, 16);
-            var strut = new Pen(body, 11);
-            dc.DrawLine(strut, new Point(238, 308), new Point(238, 334));
-            dc.DrawLine(strut, new Point(298, 308), new Point(298, 334));
-            foreach (var x in new[] { 240, 268, 296 }) dc.DrawEllipse(lines, null, new Point(x, 349), 7, 7);
-        }
-        return new Image { Source = new DrawingImage(g), Width = width, Stretch = Stretch.Uniform };
     }
 
     /// <summary>Runs an endless animation only while its window is in front, so nothing is drawn behind a game.</summary>

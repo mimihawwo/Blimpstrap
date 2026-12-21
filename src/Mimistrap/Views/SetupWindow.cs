@@ -28,16 +28,18 @@ public class SetupWindow : Window
     private TextBlock? _name, _line; // on the first page
     private bool _busy;
     private int _index;
-    private bool _install = true, _robloxShortcut, _appShortcut, _startMenu; // only created at the last step
+    private bool _desktop, _startMenu, _robloxShortcut, _appShortcut; // only created at the last step
 
-    /// <summary>Asked after the opening scene and before the first page. No = the setup closes.</summary>
-    public Func<bool>? AskFirst { get; init; }
+    /// <summary>Makes the settings window that takes over at the end. Without one the setup just closes.</summary>
+    public Func<Window>? OpenSettings { get; init; }
+    /// <summary>The user picked "Install and play".</summary>
+    public bool Play { get; private set; }
 
     public SetupWindow(Settings settings)
     {
         _target = settings;
         _settings = settings.Clone();
-        _robloxShortcut = _appShortcut = _startMenu = !settings.SetupDone; // running setup again shouldn't bring back deleted shortcuts
+        _desktop = _startMenu = _robloxShortcut = _appShortcut = !settings.SetupDone; // running setup again shouldn't bring back deleted shortcuts
         Closed += (_, _) => { if (!Finished) Ui.ApplyTheme(_target.Theme); };
         Title = "Welcome to Blimpstrap";
         Icon = IconLibrary.Load("mimistrap");
@@ -47,10 +49,10 @@ public class SetupWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ThemeMode = ThemeMode.Dark; global::Mimistrap.Views.Look.Pink(Resources); // the backdrop is dark, so the controls must be too
 
-        _pages = new Func<FrameworkElement>[] { Welcome, PickLook, Place, Play, Extras, Ready };
-        _skip = Ui.Button("Skip setup", () => { _install = _robloxShortcut = _appShortcut = false; _ = Finish(); });
+        _pages = new Func<FrameworkElement>[] { Welcome, PickLook, Place, Playing, Extras, Ready };
+        _skip = Ui.Button("Skip setup", () => { _robloxShortcut = _appShortcut = false; _ = Finish(install: false); });
         _back = Ui.Button("Back", () => Go(_index - 1));
-        _next = Ui.Button("Next", () => { if (_index == _pages.Length - 1) _ = Finish(); else Go(_index + 1); }, accent: true);
+        _next = Ui.Button("Next", () => Go(_index + 1), accent: true);
         _next.IsDefault = true;
 
         var bar = new DockPanel { Margin = new Thickness(24, 0, 24, 18), LastChildFill = false };
@@ -78,7 +80,6 @@ public class SetupWindow : Window
         Closing += (_, e) => e.Cancel = _busy; // not halfway through installing
         Go(0, 0);
         if (Look.Moves) Intro();
-        else if (AskFirst is not null) ContentRendered += (_, _) => Ask();
     }
 
     /// <summary>Like a console starting up: black, the sky, the blimp, the name, a calm moment. Then it all moves up into the first page.</summary>
@@ -106,7 +107,7 @@ public class SetupWindow : Window
             PreviewMouseDown -= Skip;
             PreviewKeyDown -= Skip;
             ((Grid)Content).Children.Remove(black);
-            if (!IsLoaded || !Ask()) return;
+            if (!IsLoaded) return;
             int ms = fast ? 350 : 1000;
             Fade(_name, 1, 200);
             FlyFor(0, ms);
@@ -115,13 +116,6 @@ public class SetupWindow : Window
             Fade(_bar, 1, 500, ms - 300);
             _bar.IsHitTestVisible = true;
         };
-    }
-
-    private bool Ask()
-    {
-        if (AskFirst?.Invoke() == false) { Close(); return false; }
-        _settings.TermsAccepted = _target.TermsAccepted; // the draft was made before the question
-        return true;
     }
 
     private static void Move(Animatable what, DependencyProperty property, double to, int ms, int delay = 0)
@@ -167,7 +161,8 @@ public class SetupWindow : Window
         FlyFor(_index, flight);
         _back.Visibility = _index == 0 ? Visibility.Hidden : Visibility.Visible;
         _skip.Visibility = _index == _pages.Length - 1 ? Visibility.Hidden : Visibility.Visible;
-        _next.Content = _index == 0 ? "Get started" : _index < _pages.Length - 1 ? "Next" : _install ? "Install" : "Open settings";
+        _next.Visibility = _index == _pages.Length - 1 ? Visibility.Collapsed : Visibility.Visible; // the last page has two buttons of its own
+        _next.Content = _index == 0 ? "Get started" : "Next";
         _step.Text = _index > 0 && _index < _pages.Length - 1 ? $"Step {_index} of {_pages.Length - 2}" : "";
     }
 
@@ -179,7 +174,8 @@ public class SetupWindow : Window
 
     public bool Finished { get; private set; }
 
-    private async Task Finish()
+    /// <param name="play">Start Roblox afterwards instead of opening the settings.</param>
+    private async Task Finish(bool install = true, bool play = false)
     {
         if (_busy) return;
         _settings.SetupDone = true;
@@ -194,20 +190,25 @@ public class SetupWindow : Window
         (_target.MultiInstance, _target.FleasionMode) = (_settings.MultiInstance, _settings.FleasionMode);
         (_target.DiscordMode, _target.KeepHistory, _target.ExitOnLeave, _target.SetupDone) = (_settings.DiscordMode, _settings.KeepHistory, _settings.ExitOnLeave, true);
         _target.RobloxRoot = _settings.RobloxRoot;
-        if (_install)
+        if (install)
         {
             _busy = true;
-            try { await Installing(() => Installation.Install()); }
+            try { await Installing(() => Installation.Install(), play ? "Starting Roblox..." : "Opening the settings..."); }
             catch (Exception ex) { Logger.Write(ex, "Setup could not install"); Ui.Warn($"Blimpstrap could not be installed. You can try again under Settings.\n\n{ex.Message}"); }
             _busy = false;
         }
         CreateShortcuts();
-        Finished = true;
-        Close();
+        (Finished, Play) = (true, play);
+        if (play || OpenSettings is null) { Close(); return; }
+        var next = Ui.InFront(OpenSettings());
+        next.WindowStartupLocation = WindowStartupLocation.Manual;
+        (next.Left, next.Top) = (Math.Max(0, Left + (Width - next.Width) / 2), Math.Max(0, Top + (Height - next.Height) / 2));
+        next.ContentRendered += (_, _) => Close(); // only when the other one is there, so nothing flashes in between
+        next.Show();
     }
 
     /// <summary>The last page while the work runs: the blimp above a bar, like the launch window. At the end it flies off.</summary>
-    public async Task Installing(Action work)
+    public async Task Installing(Action work, string then)
     {
         var rail = new LoaderRail { Width = 520, Height = 8, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 22, 0, 0) };
         rail.SetLayers(new Border { Background = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)), CornerRadius = new CornerRadius(4) }, new Border { Background = Brushes.White, CornerRadius = new CornerRadius(4) });
@@ -221,7 +222,7 @@ public class SetupWindow : Window
         await Task.Run(work);
         await least;
         _name!.Text = "Done";
-        _line!.Text = "Opening the settings...";
+        _line!.Text = then;
         pilot.SetProgress(1);
         if (Look.Moves) await Task.Delay(1400);
     }
@@ -229,7 +230,7 @@ public class SetupWindow : Window
     private void CreateShortcuts()
     {
         var failed = new List<string>();
-        foreach (var folder in _startMenu ? new[] { Shortcuts.Desktop, Shortcuts.StartMenu } : new[] { Shortcuts.Desktop })
+        foreach (var folder in new[] { (_desktop, Shortcuts.Desktop), (_startMenu, Shortcuts.StartMenu) }.Where(f => f.Item1).Select(f => f.Item2))
             foreach (var (wanted, name, arguments, icon) in new[] { (_robloxShortcut, "Roblox", "-player", _settings.LoaderIcon), (_appShortcut, "Blimpstrap", "", "mimistrap") })
             {
                 if (!wanted) continue;
@@ -274,12 +275,11 @@ public class SetupWindow : Window
         DockPanel.SetDock(control, Dock.Right);
         var text = new StackPanel { Children = { White(title, 14, FontWeights.Normal) }, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
         if (help.Length > 0) { var h = White(help, 12, FontWeights.Normal); h.Opacity = 0.75; text.Children.Add(h); }
-        return new Border
-        {
-            Background = new SolidColorBrush(Color.FromArgb(120, 10, 12, 24)), CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(0, 0, 0, 8),
-            Child = new DockPanel { Children = { control, text } },
-        };
+        return Card(new DockPanel { Children = { control, text } });
     }
+
+    private static Border Card(UIElement inside) => new()
+    { Background = new SolidColorBrush(Color.FromArgb(120, 10, 12, 24)), CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 11, 16, 11), Margin = new Thickness(0, 0, 0, 8), Child = inside };
 
     private static CheckBox Switch(bool on, Action<bool> set)
     {
@@ -315,22 +315,41 @@ public class SetupWindow : Window
 
     private FrameworkElement Place()
     {
-        var p = Page("Install and shortcuts", "Where everything goes, and how you open it.");
-        var path = new TextBox { Width = 330, IsReadOnly = true };
-        void SetRoot(string? root) { _settings.RobloxRoot = root; path.Text = LaunchPage.VersionsIn(root); }
+        var p = Page("Choose where to install", "Blimpstrap and Roblox both go into this folder. Roblox needs about 1 GB.");
+        var path = new TextBox { IsReadOnly = true, VerticalContentAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(path, "Folder");
+        void SetRoot(string? root) { _settings.RobloxRoot = root; path.Text = Paths.HomeIn(root); }
         SetRoot(_settings.RobloxRoot);
-        p.Children.Add(Line("Install Blimpstrap", "Adds it to Windows' list of apps, where you can also uninstall it.", Switch(_install, v => _install = v)));
-        p.Children.Add(Line("Roblox folder", "Roblox needs about 1 GB.", Ui.Across(path, Ui.Button("Browse", () => LaunchPage.Browse(SetRoot)), Ui.Button("Default", () => SetRoot(null)))));
-        p.Children.Add(Line("Roblox shortcut", "On the desktop. Starts Roblox with the icon you picked.", Switch(_robloxShortcut, v => _robloxShortcut = v)));
-        p.Children.Add(Line("Blimpstrap shortcut", "On the desktop. Opens these settings.", Switch(_appShortcut, v => _appShortcut = v)));
-        p.Children.Add(Line("Also in the Start menu", "Adds the same shortcuts there.", Switch(_startMenu, v => _startMenu = v)));
+        var buttons = Ui.Across(Ui.Button("Browse", () => LaunchPage.Browse(SetRoot)), Ui.Button("Reset", () => SetRoot(null)));
+        buttons.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(buttons, Dock.Right);
+        p.Children.Add(Card(new DockPanel { Children = { buttons, path } }));
+
+        Head("Shortcuts", "Where do you want them?");
+        Pair(Line("Desktop", "", Switch(_desktop, v => _desktop = v)), Line("Start menu", "", Switch(_startMenu, v => _startMenu = v)));
+        Head("", "What should they open?");
+        Pair(Line("Launch Roblox", "", Switch(_robloxShortcut, v => _robloxShortcut = v)), Line("Blimpstrap settings", "", Switch(_appShortcut, v => _appShortcut = v)));
         return p;
+
+        void Head(string title, string text)
+        {
+            if (title.Length > 0) { var t = White(title, 20, FontWeights.SemiBold); t.Margin = new Thickness(0, 14, 0, 0); p.Children.Add(t); }
+            var line = White(text, 13, FontWeights.Normal);
+            line.Opacity = 0.85;
+            line.Margin = new Thickness(0, 2, 0, 8);
+            p.Children.Add(line);
+        }
+        void Pair(FrameworkElement a, FrameworkElement b)
+        {
+            (a.Margin, b.Margin) = (new Thickness(0, 0, 4, 8), new Thickness(4, 0, 0, 8));
+            p.Children.Add(new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Children = { a, b } });
+        }
     }
 
-    private FrameworkElement Play()
+    private FrameworkElement Playing()
     {
         var p = Page("How you play", "Blimpstrap doesn't start with Windows and doesn't stay in the tray.");
-        p.Children.Add(Line("Show my game on Discord", "Needs a Discord application ID, which you can add under Integrations.",
+        p.Children.Add(Line("Show my game on Discord", "",
             Pick(new[] { ("Off", "Nothing"), ("Roblox", "Roblox"), ("Mimistrap", "Roblox with a Blimpstrap badge") }, _settings.DiscordMode, v => _settings.DiscordMode = v)));
         p.Children.Add(Line("Remember recent games", "Kept on this PC for five days.", Switch(_settings.KeepHistory, v => _settings.KeepHistory = v)));
         p.Children.Add(Line("Close Roblox when I leave a game", "", Switch(_settings.ExitOnLeave, v => _settings.ExitOnLeave = v)));
@@ -346,5 +365,26 @@ public class SetupWindow : Window
         return p;
     }
 
-    private FrameworkElement Ready() => Front("You're ready", "Your current launcher still opens Roblox from the website. Under Bootstrapper you can make Blimpstrap the default. More shortcuts are under Shortcuts.", 32);
+    private FrameworkElement Ready()
+    {
+        var p = Front("You're ready", "Your current launcher still opens Roblox from the website. You can change that under Bootstrapper.", 32);
+        Button Big(string glyph, string title, string text, bool play)
+        {
+            var icon = Ui.Glyph(glyph, 22);
+            icon.Margin = new Thickness(0, 0, 14, 0);
+            var words = new StackPanel { Children = { White(title, 16, FontWeights.SemiBold), White(text, 12.5, FontWeights.Normal) } };
+            var row = new DockPanel { Children = { icon, words } };
+            var b = new Button { Content = row, Width = 330, Padding = new Thickness(18, 13, 18, 14), Margin = new Thickness(6, 22, 6, 0), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            System.Windows.Automation.AutomationProperties.SetName(b, title);
+            if (play) b.SetResourceReference(StyleProperty, "AccentButtonStyle");
+            b.Click += (_, _) => _ = Finish(play: play);
+            return b;
+        }
+        p.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+            Children = { Big("\uE768", "Install and play", "Gets Roblox ready and starts it.", true), Big("\uE713", "Install and configure", "Opens the settings.", false) },
+        });
+        return p;
+    }
 }

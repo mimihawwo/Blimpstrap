@@ -22,7 +22,7 @@ public class Settings
 
     public bool ConfirmSecondLaunch { get; set; } = true;
     /// <summary>Allow several Roblox windows at once.</summary>
-    public bool MultiInstance { get; set; } = true;
+    public bool MultiInstance { get; set; } = false;
     public bool ExitOnLeave { get; set; } = false;
     /// <summary>Normal, AboveNormal or High.</summary>
     public string Priority { get; set; } = "Normal";
@@ -68,14 +68,13 @@ public class Settings
     public bool ShowGameIcon { get; set; } = true;
     public bool ShowGamePageButton { get; set; } = true;
 
-    /// <summary>
-    /// Discord application ID. Create an app at discord.com/developers named "Roblox"
-    /// and upload art assets named "roblox" and "mimistrap".
-    /// </summary>
+    /// <summary>The user's own Discord application. Empty = Blimpstrap's.</summary>
     public string DiscordAppId { get; set; } = "";
-    /// <summary>"Customizing Blimpstrap" while the settings window is open, with its own Discord application.</summary>
+    /// <summary>The application every status belongs to. IDs are public, this is not a secret.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DiscordApplication => DiscordAppId.Length > 0 && DiscordAppId.All(char.IsAsciiDigit) ? DiscordAppId : "1576964354467831979";
+    /// <summary>"Customizing Blimpstrap" while the settings window is open.</summary>
     public bool DiscordWhileEditing { get; set; } = true;
-    public string DiscordEditorAppId { get; set; } = "";
 
     // --- Activity ---
     public bool KeepHistory { get; set; } = true;
@@ -145,7 +144,6 @@ public class Settings
         s.SkyColors ??= d.SkyColors;
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
-        s.DiscordEditorAppId ??= d.DiscordEditorAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         if (s.Priority is not ("Normal" or "AboveNormal" or "High")) s.Priority = d.Priority;
         s.Programs = (s.Programs ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Path)).ToList();
@@ -224,6 +222,10 @@ public class State
     public string? InstalledVersion { get; set; }
     /// <summary>Set by Repair: the next launch installs Roblox again even if it looks complete.</summary>
     public bool Reinstall { get; set; }
+    /// <summary>See <see cref="Paths.AppFolder"/>.</summary>
+    public string? AppFolder { get; set; }
+    /// <summary>A former place of the program that could not be emptied yet, because it was running from there.</summary>
+    public string? OldAppFolder { get; set; }
     /// <summary>Who opened Roblox links before Blimpstrap did.</summary>
     public Dictionary<string, string> PreviousLinks { get; set; } = new();
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>

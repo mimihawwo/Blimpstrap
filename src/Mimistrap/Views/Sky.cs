@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -93,19 +92,20 @@ public class Sky : Grid
     /// <summary>Settable, so any hour can be looked at.</summary>
     public static Func<double> Hour { get; set; } = () => DateTime.Now.TimeOfDay.TotalHours;
 
-    private readonly double _width, _height, _size, _adX;
+    private readonly double _width, _height, _size;
     private readonly GradientStop[] _stops = Enumerable.Range(0, 4).Select(i => new GradientStop(Colors.Black, i / 3.0)).ToArray();
     private readonly Canvas _stars = new() { CacheMode = new BitmapCache(1.5) };
     private readonly Canvas _sun = new() { CacheMode = new BitmapCache(1.5) }, _moon = new() { CacheMode = new BitmapCache(1.5) };
     private readonly SolidColorBrush _lines = new();
     private readonly List<(GradientStop Stop, double Strength)> _shades = new();
     private readonly List<(TranslateTransform Move, double X, double Speed)> _clouds = new();
-    private readonly ScaleTransform _face = new(), _adFace = new(), _blade = new();
-    private readonly TranslateTransform _adMove = new(), _move = new();
+    private readonly Airship _airship;
+    private readonly TranslateTransform _move = new();
     private readonly RotateTransform _tilt = new();
-    private readonly Stopwatch _clock = new();
-    private double _last, _age, _drift, _turns, _painted;
+    private TimeSpan _last;
+    private double _age, _drift, _turns, _painted;
     private string _palette;
+    private readonly bool _always;
 
     /// <summary>The blimp, for a scene that wants to move it with its own transform.</summary>
     public Grid Blimp { get; }
@@ -124,10 +124,9 @@ public class Sky : Grid
     public string Palette { get => _palette; set { _palette = value; Paint(); } }
 
     /// <param name="always">Keep moving when the window is not in front. Only for short scenes.</param>
-    /// <param name="ad">A picture on the side of the blimp.</param>
-    public Sky(double width, double height, string palette, double blimp, bool always = false, ImageSource? ad = null)
+    public Sky(double width, double height, string palette, double blimp, bool always = false)
     {
-        (_width, _height, _size, _palette) = (width, height, blimp, palette);
+        (_width, _height, _size, _palette, _always) = (width, height, blimp, palette, always);
         Background = new LinearGradientBrush(new GradientStopCollection(_stops), new Point(0, 0), new Point(1, 1));
         ClipToBounds = true;
         var back = new Canvas();
@@ -154,39 +153,17 @@ public class Sky : Grid
             var drift = new TranslateTransform();
             var cloud = new Path
             {
-                Data = Geometry.Parse("M 14,34 A 14,14 0 0 1 20,8 A 20,20 0 0 1 56,4 A 16,16 0 0 1 84,16 A 10,10 0 0 1 88,34 Z"),
+                Data = Geometry.Parse("M 14,50 A 14,14 0 0 1 20,24 A 20,20 0 0 1 56,20 A 16,16 0 0 1 84,32 A 10,10 0 0 1 88,50 Z"),
                 Fill = Brushes.White, Opacity = Cloud, LayoutTransform = new ScaleTransform(size * 1.3, size * 1.3),
                 RenderTransform = drift, CacheMode = new BitmapCache(1.5), // moving a finished picture is cheap
             };
-            Put(back, cloud, 0, fy * height);
+            Put(back, cloud, 0, fy * height - 16 * size * 1.3); // its top is 16 lower inside the shape, or it would be cut off
             _clouds.Add((drift, fx * width, (width + 230) / seconds));
         }
         Children.Add(back);
 
-        // the picture on the side is not part of the hull, because the hull is mirrored when the blimp turns round
-        var hull = (Image)Look.Blimp(blimp, Brushes.White, _lines);
-        hull.CacheMode = new BitmapCache(2);
-        var art = ((DrawingImage)hull.Source).Drawing.Bounds;
-        double k = blimp / art.Width, tall = art.Height * k;
-        var side = new Canvas { Width = blimp, Height = tall, RenderTransform = _face, RenderTransformOrigin = new Point(0.5, 0.5) };
-        side.Children.Add(hull);
-        double axis = (233 - art.Top) * k;
-        Put(side, new Ellipse { Width = 11 * k, Height = 84 * k, Fill = _lines, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = _blade }, -9 * k, axis - 42 * k);
-        Put(side, new Ellipse { Width = 17 * k, Height = 17 * k, Fill = Brushes.White }, -12 * k, axis - 8.5 * k);
-        var ship = new Canvas { Width = blimp, Height = tall, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { _tilt, _move } }, Children = { side } };
-        if (ad is not null)
-        {
-            double wide = 90 * k;
-            _adX = (279 - art.Left) * k - blimp / 2;
-            var picture = new Image
-            {
-                Source = ad, Width = wide, Height = wide, CacheMode = new BitmapCache(2), RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = new TransformGroup { Children = { _adFace, _adMove } },
-            };
-            RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
-            Put(ship, picture, blimp / 2 - wide / 2, axis - wide / 2);
-        }
-        Blimp = new Grid { Children = { ship }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        _airship = new Airship(blimp, _lines) { RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new TransformGroup { Children = { _tilt, _move } } };
+        Blimp = new Grid { Children = { _airship }, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Children.Add(Blimp);
         Paint();
         Pose();
@@ -195,7 +172,7 @@ public class Sky : Grid
         {
             if (on == Running) return;
             Running = on;
-            if (on) { Paint(); _last = 0; _clock.Restart(); CompositionTarget.Rendering += Tick; }
+            if (on) { Paint(); _last = default; CompositionTarget.Rendering += Tick; }
             else CompositionTarget.Rendering -= Tick;
         }, always);
     }
@@ -225,10 +202,13 @@ public class Sky : Grid
 
     private void Tick(object? sender, EventArgs e)
     {
-        double now = _clock.Elapsed.TotalSeconds, dt = now - _last;
-        if (dt < 0.0125) return; // fast screens don't need every picture
+        // the time of the picture that is being made, so every step fits the screen. A clock of our own would make it shake.
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        if (now == _last) return; // asked twice for the same picture
+        // A sky that stays open saves power on fast screens. A short scene must not: leaving pictures out makes WPF uneven.
+        if (!_always && _last != default && (now - _last).TotalMilliseconds < 10) return;
+        double dt = _last == default ? 0 : Math.Min((now - _last).TotalSeconds, 0.1);
         _last = now;
-        dt = Math.Min(dt, 0.1);
         _age += dt;
         Frame?.Invoke(dt);
         _drift += dt * Wind;
@@ -242,10 +222,7 @@ public class Sky : Grid
     {
         const double lead = 200;
         foreach (var (move, x, speed) in _clouds) move.X = (x + lead + _drift * speed) % (_width + lead + 30) - lead;
-        _face.ScaleX = Facing;
-        _adFace.ScaleX = Math.Abs(Facing);
-        _adMove.X = _adX * (Facing - 1);
-        _blade.ScaleY = Math.Cos(_turns * 2 * Math.PI);
+        _airship.Pose(Facing, _turns);
         _move.X = Away;
         _move.Y = -_size * 0.035 * Math.Sin(_age * 1.2);
         _tilt.Angle = 5 * Power * Facing + 1.5 * Math.Sin(_age * 0.85);
@@ -300,11 +277,12 @@ public class SkyBanner : Border
 /// <summary>Covers the settings window for a moment while it opens. A click or key skips it.</summary>
 public static class OpeningScene
 {
-    public static void Play(Grid over, Window window, string palette)
+    /// <param name="arrive">False when the blimp is already there, because another window just showed it.</param>
+    public static void Play(Grid over, Window window, string palette, bool arrive = true)
     {
         var sky = new Sky(window.Width, window.Height, palette, 230, always: true) { Power = 0.5 };
         sky.Shade(0.15, 0.62);
-        var fly = new TranslateTransform(-window.Width * 0.75, 40);
+        var fly = arrive ? new TranslateTransform(-window.Width * 0.75, 40) : new TranslateTransform();
         sky.Blimp.RenderTransform = fly;
         sky.Blimp.Margin = new Thickness(0, 0, 0, 130);
         var name = new TextBlock
@@ -336,12 +314,11 @@ public static class OpeningScene
         {
             var time = TimeSpan.FromMilliseconds(950);
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            if (!arrive) { Look.Later(250, Leave); return; }
             fly.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, time) { EasingFunction = ease });
             fly.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, time) { EasingFunction = ease });
             Look.Enter(name, 0, 16, 300, 450);
-            var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1700) };
-            wait.Tick += (_, _) => { wait.Stop(); Leave(); };
-            wait.Start();
+            Look.Later(1700, Leave);
         };
     }
 }

@@ -26,7 +26,7 @@ public class LaunchController
             && !Ui.Confirm("Roblox is already running. Starting it again can end the game you are in.\n\nContinue?"))
             return;
 
-        var loader = LoaderCatalog.Create(_settings);
+        var loader = Ui.InFront(LoaderCatalog.Create(_settings));
         var sound = StartupSound.Play(_settings);
         loader.CancelRequested += () =>
         {

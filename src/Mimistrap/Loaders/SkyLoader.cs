@@ -4,7 +4,7 @@ using Mimistrap.Views;
 
 namespace Mimistrap.Loaders;
 
-/// <summary>Blimpstrap's own launch window: the blimp flies above the bar, with the chosen icon on its side.</summary>
+/// <summary>Blimpstrap's own launch window: the blimp flies above the bar.</summary>
 internal sealed class SkyLoader : StyledLoader
 {
     private readonly SkyPilot _pilot;
@@ -13,7 +13,7 @@ internal sealed class SkyLoader : StyledLoader
     {
         Foreground = BuildColor = Brushes.White;
         BuildTop = 12;
-        var sky = new Sky(640, 360, options.SkyColors, 210, always: true, ad: options.Icon) { Clip = new RectangleGeometry(new Rect(0, 0, 640, 360), 14, 14) };
+        var sky = new Sky(640, 360, options.SkyColors, 210, always: true) { Clip = new RectangleGeometry(new Rect(0, 0, 640, 360), 14, 14) };
         sky.Blimp.Margin = new Thickness(0, 0, 0, 70);
         sky.Shade(0.3, 0.7);
         if (options.ShowBuild) sky.Shade(0.24, 0.08);

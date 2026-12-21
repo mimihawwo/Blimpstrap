@@ -12,7 +12,7 @@ public class LoaderPage : SettingsPage
     public override string Glyph => "\uE790";
 
     private readonly StackPanel _byScene, _byStyle;
-    private readonly SettingRow _colors, _time, _title, _spin;
+    private readonly SettingRow _colors, _time, _title, _spin, _icon;
 
     public LoaderPage(Settings settings) : base(settings, "How Blimpstrap and its launch window look.")
     {
@@ -34,7 +34,7 @@ public class LoaderPage : SettingsPage
             () => Settings.SkyFollowsTime, v => { Settings.SkyFollowsTime = v; Arrange(); }, "real time clock sky colours color blimp");
         Row("Preview", "", Ui.Button("Preview", Preview, accent: true), "test bootstrapper")
             .Help("Shows the launch window with your choices, also unsaved ones. Nothing is downloaded or started.");
-        Row("Icon", "Also used in the taskbar.",
+        _icon = Row("Icon", "",
             IconPicker.Create(Settings.LoaderIcon, Settings.LoaderIconPath, out _, (id, path) => { Settings.LoaderIcon = id; Settings.LoaderIconPath = path; }), "logo bootstrapper title bar");
 
         Section("Customisation");
@@ -62,6 +62,7 @@ public class LoaderPage : SettingsPage
         _time.Shown = sky || Settings.OpeningScene;
         _colors.Shown = _time.Shown && !Settings.SkyFollowsTime;
         _colors.Description = !sky ? "For the opening scene." : Settings.OpeningScene ? "Also for the opening scene." : "";
+        _icon.Description = sky ? "In the taskbar." : "Also used in the taskbar.";
         _title.Shown = style.Shows(LoaderParts.Title);
         _spin.Shown = style.Shows(LoaderParts.BigLogo);
     }

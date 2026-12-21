@@ -38,7 +38,6 @@ public class AboutPage : SettingsPage
         Credit("Unishade", "Draws ReShade over the game (MIT licence).", "https://github.com/" + Shaders.Repo);
         Credit("ReShade", "Runs the effects (BSD 3-Clause licence).", "https://github.com/crosire/reshade");
         Credit("Fleasion", "Swaps game files while you play (GPL-3.0). A separate program.", "https://github.com/" + Fleasion.Repo);
-        Credit("DiscordRichPresence", "Shows your game on Discord (MIT licence).", "https://github.com/Lachee/discord-rpc-csharp");
 
         Section("Legal");
         Row("Terms of use", "What you agreed to when you started this launcher.", Ui.Button("Read", () => TermsWindow.Read(Window.GetWindow(this)!)), "ban risk responsibility rules");

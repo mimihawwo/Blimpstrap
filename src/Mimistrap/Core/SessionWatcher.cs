@@ -23,7 +23,7 @@ public class SessionWatcher
         _settings = settings; _launch = launch; _roblox = launch.Process;
     }
 
-    private static bool DiscordWanted(Settings s) => s.DiscordMode != "Off" && !string.IsNullOrWhiteSpace(s.DiscordAppId);
+    private static bool DiscordWanted(Settings s) => s.DiscordMode != "Off";
 
     public static bool IsNeeded(Settings s) =>
         DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.Borderless || s.KeepHistory || s.ExitOnLeave

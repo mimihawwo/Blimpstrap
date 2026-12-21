@@ -79,6 +79,18 @@ public abstract class SettingsPage : UserControl
         return fold;
     }
 
+    /// <summary>Puts the rows added by <paramref name="fill"/> next to each other, like Bloxstrap's shortcut switches.</summary>
+    protected void Beside(Action fill)
+    {
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+        var outer = _into;
+        outer.Children.Add(grid);
+        _into = grid;
+        try { fill(); } finally { _into = outer; }
+        for (int i = 0; i < grid.Children.Count; i++)
+            ((FrameworkElement)grid.Children[i]).Margin = new Thickness(i == 0 ? 0 : 4, 0, i == grid.Children.Count - 1 ? 0 : 4, 7);
+    }
+
     /// <summary>A card that opens another page.</summary>
     protected SettingRow Link(string title, string description, string page, string keywords = "")
     {
@@ -277,6 +289,15 @@ public static class Ui
             p.Children.Add(items[i]);
         }
         return p;
+    }
+
+    /// <summary>Opens a window in front of everything else. Windows often puts a new program behind the one that was used last.</summary>
+    public static T InFront<T>(T window) where T : Window
+    {
+        if (Screenshots.Active) return window;
+        window.Topmost = true;
+        window.ContentRendered += (_, _) => { window.Activate(); window.Topmost = false; };
+        return window;
     }
 
     public static bool Confirm(string message, string title = "Blimpstrap") =>

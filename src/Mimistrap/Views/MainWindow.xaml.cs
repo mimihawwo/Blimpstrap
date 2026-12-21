@@ -16,7 +16,8 @@ public partial class MainWindow : Window
     private readonly EditorPresence _discord = new();
     private string _savedJson;
 
-    public MainWindow(Settings settings, string? page = null)
+    /// <param name="fromSetup">The setup hands over: its sky covers this window for a moment.</param>
+    public MainWindow(Settings settings, string? page = null, bool fromSetup = false)
     {
         _settings = settings;
         _savedJson = settings.ToJson();
@@ -42,10 +43,11 @@ public partial class MainWindow : Window
         Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
 
         Logo.MouseEnter += (_, _) => Look.Pop(Logo);
-        if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette);
+        if (fromSetup && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette, arrive: false);
+        else if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette);
         if (!Screenshots.Active)
         {
-            void Tell() => _discord.Update(_settings, _current!.Title, EditorPresence.Wanted(_settings) ? LaunchController.RunningClients() : 0);
+            void Tell() => _discord.Update(_settings, _current!.Title, _settings.DiscordWhileEditing ? LaunchController.RunningClients() : 0);
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; // Roblox can open and close meanwhile
             timer.Tick += (_, _) => Tell();
             timer.Start();
@@ -152,6 +154,7 @@ public partial class MainWindow : Window
             foreach (var p in _pages) p.CommitEdits();
             _settings.Save();
             _savedJson = _settings.ToJson();
+            if (Installation.IsInstalled && !Paths.Same(Paths.App, Paths.AppTarget)) Installation.Install(); // the folder was changed
             (PageHost.Content as SettingsPage)?.OnShown(); // the install folder may have changed
             StatusText.Text = $"Saved at {DateTime.Now:HH:mm:ss}. Changes apply the next time Roblox starts.";
             return true;

@@ -30,13 +30,13 @@ public class LaunchPage : SettingsPage
             new[] { ("Normal", "Normal"), ("AboveNormal", "Above normal"), ("High", "High") }, () => Settings.Priority, v => Settings.Priority = v, "cpu performance process");
 
         Section("Install location");
-        var path = new TextBox { Width = 330, IsReadOnly = true, Text = Paths.Versions };
+        var path = new TextBox { Width = 330, IsReadOnly = true, Text = Paths.HomeIn(Settings.RobloxRoot) };
         void SetRoot(string? root)
         {
             Settings.RobloxRoot = root;
-            path.Text = VersionsIn(root);
+            path.Text = Paths.HomeIn(root);
         }
-        Row("Folder", "Where Roblox is installed. Files that are already installed stay where they are, and Roblox downloads again into the new folder.",
+        Row("Folder", "Blimpstrap and Roblox are both in here. After a change, Blimpstrap moves when you save, and Roblox downloads again at the next launch.",
             Ui.Across(path, Ui.Button("Browse", () => Browse(SetRoot)), Ui.Button("Reset", () => SetRoot(null))), "path drive games directory");
     }
 
@@ -85,11 +85,9 @@ public class LaunchPage : SettingsPage
         OnShown();
     }
 
-    public static string VersionsIn(string? root) => root is null ? Path.Combine(Paths.Base, "Versions") : Path.Combine(root, "Mimistrap", "Versions");
-
     public static void Browse(Action<string?> set)
     {
-        var dlg = new OpenFolderDialog { Title = "Choose where to install Roblox" };
+        var dlg = new OpenFolderDialog { Title = "Choose where to install Blimpstrap and Roblox" };
         if (dlg.ShowDialog() != true) return;
         try
         {

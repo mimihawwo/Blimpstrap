@@ -20,6 +20,7 @@ public partial class App : Application
         };
 
         var settings = Settings.Load();
+        Installation.Locate();
         Ui.ApplyTheme(settings.Theme);
         History.Load(); // also deletes games older than five days
 
@@ -35,18 +36,23 @@ public partial class App : Application
             _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
         else if (arg == "--uninstall")
         {
-            new UninstallWindow().ShowDialog();
+            Ui.InFront(new UninstallWindow()).ShowDialog();
             Shutdown();
         }
         else
         {
             Installation.UpdateIfNewer();
-            bool setup = !settings.SetupDone || arg == "--setup";
-            if (setup) new SetupWindow(settings) { AskFirst = () => TermsWindow.Ask(settings) }.ShowDialog();
-            // closing the setup before its question is not a yes
-            if (setup ? !settings.TermsAccepted : !TermsWindow.Ask(settings)) { Shutdown(); return; }
-            // the setup already had an opening scene; naming a page skips the one of the settings window
-            new MainWindow(settings, setup ? "Integrations" : arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();
+            if (!TermsWindow.Ask(settings)) { Shutdown(); return; }
+            if (!settings.SetupDone || arg == "--setup")
+            {
+                var setup = Ui.InFront(new SetupWindow(settings) { OpenSettings = () => new MainWindow(settings, fromSetup: true) });
+                setup.ShowDialog();
+                if (setup.Play) _ = LaunchAsync(settings, null);
+                else if (!setup.Finished) Shutdown(); // closed halfway: nothing was changed, and it asks again next time
+                return;
+            }
+            // naming a page skips the opening scene
+            Ui.InFront(new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null)).Show();
         }
     }
 

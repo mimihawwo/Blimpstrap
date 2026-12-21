@@ -22,11 +22,18 @@ public static class Installation
         source ??= Path.GetDirectoryName(Environment.ProcessPath)!;
         var opensLinks = ProtocolHandler.IsRegistered();
         var shortcuts = Shortcuts.Ours();
-        if (!Paths.Same(source, Paths.App))
+        string target = Paths.AppTarget;
+        string? old = !Paths.Same(Paths.App, target) && IsInstalled ? Paths.App : null;
+        if (!Paths.Same(source, target))
         {
-            Directory.CreateDirectory(Paths.App);
-            foreach (var file in ProgramFiles(source)) File.Copy(file, Path.Combine(Paths.App, Path.GetFileName(file)), true);
+            Directory.CreateDirectory(target);
+            foreach (var file in ProgramFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
         }
+        Paths.AppFolder = target;
+        var state = State.Load();
+        state.AppFolder = target;
+        if (old is not null) state.OldAppFolder = old;
+        state.Save();
 
         using (var key = Registry.CurrentUser.CreateSubKey(RegistryKey))
         {
@@ -43,7 +50,38 @@ public static class Installation
         }
         foreach (var s in shortcuts) Shortcuts.Retarget(s);
         if (opensLinks) ProtocolHandler.Register();
+        RemoveOldCopy();
         Logger.Write("Blimpstrap installed");
+    }
+
+    /// <summary>Finds out where the program is installed. Call it once the settings are read.</summary>
+    public static void Locate()
+    {
+        var state = State.Load();
+        Paths.AppFolder = state.AppFolder;
+        if (state.AppFolder is null) // the state may be lost, but Windows' list still knows
+            using (var key = Registry.CurrentUser.OpenSubKey(RegistryKey))
+                if (key?.GetValue("InstallLocation") is string at && Paths.Same(at, Path.GetDirectoryName(Environment.ProcessPath))) Paths.AppFolder = at;
+        RemoveOldCopy();
+    }
+
+    /// <summary>After a move: deletes the program files in the former folder, or leaves that to the next start while they are in use.</summary>
+    private static void RemoveOldCopy()
+    {
+        var state = State.Load();
+        if (state.OldAppFolder is not { } old) return;
+        if (Paths.Same(old, Path.GetDirectoryName(Environment.ProcessPath))) return;
+        try
+        {
+            if (!Paths.Same(old, Paths.App) && Directory.Exists(old))
+            {
+                foreach (var file in ProgramFiles(old)) File.Delete(file);
+                RemoveIfEmpty(old);
+            }
+            state.OldAppFolder = null;
+            state.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Logger.Write(ex, "The former copy is still in use"); }
     }
 
     private static IEnumerable<string> ProgramFiles(string folder) => Directory.GetFiles(folder)
@@ -108,9 +146,10 @@ public static class Installation
         var start = new ProcessStartInfo("cmd.exe") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Path.GetTempPath() };
         // as variables, so no character in a user name can turn into part of the command
         start.Environment["BLIMP_APP"] = Paths.App;
+        start.Environment["BLIMP_HOME"] = Path.GetDirectoryName(Paths.App);
         start.Environment["BLIMP_LOGS"] = Paths.Logs;
         start.Environment["BLIMP_BASE"] = Paths.Base;
-        start.Arguments = "/d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"%BLIMP_APP%\"" + (everything ? " & rmdir /s /q \"%BLIMP_LOGS%\"" : "") + " & rmdir \"%BLIMP_BASE%\"";
+        start.Arguments = "/d /c ping -n 4 127.0.0.1 >nul & rmdir /s /q \"%BLIMP_APP%\" & rmdir \"%BLIMP_HOME%\"" + (everything ? " & rmdir /s /q \"%BLIMP_LOGS%\"" : "") + " & rmdir \"%BLIMP_BASE%\"";
         Process.Start(start)?.Dispose();
     }
 

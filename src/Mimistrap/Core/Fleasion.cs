@@ -22,6 +22,9 @@ public static class Fleasion
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleasionNT", "settings.json");
 
     public static bool IsInstalled => File.Exists(Exe);
+    /// <summary>The user picked this file, so it is never replaced by a download and starts whenever Fleasion is on.</summary>
+    public const string OwnFile = "own file";
+    public static bool IsOwnFile => IsInstalled && InstalledVersion == OwnFile;
     public static string InstalledVersion => File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : "";
 
     public static async Task<FleasionStatus> CheckAsync(CancellationToken ct = default)
@@ -55,6 +58,18 @@ public static class Fleasion
         Logger.Write($"Fleasion {release.Version} installed");
     }
 
+    /// <summary>Uses a Fleasion.exe the user already has, for example a test version from its makers.</summary>
+    public static void UseOwn(string file)
+    {
+        if (Running()) throw new InvalidOperationException("Close Fleasion first.");
+        using (var check = File.OpenRead(file))
+            if (check.Length < 1 << 20 || check.ReadByte() != 'M' || check.ReadByte() != 'Z') throw new InvalidDataException("This is not the Fleasion program. Pick the .exe file. If you have a ZIP, unpack it first.");
+        Directory.CreateDirectory(Path.GetDirectoryName(Exe)!);
+        File.Copy(file, Exe, true);
+        File.WriteAllText(VersionFile, OwnFile);
+        Logger.Write("Fleasion: using the user's own file");
+    }
+
     public static bool Running()
     {
         var all = Process.GetProcesses();
@@ -74,11 +89,15 @@ public static class Fleasion
         try
         {
             FleasionStatus? now = null;
-            status("Checking Fleasion...");
-            try { now = await CheckAsync(ct); }
-            catch (Exception ex) when (!ct.IsCancellationRequested) { Logger.Write(ex, "Fleasion's page could not be read"); }
+            bool own = IsOwnFile;
+            if (!own)
+            {
+                status("Checking Fleasion...");
+                try { now = await CheckAsync(ct); }
+                catch (Exception ex) when (!ct.IsCancellationRequested) { Logger.Write(ex, "Fleasion's page could not be read"); }
+            }
 
-            if (!ShouldStart(settings.FleasionMode, now?.Works))
+            if (!own && !ShouldStart(settings.FleasionMode, now?.Works))
             {
                 Logger.Write("Fleasion skipped: its makers say it does not work right now, or that could not be checked");
                 return false;

@@ -1,63 +1,38 @@
-using DiscordRPC;
-
 namespace Mimistrap.Core;
 
 /// <summary>Shows the current Roblox game on Discord, with optional Blimpstrap branding.</summary>
-public sealed class DiscordPresence : IDisposable
+public sealed class DiscordPresence(Settings settings) : IDisposable
 {
-    private readonly DiscordRpcClient _client;
-    private readonly Settings _settings;
-
-    private bool Branded => _settings.DiscordMode == "Mimistrap";
-
-    public DiscordPresence(Settings settings)
-    {
-        _settings = settings;
-        _client = new DiscordRpcClient(settings.DiscordAppId);
-        _client.Initialize();
-    }
+    private readonly DiscordClient _client = new(settings.DiscordApplication);
 
     /// <summary>Takes the game info ready-made, so nothing slow can happen between the check and the update.</summary>
-    public void ShowGame(GameSession session, GameInfo? info)
-    {
-        var name = info?.Name ?? "a Roblox experience";
+    public void ShowGame(GameSession session, GameInfo? info) => _client.Show(Activity(settings, session, info));
 
-        var presence = new RichPresence
+    public static DiscordActivity Activity(Settings s, GameSession session, GameInfo? info)
+    {
+        bool branded = s.DiscordMode == "Mimistrap";
+        var name = info?.Name ?? "a Roblox experience";
+        return new("Roblox")
         {
-            Details = Trim(name),
-            State = _settings.ShowGameCreator && info is not null
-                ? Trim($"by {info.Creator}{(info.CreatorVerified ? " ✓" : "")}")
+            Details = name,
+            State = s.ShowGameCreator && info is not null
+                ? $"by {info.Creator}{(info.CreatorVerified ? " ✓" : "")}"
                 : session.ServerType switch
                 {
                     ServerType.Private => "In a private server",
                     ServerType.Reserved => "In a reserved server",
                     _ => null,
                 },
-            Timestamps = _settings.ShowElapsedTime ? new Timestamps(session.JoinedAt) : null,
-            Assets = new Assets
-            {
-                LargeImageKey = (_settings.ShowGameIcon ? info?.IconUrl : null) ?? "roblox",
-                LargeImageText = Trim(name),
-                SmallImageKey = Branded ? "blimpstrap" : "roblox",
-                SmallImageText = Branded ? "Launched with Blimpstrap" : "Roblox",
-            },
+            Since = s.ShowElapsedTime ? session.JoinedAt : null,
+            LargePicture = (s.ShowGameIcon ? info?.IconUrl : null) ?? DiscordActivity.Logo,
+            LargeText = name,
+            SmallPicture = branded ? DiscordActivity.Logo : null,
+            SmallText = branded ? "Launched with Blimpstrap" : null,
+            ButtonLabel = s.ShowGamePageButton ? "See game page" : null,
+            ButtonUrl = $"https://www.roblox.com/games/{session.PlaceId}",
         };
-
-        var buttons = new List<Button>();
-        if (_settings.ShowGamePageButton)
-            buttons.Add(new Button { Label = "See game page", Url = $"https://www.roblox.com/games/{session.PlaceId}" });
-        if (buttons.Count > 0) presence.Buttons = buttons.ToArray();
-
-        _client.SetPresence(presence);
     }
 
-    public void Clear() => _client.ClearPresence();
-
-    private static string Trim(string s) => s.Length <= 128 ? s : s[..125] + "...";
-
-    public void Dispose()
-    {
-        try { _client.ClearPresence(); } catch { }
-        _client.Dispose();
-    }
+    public void Clear() => _client.Show(null);
+    public void Dispose() => _client.Dispose();
 }

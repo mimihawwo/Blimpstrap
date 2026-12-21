@@ -40,8 +40,16 @@ public class SkyTests060
             double before = f.Place;
             f.Step(Frame);
             double speed = (f.Place - before) / Frame;
-            if (Math.Abs(speed) > 0.2) Assert.Equal(Math.Sign(speed), f.Facing, 3);
+            if (Math.Abs(speed) > 0.33) Assert.Equal(Math.Sign(speed), f.Facing, 3);
         }
+    }
+
+    [Fact]
+    public void Blimp_turns_like_a_round_body()
+    {
+        Assert.Equal((0, Math.PI), (Airship.Angle(1), Airship.Angle(-1)));
+        Assert.Equal(82, Airship.HalfWidth(Airship.Angle(0)), 6); // its round front, not a thin line
+        for (double f = -1; f <= 1; f += 0.01) Assert.InRange(Airship.HalfWidth(Airship.Angle(f)), 82 - 1e-9, 172 + 1e-9);
     }
 
     [Fact]

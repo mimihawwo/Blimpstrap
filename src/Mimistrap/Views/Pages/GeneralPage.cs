@@ -84,7 +84,7 @@ public class GeneralPage : SettingsPage
         var setup = new SetupWindow(Settings) { Owner = main };
         setup.ShowDialog();
         if (!setup.Finished) return;
-        System.Diagnostics.Process.Start(Paths.Executable, "--page Settings");
+        System.Diagnostics.Process.Start(Paths.Executable, setup.Play ? "-player" : "--page Settings");
         Environment.Exit(0);
     }
 

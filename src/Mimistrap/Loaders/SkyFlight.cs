@@ -10,7 +10,7 @@ public sealed class SkyFlight
     public const double Segment = 0.28;
     /// <summary>Seconds to fly there and back.</summary>
     public const double Period = 5.2;
-    private const double Switch = 0.8, Turning = 0.45; // seconds
+    private const double Switch = 0.8, Turning = 1.15; // seconds
 
     private double _time = Period / 4, _shown, _rate, _exit, _exitSpeed, _speed, _turn = 1;
     private double _mix; // 0 = endless, 1 = real progress

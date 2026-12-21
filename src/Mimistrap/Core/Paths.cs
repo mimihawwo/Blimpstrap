@@ -3,16 +3,30 @@ namespace Mimistrap.Core;
 public static class Paths
 {
     /// <summary>Settable so tests never touch the real data.</summary>
-    public static string Base { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mimistrap");
+    public static string Base { get; set; } = DefaultBase();
+
+    private static string DefaultBase()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var before = Path.Combine(local, "Mimistrap"); // its name up to 0.6
+        return Directory.Exists(before) ? before : Path.Combine(local, "Blimpstrap");
+    }
 
     /// <summary>User-chosen parent folder for Roblox, or null for the default.</summary>
     public static string? RobloxRoot { get; set; }
 
-    // Always a Mimistrap-owned subfolder, so another launcher's files in the same place are never touched.
-    public static string Versions => string.IsNullOrWhiteSpace(RobloxRoot)
-        ? Path.Combine(Base, "Versions")
-        : Path.Combine(RobloxRoot, "Mimistrap", "Versions");
+    public static string Versions => Path.Combine(HomeIn(RobloxRoot), "Versions");
+    /// <summary>
+    /// The folder for the program and Roblox when the user picks <paramref name="root"/>. Always one of our own, so another
+    /// launcher's files in the same place are never touched.
+    /// </summary>
+    public static string HomeIn(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return Base;
+        if (Path.GetFileName(Path.TrimEndingDirectorySeparator(root)).Equals("Blimpstrap", StringComparison.OrdinalIgnoreCase)) return root;
+        string now = Path.Combine(root, "Blimpstrap"), before = Path.Combine(root, "Mimistrap"); // its name up to 0.6
+        return !Directory.Exists(now) && Directory.Exists(Path.Combine(before, "Versions")) ? before : now;
+    }
     public static string ModPacks => Path.Combine(Base, "ModPacks");
     public static string PresetFiles => Path.Combine(Base, "PresetFiles");
     /// <summary>Companion programs: Fleasion and the shader overlay.</summary>
@@ -30,7 +44,11 @@ public static class Paths
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs");
 
     /// <summary>The installed program. See <see cref="Installation"/>.</summary>
-    public static string App => Path.Combine(Base, "App");
+    public static string App => AppFolder ?? Path.Combine(Base, "App");
+    /// <summary>Where the program is installed, when that is not the default place. Kept in <see cref="State"/>.</summary>
+    public static string? AppFolder { get; set; }
+    /// <summary>Where the program belongs with the current choice of folder.</summary>
+    public static string AppTarget => Path.Combine(HomeIn(RobloxRoot), "App");
     public static string InstalledExe => Path.Combine(App, "Blimpstrap.exe");
     /// <summary>What shortcuts and links should open: the installed program, or this one while it isn't installed.</summary>
     public static string Executable => File.Exists(InstalledExe) ? InstalledExe : Environment.ProcessPath!;

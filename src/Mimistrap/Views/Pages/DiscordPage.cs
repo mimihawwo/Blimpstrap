@@ -34,11 +34,8 @@ public class DiscordPage : SettingsPage
             .Help("While Roblox is open this says \"Competing in Blimpstrap\" instead of \"Playing\", so your game keeps its own place on your profile. Discord decides which one is on top.");
         _editor = Add(Card("Playing, or Competing in while Roblox is open", "mimistrap", [Ui.Text("Blimpstrap", 13, FontWeights.SemiBold), Ui.Text("Customizing Blimpstrap", 13), Ui.Text("On the Mods page", 13)], null));
 
-        Section("Connect to Discord", "Discord only shows a status that belongs to an application. Each one takes a minute to make and is free.");
-        Row("Make the applications", "Make one called Roblox and one called Blimpstrap. Under Rich Presence, add pictures named \"roblox\" and \"blimpstrap\". Then copy each Application ID.",
-            Ui.Button("Open Discord", () => Ui.Open("https://discord.com/developers/applications")), "developer portal client id setup");
-        Input("ID of \"Roblox\"", "", () => Settings.DiscordAppId, v => { Settings.DiscordAppId = v; Refresh(); }, 210, "client application id");
-        Input("ID of \"Blimpstrap\"", "", () => Settings.DiscordEditorAppId, v => { Settings.DiscordEditorAppId = v; Refresh(); }, 210, "client application id");
+        Fold("Advanced", "Use a Discord application of your own.", () =>
+            Input("Application ID", "Leave it empty to use Blimpstrap's.", () => Settings.DiscordAppId, v => Settings.DiscordAppId = v, 210, "client developer portal"));
         Refresh();
     }
 
@@ -53,9 +50,6 @@ public class DiscordPage : SettingsPage
         _badge.Visibility = Vis(Settings.DiscordMode == "Mimistrap");
         _button.Visibility = Vis(Settings.ShowGamePageButton);
         _editor.Visibility = Vis(Settings.DiscordWhileEditing);
-        // pale while nothing can be shown yet
-        _game.Opacity = Settings.DiscordAppId.Length == 0 ? 0.45 : 1;
-        _editor.Opacity = EditorPresence.Wanted(Settings) ? 1 : 0.45;
     }
 
     private static Visibility Vis(bool on) => on ? Visibility.Visible : Visibility.Collapsed;

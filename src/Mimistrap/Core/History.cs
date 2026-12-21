@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Mimistrap.Core;
 
-public record HistoryEntry(long PlaceId, string Name, DateTime JoinedAt, ServerType ServerType, string? JobId);
+public record HistoryEntry(long PlaceId, string Name, DateTime JoinedAt);
 
 /// <summary>Games played recently. Local file only, five days or 50 entries.</summary>
 public static class History
@@ -14,8 +14,13 @@ public static class History
         try
         {
             if (File.Exists(Paths.HistoryFile))
-                return (JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(Paths.HistoryFile)) ?? new())
-                    .Where(e => e.JoinedAt > DateTime.UtcNow.AddDays(-5)).ToList();
+            {
+                var all = JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(Paths.HistoryFile)) ?? new();
+                var recent = all.Where(e => e.JoinedAt > DateTime.UtcNow.AddDays(-5)).ToList();
+                if (recent.Count == 0) Clear();
+                else if (recent.Count != all.Count) Write(recent); // old games leave the disk too, not only the list
+                return recent;
+            }
         }
         catch (Exception ex) { Logger.Write(ex, "History could not be read"); }
         return new();
@@ -26,12 +31,13 @@ public static class History
         try
         {
             var list = Load();
-            // private and reserved server ids are never stored
-            list.Insert(0, new(s.PlaceId, name, s.JoinedAt, s.ServerType, s.ServerType == ServerType.Public ? s.JobId : null));
-            File.WriteAllText(Paths.HistoryFile, JsonSerializer.Serialize(list.Take(MaxEntries)));
+            list.Insert(0, new(s.PlaceId, name, s.JoinedAt)); // never the server
+            Write(list.Take(MaxEntries));
         }
         catch (Exception ex) { Logger.Write(ex, "History could not be written"); }
     }
+
+    private static void Write(IEnumerable<HistoryEntry> list) => File.WriteAllText(Paths.HistoryFile, JsonSerializer.Serialize(list));
 
     public static void Clear()
     {

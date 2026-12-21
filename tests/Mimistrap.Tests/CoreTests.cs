@@ -120,22 +120,34 @@ public class ActivityTests
     }
 
     [Fact]
-    public void Server_type_is_never_assumed_public() => Assert.Equal(ServerType.Unknown, Run(Join, Confirm).joined[0].ServerType);
-
-    [Fact]
     public void Private_and_reserved_are_recognised_and_used_once()
     {
         var j = Run("[FLog::GameJoinLoadTime] Report game_join_loadtime: referral_page:RequestPrivateGame, x", Join, Confirm, Leave, Join, Confirm).joined;
         Assert.Equal(ServerType.Private, j[0].ServerType);
         Assert.Equal(ServerType.Unknown, j[1].ServerType);
-        var t = Run("[FLog::UgcExperienceController] UgcExperienceController: doTeleport: joinScriptUrl a%22JoinTypeId\"%3a4%2c", Join, Confirm).joined;
-        Assert.Equal(ServerType.Reserved, t[0].ServerType);
+        Assert.Equal(ServerType.Reserved, Run(Teleport, Join, Confirm).joined[0].ServerType);
     }
 
-    [Fact]
-    public void Cancelled_join_does_not_count() => Assert.Empty(Run(Join, "x [FLog::SingleSurfaceApp] leaveUGCGameInternal", Confirm).joined);
-}
+    private const string Teleport = "[FLog::UgcExperienceController] UgcExperienceController: doTeleport: joinScriptUrl a%22JoinTypeId\"%3a4%2c";
+    private const string Exit = "x [FLog::SingleSurfaceApp] leaveUGCGameInternal";
 
+    [Theory]
+    [InlineData(Exit)]
+    [InlineData(Leave)]
+    public void Cancelled_join_does_not_count_later(string end) => Assert.Empty(Run(Join, end, Confirm).joined);
+
+    [Fact]
+    public void Teleport_stays_pending_until_the_next_join_or_a_real_exit()
+    {
+        var w = new ActivityWatcher();
+        foreach (var l in new[] { Join, Confirm, Teleport, Leave, Leave }) w.HandleLine(l);
+        Assert.True(w.JoinPending); // must not close Roblox, however slow the teleport is
+        w.HandleLine(Join); w.HandleLine(Confirm);
+        Assert.False(w.JoinPending);
+        w.HandleLine(Exit);
+        Assert.False(w.JoinPending);
+    }
+}
 public class ShortcutTests
 {
     [Theory]
@@ -186,7 +198,6 @@ public class SettingsTests
     {
         var s = new Settings();
         Assert.False(s.ApplyModifications);
-        Assert.False(s.ShowJoinButton);
         Assert.False(s.ExitOnLeave);
         Assert.Equal(0, s.CleanerDays);
         Assert.Equal("LIVE", s.Channel);

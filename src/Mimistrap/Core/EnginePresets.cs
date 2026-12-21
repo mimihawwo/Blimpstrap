@@ -72,6 +72,6 @@ public static class EnginePresets
 
     private static (string, string)[] T(int level) => new[] { ("DFFlagTextureQualityOverrideEnabled", "True"), ("DFIntTextureQualityOverride", level.ToString()) };
 
-    private static readonly HashSet<string> Owned = All.SelectMany(p => p.FlagNames).ToHashSet();
-    public static bool Owns(string flag) => Owned.Contains(flag);
+    /// <summary>True when a setting on the page is switched to an option that uses this flag.</summary>
+    public static bool Sets(JsonObject flags, string name) => All.Any(p => p.Supported && p.FlagNames.Contains(name) && p.Current(flags) > 0);
 }

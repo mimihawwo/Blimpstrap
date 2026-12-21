@@ -49,6 +49,7 @@ public class EnginePage : SettingsPage
     }
 
     public override void OnShown() => Refresh();
+    public override void CommitEdits() => _editor.Commit();
 
     private void AddPreset(EnginePreset p)
     {

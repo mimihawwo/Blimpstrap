@@ -47,7 +47,7 @@ public class LaunchPage : SettingsPage
     public override void OnShown()
     {
         var state = State.Load();
-        _version.Description = state.InstalledVersion is { } v ? $"Installed: {v}" : "Not installed yet. It installs on the first launch.";
+        _version.Description = state.InstalledVersion is { } v && state.InstalledVersionGuid is { } id && RobloxDeployment.IsInstalled(id) ? $"Installed: {v}" : "Not installed yet. It installs on the first launch.";
         var ours = ProtocolHandler.IsRegistered();
         _links.Description = ours ? "Mimistrap opens Roblox when you press Play on the website." : "Another launcher opens Roblox when you press Play on the website.";
         _links.Control!.IsEnabled = !ours;

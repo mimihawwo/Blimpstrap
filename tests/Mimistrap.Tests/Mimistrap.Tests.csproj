@@ -12,5 +12,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <ProjectReference Include="..\..\src\Mimistrap\Mimistrap.csproj" />
     <Using Include="Xunit" />
+    <None Include="..\..\src\Mimistrap\Assets\logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

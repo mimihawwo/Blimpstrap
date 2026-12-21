@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Mimistrap.Core;
 
-/// <summary>Unknown is treated as private everywhere: a join link is only shown with positive evidence of a public server.</summary>
-public enum ServerType { Unknown, Public, Private, Reserved }
+/// <summary>There is no "public": the log gives no reliable proof of it, so nothing may treat a server as joinable.</summary>
+public enum ServerType { Unknown, Private, Reserved }
 
 public record GameSession(long PlaceId, string JobId, ServerType ServerType, DateTime JoinedAt);
 
@@ -25,25 +25,33 @@ public partial class ActivityWatcher
     [GeneratedRegex(@"JoinTypeId""?%3a(\d+)%2c", RegexOptions.IgnoreCase)]
     private static partial Regex TeleportTypeRegex();
 
-    [GeneratedRegex(@"referral_page:([^,\s]*)", RegexOptions.IgnoreCase)]
-    private static partial Regex ReferralRegex();
-
     public event Action<GameSession>? GameJoined;
     public event Action? GameLeft;
 
-    private (long placeId, string jobId)? _pending;
-    private ServerType _nextType = ServerType.Unknown;
-    private bool _inGame;
+    /// <summary>A join or teleport has started and has neither finished nor been cancelled.</summary>
+    public bool JoinPending => _pending is not null || _teleporting;
 
-    public async Task WatchAsync(DateTime launchedAt, CancellationToken ct)
+    private (long placeId, string jobId)? _pending;
+    private ServerType _type;
+    private bool _inGame, _teleporting;
+
+    public static HashSet<string> ExistingLogs() => Directory.Exists(Paths.RobloxLogs)
+        ? Directory.GetFiles(Paths.RobloxLogs, "*Player*.log").ToHashSet(StringComparer.OrdinalIgnoreCase)
+        : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <param name="before">Logs that existed just before the client started. They belong to other sessions.</param>
+    public async Task WatchAsync(HashSet<string> before, CancellationToken ct)
     {
-        var logFile = await WaitForLogFileAsync(launchedAt, ct);
-        if (logFile is null) { Logger.Write("[WARN] No Roblox log file found, presence disabled"); return; }
-        Logger.Write($"Watching log {logFile}");
+        string? logFile = null;
+        for (int i = 0; i < 60 && logFile is null; i++)
+        {
+            logFile = ExistingLogs().Where(f => !before.Contains(f)).OrderBy(File.GetCreationTimeUtc).FirstOrDefault();
+            if (logFile is null) await Task.Delay(1000, ct);
+        }
+        if (logFile is null) { Logger.Write("[WARN] No Roblox log file found, session features are off"); return; }
 
         await using var stream = new FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
-
         while (!ct.IsCancellationRequested)
         {
             var line = await reader.ReadLineAsync(ct);
@@ -52,38 +60,18 @@ public partial class ActivityWatcher
         }
     }
 
-    private static async Task<string?> WaitForLogFileAsync(DateTime launchedAt, CancellationToken ct)
-    {
-        for (int i = 0; i < 60 && !ct.IsCancellationRequested; i++)
-        {
-            if (Directory.Exists(Paths.RobloxLogs))
-            {
-                var file = new DirectoryInfo(Paths.RobloxLogs)
-                    .GetFiles("*Player*.log")
-                    .Where(f => f.CreationTime >= launchedAt.AddSeconds(-5))
-                    .OrderByDescending(f => f.CreationTime)
-                    .FirstOrDefault();
-                if (file is not null) return file.FullName;
-            }
-            await Task.Delay(1000, ct);
-        }
-        return null;
-    }
-
     /// <summary>Public so it can be tested with recorded lines.</summary>
     public void HandleLine(string line)
     {
         if (line.Contains(Teleport))
         {
             var m = TeleportTypeRegex().Match(line);
-            _nextType = m.Success && m.Groups[1].Value is "4" or "6" ? ServerType.Reserved : ServerType.Unknown;
+            _type = m.Success && m.Groups[1].Value is "4" or "6" ? ServerType.Reserved : ServerType.Unknown;
+            _teleporting = true;
         }
         else if (line.Contains(LoadTime))
         {
-            var m = ReferralRegex().Match(line);
-            if (!m.Success || m.Groups[1].Value.Length == 0) return;
-            if (line.Contains("RequestPrivateGame") || line.Contains("GameDetailPageJSHybridEvent")) _nextType = ServerType.Private;
-            else if (_nextType == ServerType.Unknown && line.Contains("RequestGame")) _nextType = ServerType.Public;
+            if (line.Contains("RequestPrivateGame") || line.Contains("GameDetailPageJSHybridEvent")) _type = ServerType.Private;
         }
         else if (line.Contains(Joining))
         {
@@ -92,21 +80,32 @@ public partial class ActivityWatcher
         }
         else if ((line.Contains(JoinedA) || line.Contains(JoinedB)) && _pending is { } p)
         {
+            var session = new GameSession(p.placeId, p.jobId, _type, DateTime.UtcNow);
+            Forget();
             _inGame = true;
-            var session = new GameSession(p.placeId, p.jobId, _nextType, DateTime.UtcNow);
-            _pending = null;
-            _nextType = ServerType.Unknown;
-            Logger.Write($"Joined place {session.PlaceId} ({session.ServerType})");
+            Logger.Write("Joined a game");
             GameJoined?.Invoke(session);
         }
-        else if (line.Contains(Disconnected) || line.Contains(Leaving))
+        else if (line.Contains(Leaving))
         {
-            // a cancelled join must not count as joined later
-            if (line.Contains(Leaving)) _pending = null;
-            if (!_inGame) return;
-            _inGame = false;
-            Logger.Write("Left game");
-            GameLeft?.Invoke();
+            Forget(); // the player left on purpose, also when the join had not finished
+            Left();
         }
+        else if (line.Contains(Disconnected))
+        {
+            // during a teleport the old server disconnects while the next join is already on its way
+            if (!_inGame && !_teleporting) Forget();
+            Left();
+        }
+    }
+
+    private void Forget() { _pending = null; _type = ServerType.Unknown; _teleporting = false; }
+
+    private void Left()
+    {
+        if (!_inGame) return;
+        _inGame = false;
+        Logger.Write("Left the game");
+        GameLeft?.Invoke();
     }
 }

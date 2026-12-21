@@ -32,8 +32,9 @@ public class GeneralPage : SettingsPage
 
     private void OpenSetup()
     {
-        // works on a copy, so closing it halfway changes nothing
-        var setup = new SetupWindow(Settings.Clone()) { Owner = Window.GetWindow(this) };
+        var main = (MainWindow)Window.GetWindow(this);
+        if (main.HasUnsavedChanges) { Ui.Warn("Save your changes first, then open setup."); return; }
+        var setup = new SetupWindow(Settings) { Owner = main };
         setup.ShowDialog();
         if (!setup.Finished) return;
         System.Diagnostics.Process.Start(Paths.Executable, "--page Settings");
@@ -47,7 +48,7 @@ public class GeneralPage : SettingsPage
         if (files.Count == 0) { MessageBox.Show("Nothing is old enough to delete.", "Mimistrap"); return; }
         if (!Ui.Confirm($"Delete {files.Count} file(s), {files.Sum(f => f.Length) / 1048576.0:0.#} MB?\n\n" +
                         string.Join('\n', files.GroupBy(f => f.DirectoryName).Select(g => $"{g.Count()} in {g.Key}")))) return;
-        var (n, bytes) = Cleaner.Run(Settings);
+        var (n, bytes) = Cleaner.Run(Settings, files);
         MessageBox.Show($"Deleted {n} file(s), {bytes / 1048576.0:0.#} MB.", "Mimistrap");
     }
 

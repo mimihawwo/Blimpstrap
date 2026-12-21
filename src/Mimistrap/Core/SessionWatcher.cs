@@ -4,52 +4,58 @@ namespace Mimistrap.Core;
 
 /// <summary>
 /// Runs while one Roblox client is open: Discord, window title and icon, history, exit on leave.
-/// Ends with the client, so nothing stays in the background.
+/// Ends with the client, so nothing stays in the background. Everything here runs on the UI thread.
 /// </summary>
 public class SessionWatcher
 {
     private readonly Settings _settings;
     private readonly Process _roblox;
-    private readonly DateTime _launchedAt;
+    private readonly LaunchResult _launch;
+    private readonly ActivityWatcher _watcher = new();
+    private readonly CancellationTokenSource _cts = new();
+    private readonly List<Task> _work = new();
     private GameSession? _current;
+    private GameInfo? _info;
     private DiscordPresence? _presence;
-    private int _joinCount;
 
-    public SessionWatcher(Settings settings, Process roblox, DateTime launchedAt)
+    public SessionWatcher(Settings settings, LaunchResult launch)
     {
-        _settings = settings; _roblox = roblox; _launchedAt = launchedAt;
+        _settings = settings; _launch = launch; _roblox = launch.Process;
     }
 
-    private bool DiscordWanted => _settings.DiscordMode != "Off" && !string.IsNullOrWhiteSpace(_settings.DiscordAppId);
+    private static bool DiscordWanted(Settings s) => s.DiscordMode != "Off" && !string.IsNullOrWhiteSpace(s.DiscordAppId);
 
     public static bool IsNeeded(Settings s) =>
-        (s.DiscordMode != "Off" && !string.IsNullOrWhiteSpace(s.DiscordAppId))
-        || s.GameNameInTitle || s.GameIconOnWindow || s.KeepHistory || s.ExitOnLeave;
+        DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.KeepHistory || s.ExitOnLeave;
 
     public async Task RunAsync()
     {
         if (!IsNeeded(_settings)) return;
         using var window = new RobloxWindow(_roblox);
-        using var cts = new CancellationTokenSource();
-        var watcher = new ActivityWatcher();
-        watcher.GameJoined += s => _ = OnJoinedAsync(s, window);
-        watcher.GameLeft += () => _ = OnLeftAsync(window);
-
-        var log = watcher.WatchAsync(_launchedAt, cts.Token);
-        var presence = DiscordWanted ? OwnPresenceAsync(cts.Token) : Task.CompletedTask;
+        _watcher.GameJoined += s => _work.Add(Guard(OnJoinedAsync(s, window)));
+        _watcher.GameLeft += () => _work.Add(Guard(OnLeftAsync(window)));
+        _work.Add(Guard(_watcher.WatchAsync(_launch.LogsBefore, _cts.Token)));
+        if (DiscordWanted(_settings)) _work.Add(Guard(OwnPresenceAsync()));
 
         await _roblox.WaitForExitAsync();
-        cts.Cancel();
-        foreach (var t in new[] { log, presence })
-            try { await t; } catch (OperationCanceledException) { } catch (Exception ex) { Logger.Write(ex, "Session watcher"); }
+        _cts.Cancel();
+        _current = null;
+        await Task.WhenAll(_work.ToArray());
         Logger.Write("Roblox exited");
+    }
+
+    private static async Task Guard(Task t)
+    {
+        try { await t; }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Logger.Write(ex, "Session feature failed"); }
     }
 
     /// <summary>
     /// Only one session drives Discord at a time. The others wait and take over when it ends.
     /// Stays on the UI thread because a mutex belongs to the thread that took it.
     /// </summary>
-    private async Task OwnPresenceAsync(CancellationToken ct)
+    private async Task OwnPresenceAsync()
     {
         using var mutex = new Mutex(false, "Mimistrap_ActivityWatcher");
         while (true)
@@ -57,13 +63,13 @@ public class SessionWatcher
             bool owned;
             try { owned = mutex.WaitOne(0); } catch (AbandonedMutexException) { owned = true; }
             if (owned) break;
-            await Task.Delay(2000, ct);
+            await Task.Delay(2000, _cts.Token);
         }
         try
         {
             _presence = new DiscordPresence(_settings);
-            if (_current is { } s) await _presence.ShowGameAsync(s);
-            await Task.Delay(Timeout.Infinite, ct);
+            if (_current is { } s && _info is not null) _presence.ShowGame(s, _info);
+            await Task.Delay(Timeout.Infinite, _cts.Token);
         }
         finally
         {
@@ -76,24 +82,29 @@ public class SessionWatcher
     private async Task OnJoinedAsync(GameSession s, RobloxWindow window)
     {
         _current = s;
-        var join = ++_joinCount;
-        var info = await RobloxApi.GetGameInfoAsync(s.PlaceId);
-        if (join != _joinCount || _current is null) return; // left or teleported meanwhile
-        if (_presence is not null) await _presence.ShowGameAsync(s);
+        _info = null;
+        var info = await RobloxApi.GetGameInfoAsync(s.PlaceId).WaitAsync(_cts.Token);
+        if (!ReferenceEquals(_current, s)) return; // left or teleported meanwhile
+        _info = info;
+        _presence?.ShowGame(s, info);
         if (_settings.KeepHistory) History.Add(s, info?.Name ?? $"Place {s.PlaceId}");
         window.Restore();
         if (_settings.GameNameInTitle && info is not null) window.SetTitle($"Roblox - {info.Name}");
-        if (_settings.GameIconOnWindow && info?.IconUrl is { } url) await window.SetIconAsync(url);
+        if (_settings.GameIconOnWindow && info?.IconUrl is { } url) await window.SetIconAsync(url, _cts.Token);
     }
 
     private async Task OnLeftAsync(RobloxWindow window)
     {
         _current = null;
-        var join = ++_joinCount;
+        _info = null;
         _presence?.Clear();
         window.Restore();
-        if (!_settings.ExitOnLeave) return;
-        await Task.Delay(5000); // a teleport joins the next place within this time
-        if (join == _joinCount && _current is null) { Logger.Write("Left the game, closing Roblox"); window.Close(); }
+        // With a second client around it isn't certain whose game ended, so never close anything then.
+        if (!_settings.ExitOnLeave || !_launch.OnlyClient) return;
+        await Task.Delay(5000, _cts.Token);
+        // a teleport or a new join that is still loading is not leaving, however long it takes
+        if (_current is not null || _watcher.JoinPending || LaunchController.RunningClients() > 1) return;
+        Logger.Write("Left the game, closing Roblox");
+        window.Close();
     }
 }

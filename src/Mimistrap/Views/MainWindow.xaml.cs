@@ -93,12 +93,19 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() => row.Page.ScrollTo(row), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
+    public bool HasUnsavedChanges
+    {
+        get { foreach (var p in _pages) p.CommitEdits(); return _settings.ToJson() != _savedJson; }
+    }
+
     private bool Save()
     {
         try
         {
+            foreach (var p in _pages) p.CommitEdits();
             _settings.Save();
             _savedJson = _settings.ToJson();
+            (PageHost.Content as SettingsPage)?.OnShown(); // the install folder may have changed
             StatusText.Text = $"Saved at {DateTime.Now:HH:mm:ss}. Changes apply the next time Roblox starts.";
             return true;
         }
@@ -112,7 +119,7 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (_settings.ToJson() == _savedJson) return;
+        if (!HasUnsavedChanges) return;
         switch (MessageBox.Show(this, "Save your changes before closing?", "Mimistrap", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
         {
             case MessageBoxResult.Yes: e.Cancel = !Save(); break;

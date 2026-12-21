@@ -26,7 +26,6 @@ public class IntegrationsPage : SettingsPage
         Opt("Time played", "", () => Settings.ShowElapsedTime, v => Settings.ShowElapsedTime = v);
         Opt("Game icon", "", () => Settings.ShowGameIcon, v => Settings.ShowGameIcon = v);
         Opt("\"See game page\" button", "", () => Settings.ShowGamePageButton, v => Settings.ShowGamePageButton = v);
-        Opt("\"Join server\" button", "Lets anyone who sees your status join you. Never shown in private or reserved servers.", () => Settings.ShowJoinButton, v => Settings.ShowJoinButton = v);
 
         _card.SetResourceReference(Border.BackgroundProperty, "SolidBackgroundFillColorBaseBrush");
         _card.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
@@ -39,7 +38,7 @@ public class IntegrationsPage : SettingsPage
             () => Settings.DiscordAppId, v => { Settings.DiscordAppId = v; Refresh(); }, 210, "client setup");
 
         Section("Recent games", "Kept on this PC for five days.");
-        Toggle("Remember games", "Private server details are never stored.", () => Settings.KeepHistory, v => Settings.KeepHistory = v, "history rejoin");
+        Toggle("Remember games", "Only the name, place and time. Never the server or your account.", () => Settings.KeepHistory, v => Settings.KeepHistory = v, "history rejoin");
         Add(_history);
         Refresh();
     }
@@ -57,7 +56,6 @@ public class IntegrationsPage : SettingsPage
         _badge.Visibility = Vis(_badge.Text.Length > 0);
         _card.Opacity = Settings.DiscordMode == "Off" || Settings.DiscordAppId.Length == 0 ? 0.4 : 1;
         _buttons.Children.Clear();
-        if (Settings.ShowJoinButton) _buttons.Children.Add(Fake("Join server"));
         if (Settings.ShowGamePageButton) _buttons.Children.Add(Fake("See game page"));
     }
 

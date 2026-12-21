@@ -21,6 +21,7 @@ public partial class App : Application
 
         var settings = Settings.Load();
         Ui.ApplyTheme(settings.Theme);
+        History.Load(); // also deletes games older than five days
 
         var arg = e.Args.FirstOrDefault();
         if (arg is not null && (arg.StartsWith("roblox:", StringComparison.OrdinalIgnoreCase)
@@ -59,7 +60,7 @@ public partial class App : Application
     {
         try
         {
-            await new Launcher(settings).PrepareAsync(CancellationToken.None);
+            await new Launcher(settings).PrepareAsync(CancellationToken.None, allowFallback: false);
             Logger.Write("Install-only finished");
             Shutdown(0);
         }

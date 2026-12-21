@@ -44,7 +44,6 @@ public class Settings
     public bool ShowGameCreator { get; set; } = true;
     public bool ShowElapsedTime { get; set; } = true;
     public bool ShowGameIcon { get; set; } = true;
-    public bool ShowJoinButton { get; set; } = false;
     public bool ShowGamePageButton { get; set; } = true;
 
     /// <summary>
@@ -77,22 +76,53 @@ public class Settings
 
     public static Settings Load()
     {
+        if (!File.Exists(Paths.SettingsFile)) return new();
         try
         {
-            if (File.Exists(Paths.SettingsFile))
-                {
-                var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Paths.SettingsFile), JsonOpts) ?? new();
-                Paths.RobloxRoot = s.RobloxRoot;
-                return s;
-            }
+            var s = Parse(File.ReadAllText(Paths.SettingsFile));
+            Paths.RobloxRoot = s.RobloxRoot;
+            return s;
         }
         catch (Exception ex)
         {
-            Logger.Write(ex, "Failed to load settings, using defaults");
+            Logger.Write(ex, "Settings file is damaged, using defaults");
+            try { File.Copy(Paths.SettingsFile, Path.Combine(Paths.Base, $"Settings.damaged-{DateTime.Now:yyyyMMdd-HHmmss}.json"), true); }
+            catch (Exception copy) { Logger.Write(copy, "The damaged file could not be kept"); }
+            return new();
         }
-        return new();
     }
 
+    /// <summary>Reads settings, repairs missing values and carries over choices from v0.1.</summary>
+    public static Settings Parse(string json)
+    {
+        var s = JsonSerializer.Deserialize<Settings>(json, JsonOpts) ?? new();
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+
+        // read flags by hand: a duplicate name would otherwise only fail later, while the window opens
+        s.FastFlags = new JsonObject();
+        if (root.TryGetProperty("FastFlags", out var flags) && flags.ValueKind == JsonValueKind.Object)
+            FlagImport.Read(flags.GetRawText(), s.FastFlags).ApplyTo(s.FastFlags);
+
+        var d = new Settings();
+        s.Theme ??= d.Theme;
+        s.LoaderStyle ??= d.LoaderStyle;
+        s.LoaderTitle ??= d.LoaderTitle;
+        s.LoaderIcon ??= d.LoaderIcon;
+        s.DiscordMode ??= d.DiscordMode;
+        s.DiscordAppId ??= d.DiscordAppId;
+        s.Mods ??= d.Mods;
+        if (!double.IsFinite(s.LoaderSoundVolume)) s.LoaderSoundVolume = d.LoaderSoundVolume;
+
+        if (!root.TryGetProperty("DiscordMode", out _)) // written by v0.1
+        {
+            static bool Is(JsonElement r, string name, JsonValueKind kind) => r.TryGetProperty(name, out var v) && v.ValueKind == kind;
+            if (Is(root, "DiscordRpcEnabled", JsonValueKind.False)) s.DiscordMode = "Off";
+            else if (Is(root, "ShowMimistrapBranding", JsonValueKind.True)) s.DiscordMode = "Mimistrap";
+            s.ApplyModifications = false; // was on by default and never came with the warning
+        }
+        return s;
+    }
     public void Save()
     {
         Paths.EnsureCreated();

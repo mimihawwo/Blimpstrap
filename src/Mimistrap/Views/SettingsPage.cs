@@ -35,6 +35,9 @@ public abstract class SettingsPage : UserControl
     /// <summary>Called each time the page is shown, for state that can change outside the app.</summary>
     public virtual void OnShown() { }
 
+    /// <summary>Finishes an edit that is still open, before saving or checking for changes.</summary>
+    public virtual void CommitEdits() { }
+
     protected void Section(string title, string? help = null)
     {
         _section = title;

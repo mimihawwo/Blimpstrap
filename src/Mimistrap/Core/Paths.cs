@@ -2,7 +2,8 @@ namespace Mimistrap.Core;
 
 public static class Paths
 {
-    public static string Base { get; } = Path.Combine(
+    /// <summary>Settable so tests never touch the real data.</summary>
+    public static string Base { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mimistrap");
 
     /// <summary>User-chosen parent folder for Roblox, or null for the default.</summary>
@@ -30,7 +31,8 @@ public static class Paths
 
     public static void EnsureCreated()
     {
-        foreach (var dir in new[] { Base, Versions, Downloads, Modifications, ModPacks, PresetFiles, ModBackups, Icons, Logs })
+        // not Versions: the chosen drive may be missing, and that must not block saving a new choice
+        foreach (var dir in new[] { Base, Downloads, Modifications, ModPacks, PresetFiles, ModBackups, Icons, Logs })
             Directory.CreateDirectory(dir);
     }
 }

@@ -17,9 +17,9 @@ public sealed class DiscordPresence : IDisposable
         _client.Initialize();
     }
 
-    public async Task ShowGameAsync(GameSession session)
+    /// <summary>Takes the game info ready-made, so nothing slow can happen between the check and the update.</summary>
+    public void ShowGame(GameSession session, GameInfo? info)
     {
-        var info = await RobloxApi.GetGameInfoAsync(session.PlaceId);
         var name = info?.Name ?? "a Roblox experience";
 
         var presence = new RichPresence
@@ -44,12 +44,6 @@ public sealed class DiscordPresence : IDisposable
         };
 
         var buttons = new List<Button>();
-        if (_settings.ShowJoinButton && session.ServerType == ServerType.Public)
-            buttons.Add(new Button
-            {
-                Label = "Join server",
-                Url = $"roblox://experiences/start?placeId={session.PlaceId}&gameInstanceId={session.JobId}",
-            });
         if (_settings.ShowGamePageButton)
             buttons.Add(new Button { Label = "See game page", Url = $"https://www.roblox.com/games/{session.PlaceId}" });
         if (buttons.Count > 0) presence.Buttons = buttons.ToArray();

@@ -30,7 +30,11 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [~] Close Roblox when leaving a game
 - [x] Cleaner
 
+## Check in a real game
+Everything marked `[~]`, plus: cancel during install, a slow teleport with "Close Roblox when I leave a game" on, and whether each engine setting has a visible effect.
+
 ## Later
+- [ ] "Join server" button on Discord: needs log lines that prove a server is public
 - [ ] Roblox Studio: own install and shortcut
 - [ ] Update notice for Mimistrap itself (needs a place to publish releases)
 

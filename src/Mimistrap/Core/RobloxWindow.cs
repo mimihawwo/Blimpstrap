@@ -9,61 +9,74 @@ namespace Mimistrap.Core;
 public sealed class RobloxWindow : IDisposable
 {
     private readonly System.Diagnostics.Process _process;
-    private string? _originalTitle;
     private readonly List<IntPtr> _icons = new();
-    private bool _iconChanged;
+    private IntPtr _hwnd; // the window that was changed, which is the one to put back
+    private string? _originalTitle;
+    private (IntPtr Small, IntPtr Big)? _originalIcons;
+    private int _generation;
 
     public RobloxWindow(System.Diagnostics.Process process) => _process = process;
 
-    private IntPtr Handle
+    private bool Attach()
     {
-        get { try { _process.Refresh(); return _process.HasExited ? IntPtr.Zero : _process.MainWindowHandle; } catch { return IntPtr.Zero; } }
+        if (_hwnd != IntPtr.Zero && IsWindow(_hwnd)) return true;
+        try { _process.Refresh(); _hwnd = _process.HasExited ? IntPtr.Zero : _process.MainWindowHandle; } catch { _hwnd = IntPtr.Zero; }
+        return _hwnd != IntPtr.Zero;
     }
 
     public void SetTitle(string title)
     {
-        var h = Handle;
-        if (h == IntPtr.Zero) return;
+        if (!Attach()) return;
         if (_originalTitle is null)
         {
             var sb = new StringBuilder(256);
-            GetWindowText(h, sb, sb.Capacity);
+            GetWindowText(_hwnd, sb, sb.Capacity);
             _originalTitle = sb.ToString();
         }
-        SetWindowText(h, title);
+        SetWindowText(_hwnd, title);
     }
 
-    public async Task SetIconAsync(string pngUrl)
+    public async Task SetIconAsync(string pngUrl, CancellationToken ct = default)
+    {
+        var generation = _generation;
+        byte[] bytes;
+        try { bytes = await Http.Client.GetByteArrayAsync(pngUrl, ct); }
+        catch (Exception ex) when (!ct.IsCancellationRequested) { Logger.Write(ex, "Could not load the game icon"); return; }
+        if (generation == _generation) SetIcon(bytes); // otherwise the player left while it was loading
+    }
+
+    public void SetIcon(byte[] image)
     {
         try
         {
-            var bytes = await Http.Client.GetByteArrayAsync(pngUrl);
-            using var ms = new MemoryStream(bytes);
+            using var ms = new MemoryStream(image);
             var frame = BitmapDecoder.Create(ms, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
-            var h = Handle;
-            if (h == IntPtr.Zero) return;
-            // one icon for the caption, one for the taskbar
-            Send(h, 0, CreateIcon(frame, 32));
-            Send(h, 1, CreateIcon(frame, 128));
-            _iconChanged = true;
+            if (!Attach()) return;
+            var small = CreateIcon(frame, 32);
+            var big = CreateIcon(frame, 128);
+            if (small == IntPtr.Zero || big == IntPtr.Zero) return;
+            if (!Send(_hwnd, SetIconMessage, 0, small, out var oldSmall)) return;
+            _originalIcons ??= (oldSmall, IntPtr.Zero);
+            if (Send(_hwnd, SetIconMessage, 1, big, out var oldBig)) _originalIcons = (_originalIcons.Value.Small, oldBig);
         }
         catch (Exception ex) { Logger.Write(ex, "Could not set the game icon"); }
     }
 
     public void Restore()
     {
-        var h = Handle;
-        if (h != IntPtr.Zero)
-        {
-            if (_originalTitle is not null) SetWindowText(h, _originalTitle);
-            if (_iconChanged) { Send(h, 0, IntPtr.Zero); Send(h, 1, IntPtr.Zero); } // falls back to the class icon
-        }
+        _generation++;
+        var alive = _hwnd != IntPtr.Zero && IsWindow(_hwnd);
+        if (alive && _originalTitle is not null) SetWindowText(_hwnd, _originalTitle);
         _originalTitle = null;
-        _iconChanged = false;
+        if (alive && _originalIcons is { } o)
+        {
+            // keep our icons when the window doesn't answer, because it may still be drawing them
+            if (!Send(_hwnd, SetIconMessage, 0, o.Small, out _) | !Send(_hwnd, SetIconMessage, 1, o.Big, out _)) return;
+        }
+        _originalIcons = null;
         foreach (var icon in _icons) DestroyIcon(icon);
         _icons.Clear();
     }
-
     /// <summary>Asks Roblox to close, the same as its own close button.</summary>
     public void Close()
     {
@@ -72,9 +85,11 @@ public sealed class RobloxWindow : IDisposable
 
     public void Dispose() => Restore();
 
-    private static void Send(IntPtr h, int size, IntPtr icon) =>
-        SendMessageTimeout(h, 0x0080 /* WM_SETICON */, size, icon, 2 /* abort if hung */, 1000, out _);
+    private const int SetIconMessage = 0x0080;
 
+    /// <summary>False when the window hangs or is gone.</summary>
+    private static bool Send(IntPtr h, int msg, int size, IntPtr icon, out IntPtr previous) =>
+        SendMessageTimeout(h, msg, size, icon, 2 /* abort if hung */, 1000, out previous) != IntPtr.Zero;
     private IntPtr CreateIcon(BitmapSource source, int size)
     {
         var scaled = new TransformedBitmap(source, new ScaleTransform((double)size / source.PixelWidth, (double)size / source.PixelHeight));
@@ -92,5 +107,6 @@ public sealed class RobloxWindow : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
     [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, int flags, int timeout, out IntPtr result);
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr CreateIconFromResourceEx(byte[] data, int size, bool icon, int ver, int cx, int cy, int flags);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr icon);
 }

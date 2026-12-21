@@ -11,7 +11,7 @@ public record Package(string Name, string Md5, long PackedSize, long Size);
 /// <summary>
 /// Downloads and installs the Windows Roblox Player straight from Roblox's deployment CDN.
 /// </summary>
-public static class RobloxDeployment
+public static partial class RobloxDeployment
 {
     private const string BaseCdn = "https://setup.rbxcdn.com";
 
@@ -86,9 +86,47 @@ public static class RobloxDeployment
     public static bool IsInstalled(string versionGuid) =>
         File.Exists(Path.Combine(VersionDirectory(versionGuid), "RobloxPlayerBeta.exe"));
 
-    /// <summary>Downloads and extracts every package. progress reports (bytesDone, bytesTotal).</summary>
-    public static async Task InstallAsync(string channel, string versionGuid, IProgress<(long done, long total)>? progress, CancellationToken ct = default)
+    /// <summary>
+    /// One install, repair or cleanup at a time across all Mimistrap processes.
+    /// A locked file, unlike a mutex, can be released from any thread and disappears if the process crashes.
+    /// </summary>
+    public static async Task<IDisposable> LockAsync(CancellationToken ct)
     {
+        while (true)
+        {
+            if (TryLock() is { } l) return l;
+            await Task.Delay(300, ct);
+        }
+    }
+
+    private static FileStream? TryLock()
+    {
+        Directory.CreateDirectory(Paths.Versions);
+        try { return new FileStream(Path.Combine(Paths.Versions, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>True when a running client uses this folder, or when that can't be ruled out.</summary>
+    public static bool InUse(string dir)
+    {
+        var prefix = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("RobloxPlayerBeta"))
+            using (p)
+            {
+                string? path;
+                try { path = p.MainModule?.FileName; } catch { path = null; }
+                if (path is null || path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        return false;
+    }
+
+    /// <summary>Downloads and extracts every package. progress reports (bytesDone, bytesTotal). Call with the lock held.</summary>
+    public static async Task InstallAsync(string channel, string versionGuid, Action<long, long>? progress, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(Paths.Downloads);
+        if (Directory.Exists(VersionDirectory(versionGuid)) && InUse(VersionDirectory(versionGuid)))
+            throw new InvalidOperationException("Roblox is running from the folder that needs to be replaced. Close Roblox and try again.");
+
         var packages = (await GetPackagesAsync(channel, versionGuid, ct))
             .Where(p => p.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -109,23 +147,36 @@ public static class RobloxDeployment
         {
             ct.ThrowIfCancellationRequested();
             var zipPath = await DownloadPackageAsync(channel, versionGuid, pkg,
-                new Progress<long>(b => progress?.Report((done + b, total))), ct);
+                b => progress?.Invoke(done + b, total), ct);
             done += pkg.PackedSize;
-            progress?.Report((done, total));
+            progress?.Invoke(done, total);
 
             var dest = Path.Combine(staging, PackageDirectories[pkg.Name]);
             Logger.Write($"Extracting {pkg.Name} -> {PackageDirectories[pkg.Name]}");
-            ExtractSafely(zipPath, dest);
+            ExtractSafely(zipPath, dest, ct);
         }
 
         File.WriteAllText(Path.Combine(staging, "AppSettings.xml"), AppSettingsXml);
 
-        if (Directory.Exists(target)) Directory.Delete(target, true);
-        Directory.Move(staging, target);
+        ct.ThrowIfCancellationRequested();
+        Swap(staging, target);
         Logger.Write($"Installed {versionGuid}");
     }
 
-    private static async Task<string> DownloadPackageAsync(string channel, string versionGuid, Package pkg, IProgress<long> progress, CancellationToken ct)
+    /// <summary>Puts staging in place of target. The old folder comes back if anything fails.</summary>
+    public static void Swap(string staging, string target)
+    {
+        var old = target + ".old";
+        if (Directory.Exists(old)) Directory.Delete(old, true);
+        var replaced = Directory.Exists(target);
+        if (replaced) Directory.Move(target, old); // fails as a whole while a file inside is open
+        try { Directory.Move(staging, target); }
+        catch { if (replaced) Directory.Move(old, target); throw; }
+        if (!replaced) return;
+        try { Directory.Delete(old, true); } catch (Exception ex) { Logger.Write(ex, "The replaced version is removed later"); }
+    }
+
+    private static async Task<string> DownloadPackageAsync(string channel, string versionGuid, Package pkg, Action<long> progress, CancellationToken ct)
     {
         var cached = Path.Combine(Paths.Downloads, pkg.Md5);
         if (File.Exists(cached) && await Md5Async(cached, ct) == pkg.Md5)
@@ -154,7 +205,7 @@ public static class RobloxDeployment
                     {
                         await dst.WriteAsync(buffer.AsMemory(0, n), ct);
                         read += n;
-                        progress.Report(read);
+                        progress(read);
                     }
                 }
 
@@ -165,7 +216,7 @@ public static class RobloxDeployment
                 File.Move(tmp, cached, true);
                 return cached;
             }
-            catch (Exception ex) when (attempt < 3 && ex is not OperationCanceledException)
+            catch (Exception ex) when (attempt < 3 && !ct.IsCancellationRequested)
             {
                 Logger.Write(ex, $"Download of {pkg.Name} failed, retrying");
                 await Task.Delay(1000 * attempt, ct);
@@ -173,13 +224,14 @@ public static class RobloxDeployment
         }
     }
 
-    private static void ExtractSafely(string zipPath, string destination)
+    private static void ExtractSafely(string zipPath, string destination, CancellationToken ct)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination)) + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(root);
         using var archive = ZipFile.OpenRead(zipPath);
         foreach (var entry in archive.Entries)
         {
+            ct.ThrowIfCancellationRequested();
             // Roblox zips use backslashes and sometimes a leading "\" entry
             var name = entry.FullName.Replace('\\', '/').TrimStart('/');
             if (name.Length == 0) continue;
@@ -204,24 +256,34 @@ public static class RobloxDeployment
         return Convert.ToHexStringLower(await MD5.HashDataAsync(stream, ct));
     }
 
-    /// <summary>Removes old version folders and unused download cache.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^version-[0-9a-f]{16}(\.partial)?(\.old)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex OwnFolder();
+
+    /// <summary>Removes old versions and leftovers. Skips anything Mimistrap doesn't name itself, and does nothing during an install.</summary>
     public static void Cleanup(string keepVersionGuid)
     {
+        if (!Directory.Exists(Paths.Versions)) return;
+        using var held = TryLock();
+        if (held is null) return;
         foreach (var dir in Directory.GetDirectories(Paths.Versions))
         {
-            if (Path.GetFileName(dir) == keepVersionGuid) continue;
+            var name = Path.GetFileName(dir);
+            if (name == keepVersionGuid || !OwnFolder().IsMatch(name) || InUse(dir)) continue;
             try
             {
-                // Renaming fails while Roblox runs from this folder, so a live client is never half-deleted.
-                var doomed = dir.EndsWith(".old") ? dir : dir + ".old";
-                if (doomed != dir) Directory.Move(dir, doomed);
+                // Renaming fails while any file inside is open, so a live client is never half-deleted.
+                var doomed = dir.EndsWith(".old", StringComparison.OrdinalIgnoreCase) ? dir : dir + ".old";
+                if (doomed != dir)
+                {
+                    if (Directory.Exists(doomed)) Directory.Delete(doomed, true);
+                    Directory.Move(dir, doomed);
+                }
                 Directory.Delete(doomed, true);
-                Logger.Write($"Removed old version {Path.GetFileName(dir)}");
+                Logger.Write($"Removed old version {name}");
             }
-            catch (Exception ex) { Logger.Write(ex, $"Could not remove {dir} (probably in use)"); }
+            catch (Exception ex) { Logger.Write($"Could not remove {name} yet: {ex.Message}"); }
         }
     }
-
     public static void CleanupDownloads(IEnumerable<Package> keep)
     {
         var keepSet = keep.Select(p => p.Md5).ToHashSet();

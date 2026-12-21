@@ -13,8 +13,8 @@ public class FlagRow
     public required string Name { get; init; }
     public required string Value { get; set; }
     public string Status => FlagCatalog.Label(FlagCatalog.Status(Name));
-    /// <summary>Set by one of the switches above the list, or added by hand.</summary>
-    public string From => EnginePresets.Owns(Name) ? "Setting above" : "You";
+    /// <summary>Whether one of the settings above the list currently accounts for this flag.</summary>
+    public required string From { get; init; }
 }
 
 /// <summary>Table of all FastFlags with import, export, search and undo.</summary>
@@ -53,7 +53,7 @@ public class FlagEditor : UserControl
         var view = CollectionViewSource.GetDefaultView(_rows);
         view.Filter = o => o is FlagRow r
             && r.Name.Contains(_search.Text.Trim(), StringComparison.OrdinalIgnoreCase)
-            && (_filter.SelectedIndex != 1 || !EnginePresets.Owns(r.Name))
+            && (_filter.SelectedIndex != 1 || r.From == "You")
             && (_filter.SelectedIndex != 2 || FlagCatalog.Status(r.Name) == FlagStatus.Ignored);
         view.SortDescriptions.Add(new SortDescription("Name", ListSortDirection.Ascending));
         _grid.ItemsSource = view;
@@ -77,10 +77,12 @@ public class FlagEditor : UserControl
         Reload();
     }
 
+    public void Commit() => _grid.CommitEdit(DataGridEditingUnit.Row, true);
+
     public void Reload()
     {
         _rows.Clear();
-        foreach (var (k, v) in _settings.FastFlags) _rows.Add(new FlagRow { Name = k, Value = Flags.Text(v) });
+        foreach (var (k, v) in _settings.FastFlags) _rows.Add(new FlagRow { Name = k, Value = Flags.Text(v), From = EnginePresets.Sets(_settings.FastFlags, k) ? "Setting above" : "You" });
         var ignored = _rows.Count(r => FlagCatalog.Status(r.Name) == FlagStatus.Ignored);
         _count.Text = _rows.Count == 0 ? "No flags set" : ignored == 0 ? $"{_rows.Count} set" : $"{_rows.Count} set, {ignored} ignored by Roblox";
     }

@@ -2,7 +2,9 @@ using System.Diagnostics;
 
 namespace Mimistrap.Core;
 
-/// <summary>Update check, install, mods/flags, then start Roblox.</summary>
+public record LaunchResult(Process Process, HashSet<string> LogsBefore, bool OnlyClient);
+
+/// <summary>Update check, install, mods/flags, then start Roblox. Runs off the UI thread.</summary>
 public class Launcher
 {
     private readonly Settings _settings;
@@ -14,10 +16,12 @@ public class Launcher
     public Launcher(Settings settings) => _settings = settings;
 
     /// <summary>Installs or updates, then writes flags and mods. Returns the version to run.</summary>
-    public async Task<string> PrepareAsync(CancellationToken ct)
+    /// <param name="allowFallback">Use the installed version when the update fails. Never applies to a requested repair.</param>
+    public async Task<string> PrepareAsync(CancellationToken ct, bool allowFallback = true)
     {
         Status?.Invoke("Checking for Roblox updates...");
         ProgressChanged?.Invoke(null);
+        using var installLock = await RobloxDeployment.LockAsync(ct);
 
         string versionGuid;
         try
@@ -29,8 +33,7 @@ public class Launcher
             {
                 Status?.Invoke($"Installing Roblox {latest.Version}...");
                 await RobloxDeployment.InstallAsync(_settings.Channel, latest.VersionGuid,
-                    new Progress<(long done, long total)>(p =>
-                        ProgressChanged?.Invoke(p.total == 0 ? null : (double)p.done / p.total)), ct);
+                    (done, total) => ProgressChanged?.Invoke(total == 0 ? null : (double)done / total), ct);
                 _state.Reinstall = false;
                 _state.AppliedModFiles.Clear(); // fresh install, no mods applied yet
             }
@@ -39,17 +42,19 @@ public class Launcher
             _state.InstalledVersionGuid = latest.VersionGuid;
             _state.InstalledVersion = latest.Version;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException
+        catch (Exception ex) when (!ct.IsCancellationRequested && allowFallback && !_state.Reinstall
                                    && _state.InstalledVersionGuid is { } fallback
                                    && RobloxDeployment.IsInstalled(fallback))
         {
             Logger.Write(ex, "Update check failed, launching installed version");
             versionGuid = fallback;
         }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException("Roblox's servers took too long to answer. Check your connection and try again.", ex);
+        }
 
-        if (_state.InstalledVersionGuid is null)
-            throw new InvalidOperationException("Roblox is not installed and the update check failed.");
-
+        ct.ThrowIfCancellationRequested();
         Status?.Invoke("Applying settings...");
         ProgressChanged?.Invoke(null);
         Modifications.WriteFastFlags(versionGuid, _settings.FastFlags);
@@ -58,32 +63,23 @@ public class Launcher
         return versionGuid;
     }
 
-    public async Task<Process> PrepareAndLaunchAsync(string? launchUri, CancellationToken ct)
+    public async Task<LaunchResult> PrepareAndLaunchAsync(string? launchUri, CancellationToken ct)
     {
         var versionGuid = await PrepareAsync(ct);
         ct.ThrowIfCancellationRequested();
 
         Status?.Invoke("Starting Roblox...");
         var exe = Path.Combine(RobloxDeployment.VersionDirectory(versionGuid), "RobloxPlayerBeta.exe");
-        var args = string.IsNullOrWhiteSpace(launchUri) ? "--app" : launchUri;
-        Logger.Write($"Launching {exe} {Redact(args)}");
+        // The link carries a login ticket and private server codes, so nothing from it is ever logged.
+        Logger.Write($"Launching {exe} ({(string.IsNullOrWhiteSpace(launchUri) ? "app" : "link")})");
 
-        var process = Process.Start(new ProcessStartInfo(exe, args)
-        {
-            WorkingDirectory = Path.GetDirectoryName(exe)!,
-            UseShellExecute = false,
-        }) ?? throw new InvalidOperationException("Failed to start Roblox");
+        var start = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false };
+        start.ArgumentList.Add(string.IsNullOrWhiteSpace(launchUri) ? "--app" : launchUri);
 
-        // old versions can be removed once the new one is running
-        _ = Task.Run(() =>
-        {
-            try { RobloxDeployment.Cleanup(versionGuid); } catch (Exception ex) { Logger.Write(ex, "Cleanup failed"); }
-        });
-
-        return process;
+        // taken as late as possible, so only this client's log counts as new
+        var onlyClient = LaunchController.RunningClients() == 0;
+        var logs = ActivityWatcher.ExistingLogs();
+        var process = Process.Start(start) ?? throw new InvalidOperationException("Failed to start Roblox");
+        return new LaunchResult(process, logs, onlyClient);
     }
-
-    /// <summary>The launch URI carries an auth ticket; never write it to logs.</summary>
-    private static string Redact(string args) =>
-        System.Text.RegularExpressions.Regex.Replace(args, @"gameinfo:[^+]*", "gameinfo:<redacted>");
 }

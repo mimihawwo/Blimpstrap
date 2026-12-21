@@ -14,12 +14,13 @@ public static class Cleaner
         return found;
     }
 
-    public static (int files, long bytes) Run(Settings s)
+    /// <param name="confirmed">Only these files, when the user has seen a list first.</param>
+    public static (int files, long bytes) Run(Settings s, List<FileInfo>? confirmed = null)
     {
         int files = 0; long bytes = 0;
-        foreach (var f in Find(s))
+        foreach (var f in confirmed ?? Find(s))
         {
-            try { var size = f.Length; f.Delete(); files++; bytes += size; }
+            try { f.Refresh(); if (!f.Exists) continue; var size = f.Length; f.Delete(); files++; bytes += size; }
             catch (Exception ex) { Logger.Write($"Cleaner skipped {f.Name}: {ex.Message}"); }
         }
         if (files > 0) Logger.Write($"Cleaner removed {files} file(s), {bytes / 1048576} MB");

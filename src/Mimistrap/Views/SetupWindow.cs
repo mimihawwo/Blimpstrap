@@ -11,7 +11,8 @@ namespace Mimistrap.Views;
 /// <summary>First run: a short welcome and three choices. Every step can be skipped and nothing is installed.</summary>
 public class SetupWindow : Window
 {
-    private readonly Settings _settings;
+    private readonly Settings _target;
+    private readonly Settings _settings; // a draft: closing halfway changes nothing
     private readonly ContentControl _host = new() { Focusable = false };
     private readonly TextBlock _step = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)) };
     private readonly Button _back, _next, _skip;
@@ -20,7 +21,9 @@ public class SetupWindow : Window
 
     public SetupWindow(Settings settings)
     {
-        _settings = settings;
+        _target = settings;
+        _settings = settings.Clone();
+        Closed += (_, _) => { if (!Finished) Ui.ApplyTheme(_target.Theme); };
         Title = "Welcome to Mimistrap";
         Icon = IconLibrary.Load("mimistrap");
         Width = 840; Height = 540;
@@ -72,7 +75,16 @@ public class SetupWindow : Window
     private void Finish()
     {
         _settings.SetupDone = true;
-        try { _settings.Save(); Finished = true; } catch (Exception ex) { Logger.Write(ex, "Setup could not save"); Ui.Warn($"Your choices could not be saved:\n\n{ex.Message}"); }
+        try { _settings.Save(); }
+        catch (Exception ex)
+        {
+            Logger.Write(ex, "Setup could not save");
+            Ui.Warn($"Your choices could not be saved:\n\n{ex.Message}");
+            return;
+        }
+        (_target.Theme, _target.LoaderStyle, _target.LoaderIcon, _target.LoaderIconPath) = (_settings.Theme, _settings.LoaderStyle, _settings.LoaderIcon, _settings.LoaderIconPath);
+        (_target.DiscordMode, _target.KeepHistory, _target.ExitOnLeave, _target.SetupDone) = (_settings.DiscordMode, _settings.KeepHistory, _settings.ExitOnLeave, true);
+        Finished = true;
         Close();
     }
 

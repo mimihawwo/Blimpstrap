@@ -22,22 +22,27 @@ public class LaunchController
             return;
 
         var loader = LoaderCatalog.Create(_settings);
-        loader.CancelRequested += _cts.Cancel;
         var sound = StartupSound.Play(_settings);
+        loader.CancelRequested += () =>
+        {
+            _cts.Cancel();
+            sound?.Stop();
+            loader.SetStatus("Cancelling...");
+        };
         loader.SetStatus("Starting...");
         loader.SetProgress(null);
         loader.Show();
 
-        Process roblox;
-        var launchedAt = DateTime.Now;
+        LaunchResult result;
         try
         {
             var launcher = new Launcher(_settings);
-            launcher.Status += s => loader.Dispatcher.Invoke(() => loader.SetStatus(s));
-            launcher.ProgressChanged += p => loader.Dispatcher.Invoke(() => loader.SetProgress(p));
-            roblox = await launcher.PrepareAndLaunchAsync(_uri, _cts.Token);
+            launcher.Status += s => loader.Dispatcher.BeginInvoke(() => { if (!_cts.IsCancellationRequested) loader.SetStatus(s); });
+            launcher.ProgressChanged += p => loader.Dispatcher.BeginInvoke(() => loader.SetProgress(p));
+            // off the UI thread, so Cancel also works while files are being unpacked
+            result = await Task.Run(() => launcher.PrepareAndLaunchAsync(_uri, _cts.Token));
         }
-        catch (OperationCanceledException) { Logger.Write("Launch cancelled"); return; }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested) { Logger.Write("Launch cancelled"); return; }
         catch (Exception ex)
         {
             Logger.Write(ex, "Launch failed");
@@ -51,10 +56,19 @@ public class LaunchController
             loader.CloseLoader();
         }
 
-        _ = Task.Run(() => Cleaner.Run(_settings));
-        await new SessionWatcher(_settings, roblox, launchedAt).RunAsync();
+        // both end before the app does, so the cleaner is never cut off halfway
+        var maintenance = Task.Run(() =>
+        {
+            try
+            {
+                Cleaner.Run(_settings);
+                if (State.Load().InstalledVersionGuid is { } keep) RobloxDeployment.Cleanup(keep);
+            }
+            catch (Exception ex) { Logger.Write(ex, "Maintenance failed"); }
+        });
+        await new SessionWatcher(_settings, result).RunAsync();
+        await maintenance;
     }
-
     public static int RunningClients()
     {
         var all = Process.GetProcessesByName("RobloxPlayerBeta");

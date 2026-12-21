@@ -63,12 +63,13 @@ public class FlagEditor : UserControl
         System.Windows.Automation.AutomationProperties.SetName(_filter, "Filter flags");
 
         var top = new WrapPanel();
+        var others = OtherLaunchers.Find().Select(o => (FrameworkElement)Ui.Button($"From {o.Name}", () => ReadFile(o.File)));
         foreach (var e in new FrameworkElement[]
         {
             Ui.Button("Import file", ImportFile), Ui.Button("Paste", () => Import(Clipboard.ContainsText() ? Clipboard.GetText() : "")),
             Ui.Button("Export", Export), Ui.Button("Copy", () => Clipboard.SetText(Flags.Export(_settings.FastFlags))),
             Ui.Button("Add", AddFlag), Ui.Button("Delete selected", Delete), _undo,
-        }) { e.Margin = new Thickness(0, 0, 8, 8); top.Children.Add(e); }
+        }.Concat(others)) { e.Margin = new Thickness(0, 0, 8, 8); top.Children.Add(e); }
         var filters = Ui.Across(_search, _filter, _count);
         _count.VerticalAlignment = VerticalAlignment.Center;
         filters.Margin = new Thickness(0, 0, 0, 8);
@@ -138,11 +139,15 @@ public class FlagEditor : UserControl
     private void ImportFile()
     {
         var dlg = new OpenFileDialog { Title = "Import FastFlags", Filter = "FastFlags (*.json;*.txt)|*.json;*.txt|All files|*.*" };
-        if (dlg.ShowDialog() != true) return;
+        if (dlg.ShowDialog() == true) ReadFile(dlg.FileName);
+    }
+
+    private void ReadFile(string file)
+    {
         try
         {
-            if (new FileInfo(dlg.FileName).Length > 5_000_000) { Ui.Warn("That file is too large to be a FastFlag list."); return; }
-            Import(File.ReadAllText(dlg.FileName));
+            if (new FileInfo(file).Length > 5_000_000) { Ui.Warn("That file is too large to be a FastFlag list."); return; }
+            Import(File.ReadAllText(file));
         }
         catch (IOException ex) { Ui.Warn($"The file could not be read:\n\n{ex.Message}"); }
     }

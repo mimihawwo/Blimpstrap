@@ -116,6 +116,8 @@ public class State
 {
     public string? InstalledVersionGuid { get; set; }
     public string? InstalledVersion { get; set; }
+    /// <summary>Set by Repair: the next launch installs Roblox again even if it looks complete.</summary>
+    public bool Reinstall { get; set; }
     public List<string> AppliedModFiles { get; set; } = new();
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };

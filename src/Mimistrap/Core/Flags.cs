@@ -100,6 +100,18 @@ public class FlagImport
     }
 }
 
+/// <summary>Flag files of other launchers on this PC. Only read, never changed.</summary>
+public static class OtherLaunchers
+{
+    public static List<(string Name, string File)> Find(string? localAppData = null)
+    {
+        var root = localAppData ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new[] { "Voidstrap", "Bloxstrap", "Corestrap", "Fishstrap" }
+            .Select(n => (n, Path.Combine(root, n, "Modifications", "ClientSettings", "ClientAppSettings.json")))
+            .Where(x => File.Exists(x.Item2)).ToList();
+    }
+}
+
 public static class Flags
 {
     public static string Text(JsonNode? node) => node switch

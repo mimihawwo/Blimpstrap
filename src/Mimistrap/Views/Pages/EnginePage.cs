@@ -35,7 +35,7 @@ public class EnginePage : SettingsPage
         var gone = EnginePresets.All.Where(p => !p.Supported).ToList();
         if (gone.Count > 0)
         {
-            Section("Not possible right now", "Roblox only accepts FastFlags from its own list, and these are not on it. They come back here by themselves if Roblox allows them again.");
+            Section("Not possible right now", "Roblox only accepts FastFlags from its own list, and these are not on it. If Roblox allows them again, an updated list brings them back.");
             foreach (var p in gone) Row(p.Title, p.Description, Ui.Muted("Ignored by Roblox"), p.Keywords);
         }
 

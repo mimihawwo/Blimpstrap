@@ -61,8 +61,8 @@ public static class EnginePresets
             new[] { Default("Off"), On(("FIntTerrainArraySliceSize", "0")) }),
         new("sky", "Graphics", "Gray sky", "Replaces the sky with plain gray.", "grey",
             new[] { Default("Off"), On(("FFlagDebugSkyGray", "True")) }),
-        new("grass", "Graphics", "Grass", "How much grass is drawn.", "terrain performance",
-            new[] { Default(), Opt("None", ("FIntFRMMinGrassDistance", "0"), ("FIntFRMMaxGrassDistance", "0")) }),
+        new("grass", "Graphics", "No grass", "Hides the moving grass on terrain. Helps older PCs.", "terrain performance",
+            new[] { Default("Off"), Opt("On", ("FIntFRMMinGrassDistance", "0"), ("FIntFRMMaxGrassDistance", "0")) }),
         new("renderer", "Graphics", "Graphics system", "A request only: Roblox may still pick another one. Change it if Roblox runs badly or shows glitches.", "directx d3d11 vulkan opengl renderer api",
             new[] { Default("Automatic"), Opt("Direct3D 11", ("FFlagDebugGraphicsPreferD3D11", "True")), Opt("Vulkan", ("FFlagDebugGraphicsPreferVulkan", "True")), Opt("OpenGL", ("FFlagDebugGraphicsPreferOpenGL", "True")) }),
     };

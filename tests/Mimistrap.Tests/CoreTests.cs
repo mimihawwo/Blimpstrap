@@ -48,6 +48,20 @@ public class FlagTests
     }
 
     [Fact]
+    public void Finds_flags_of_other_launchers()
+    {
+        var root = Directory.CreateTempSubdirectory("mimi").FullName;
+        try
+        {
+            Assert.Empty(OtherLaunchers.Find(root));
+            var dir = Directory.CreateDirectory(Path.Combine(root, "Voidstrap", "Modifications", "ClientSettings")).FullName;
+            File.WriteAllText(Path.Combine(dir, "ClientAppSettings.json"), "{}");
+            Assert.Equal("Voidstrap", Assert.Single(OtherLaunchers.Find(root)).Name);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void Every_preset_option_round_trips_and_resets()
     {
         foreach (var p in EnginePresets.All)

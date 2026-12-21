@@ -17,13 +17,17 @@ public static class Screenshots
     {
         Directory.CreateDirectory(folder);
         Ui.ApplyTheme(theme);
-        var main = new MainWindow(new Settings { Theme = theme }, null) { ShowActivated = false };
+        var sample = new Settings { Theme = theme };
+        FlagImport.Read("""{"DFFlagTextureQualityOverrideEnabled":"True","DFIntTextureQualityOverride":"3","FFlagDisablePostFx":"True","FFlagExampleAddedByHand":"1"}""", sample.FastFlags).ApplyTo(sample.FastFlags);
+        var main = new MainWindow(sample, null) { ShowActivated = false };
         main.Show();
         foreach (var name in main.PageNames)
         {
             main.GoToPage(name);
             await Settle(400);
             Save((FrameworkElement)main.Content, Path.Combine(folder, $"page-{name}.png"), theme);
+            // the whole page, also what is below the fold
+            if (main.CurrentBody is { } body) Save(body, Path.Combine(folder, $"full-{name}.png"), theme);
         }
         var setup = new SetupWindow(new Settings()) { ShowActivated = false };
         setup.Show();

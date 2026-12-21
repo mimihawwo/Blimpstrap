@@ -1,26 +1,38 @@
 # Mimistrap
 
-A lean Roblox launcher. No bloat: install/update Roblox, launch it, your way.
+A lean Roblox launcher for Windows: installs, updates and starts Roblox, your way.
+Not affiliated with Roblox Corporation.
 
-## Status (v0.1)
-- [x] Installs and updates the Roblox Player straight from Roblox's CDN (MD5-verified, cached, atomic install)
-- [x] Launches from website links (`roblox://`, `roblox-player:`) once set as default launcher
-- [x] FastFlags editor -> `ClientSettings/ClientAppSettings.json`
-- [x] Mods folder overlay (`%LOCALAPPDATA%\Mimistrap\Modifications`) with automatic revert
-- [x] Discord Rich Presence from the Roblox log: game name, creator, icon, timer, buttons
-- [x] Toggle: show / hide "Launched with Mimistrap" branding
-- [ ] ReShade / RoShade integration
-- [ ] Old Roblox experience (asset/flag proxy, old UI, old sounds) - spec pending
-- [ ] Tray icon, auto-start, self-update
+## What it does
+- **Launch:** installs and updates the Roblox Player from Roblox's own servers (checksums verified), starts the app without the website, opens website links once you make it the default, shortcuts straight into a game, own install folder, repair.
+- **Appearance:** launch window styles from different eras, own icon, title and sound, preview without side effects, light and dark settings window.
+- **Engine:** settings for the FastFlags Roblox still accepts, plus import, paste, export, search, undo and a status for each flag. Settings Roblox ignores are listed as such instead of pretending to work.
+- **Integrations:** Discord status (off, Roblox, or with a Mimistrap badge) and recent games.
+- **Settings:** cleaner for old logs and downloads.
 
-## Build
+No autostart, no tray icon, no analytics.
+
+## Roblox's rules
+Roblox's [notice of 11 December 2026](https://devforum.roblox.com/t/5027773) allows install locations, allowlisted settings, shortcuts and window tools.
+It forbids replacing client files (cursors, fonts, UI), several clients at once, unreleased channels and alternative clients.
+Mimistrap has no multi-instance or channel option. The mods folder is off by default and warns before you turn it on.
+
+## Build and test
 ```
 dotnet build src/Mimistrap -c Release
+dotnet test tests/Mimistrap.Tests
 ```
-Run `Mimistrap.exe` for settings, `Mimistrap.exe -player` to launch the app,
-`Mimistrap.exe --install-only` for a headless install/update (exit code 0 = ok).
+| Command | Use |
+|---|---|
+| `Mimistrap.exe` | settings (setup on the first run) |
+| `Mimistrap.exe -player` | start the Roblox app |
+| `Mimistrap.exe --install-only` | install or update without starting, exit code 0 = ok |
+| `Mimistrap.exe --screenshots <folder> [Light\|Dark]` | render every page and launch window to PNG |
 
 ## Discord setup
-Create an application at https://discord.com/developers/applications named **Roblox**
-(that is what shows as "Playing ..."), add Rich Presence art assets named `roblox` and
-`mimistrap`, then paste the Application ID into Mimistrap's settings.
+Create an application named **Roblox** at https://discord.com/developers/applications, add Rich Presence images
+named `roblox` and `mimistrap`, and paste the application ID under Integrations.
+
+## Before any public release
+The Mimistrap logo is a recoloured Roblox logo, and the old Roblox icons belong to Roblox. Replace them first.
+Old icon files come from Bloxstrap (MIT, see `src/Mimistrap/Assets/Icons/BLOXSTRAP-LICENSE.txt`).

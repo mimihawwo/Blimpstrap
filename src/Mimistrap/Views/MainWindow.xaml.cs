@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     }
 
     public IEnumerable<string> PageNames => _pages.Select(p => p.Title);
+    public FrameworkElement? CurrentBody => ((PageHost.Content as SettingsPage)?.Content as ScrollViewer)?.Content as FrameworkElement;
     public void GoToPage(string title) => Nav.SelectedIndex = _pages.FindIndex(p => p.Title == title);
 
     private static ListBoxItem NavItem(SettingsPage page)

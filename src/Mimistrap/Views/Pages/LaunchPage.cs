@@ -12,11 +12,12 @@ public class LaunchPage : SettingsPage
     public override string Glyph => "\uE768";
 
     private readonly SettingRow _version, _links;
+    private readonly Button _check;
 
     public LaunchPage(Settings settings) : base(settings, "Install, update and start Roblox.")
     {
         Section("Roblox");
-        _version = Row("Roblox Player", "", Ui.Button("Check for updates", CheckUpdate), "install update repair version");
+        _version = Row("Roblox Player", "", Ui.Across(_check = Ui.Button("Check for updates", CheckUpdate), Ui.Button("Repair", Repair)), "install update repair version");
         _links = Row("Website links", "", Ui.Button("Make default", Register), "default launcher protocol play button browser");
 
         Section("Starting Roblox");
@@ -54,7 +55,7 @@ public class LaunchPage : SettingsPage
 
     private async void CheckUpdate()
     {
-        _version.Control!.IsEnabled = false;
+        _check.IsEnabled = false;
         try
         {
             var latest = await RobloxDeployment.GetLatestVersionAsync(Settings.Channel);
@@ -67,7 +68,17 @@ public class LaunchPage : SettingsPage
             Logger.Write(ex, "Update check failed");
             _version.Description = $"Could not check for updates: {ex.Message}";
         }
-        finally { _version.Control!.IsEnabled = true; }
+        finally { _check.IsEnabled = true; }
+    }
+
+    private void Repair()
+    {
+        if (LaunchController.RunningClients() > 0) { Ui.Warn("Close Roblox first."); return; }
+        if (!Ui.Confirm("Install Roblox again on the next launch? Files that are still in the download cache are not downloaded twice.")) return;
+        var state = State.Load();
+        state.Reinstall = true;
+        state.Save();
+        _version.Description = "Roblox installs again on the next launch.";
     }
 
     private void Register()

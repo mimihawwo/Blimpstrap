@@ -1,31 +1,38 @@
 # Mimistrap roadmap
 
 From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sketches:
-`Documents\Mimistrap-video\analysis\spec.md`. `[x]` built and tested, `[~]` built but needs a real game to confirm, `[ ]` open.
+`Documents\Mimistrap-video\analysis\spec.md`. What Roblox allows today: `feasibility.md` next to it.
+
+`[x]` built and tested, `[~]` built but needs a real game to confirm, `[?]` waits for Mimi's decision, `[-]` not possible now.
 
 ## 1. Most important
-- [ ] Engine settings: fullscreen title bar, hide GUI, low-end graphics, texture level, MSAA, lighting, DPI
-- [ ] FastFlags: import from file and paste, export, preset flags, status per flag
-- [~] Several Roblox windows at once
-- [ ] Old menus, top bar, leaderboard (feasibility first)
-- [ ] Mods: several packs, ZIP import, conflicts, restore
-- [ ] ReShade and Fleasion status (feasibility first)
+- [~] Engine settings Roblox still accepts: texture level, MSAA, DPI, gray sky, grass, renderer, older-PC preset
+- [-] No title bar in fullscreen, hide GUI, lighting choice, no shadows, no post-processing, no terrain textures: not on Roblox's flag list
+- [x] FastFlags: import file, paste, export, search, undo, status per flag, read from other launchers
+- [?] Several Roblox windows: forbidden by Roblox since 11 December 2026, removed
+- [?] Mods (several packs, ZIP import), cursors, fonts, emoji, death sound: replacing files is forbidden. Simple folder kept, off by default
+- [?] Fleasion: patched, and asset swapping is forbidden
+- [?] ReShade: reported broken, no approval from Roblox
+- [-] Old escape menu, top bar, leaderboard: Lua code inside the client, pictures alone can't bring them back
 
 ## 2. Look and feel
 - [x] New settings app: pages, search, native window, light and dark
 - [ ] Launch window styles by era, with preview
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window
-- [ ] First-run setup, short and skippable
-- [ ] Custom fonts, cursors, emoji, death sound
+- [x] First-run setup, short and skippable
 
 ## 3. Everyday
 - [x] Shortcuts with own name and icon, also straight into a game
-- [x] Install folder of your choice
+- [x] Install folder of your choice, repair
 - [~] Discord: off, Roblox or Mimistrap badge, with preview
 - [~] Recent games
 - [~] Close Roblox when leaving a game
 - [x] Cleaner
+
+## Later
+- [ ] Roblox Studio: own install and shortcut
+- [ ] Update notice for Mimistrap itself (needs a place to publish releases)
 
 ## Left out on purpose
 Autostart, tray, analytics, shop, hosted mod browser, old client archive, Snap Tap, packet and driver tuning,

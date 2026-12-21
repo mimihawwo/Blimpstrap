@@ -25,12 +25,13 @@ public class Launcher
             var latest = await RobloxDeployment.GetLatestVersionAsync(_settings.Channel, ct);
             Logger.Write($"Latest {_settings.Channel}: {latest.Version} ({latest.VersionGuid})");
 
-            if (!RobloxDeployment.IsInstalled(latest.VersionGuid))
+            if (_state.Reinstall || !RobloxDeployment.IsInstalled(latest.VersionGuid))
             {
                 Status?.Invoke($"Installing Roblox {latest.Version}...");
                 await RobloxDeployment.InstallAsync(_settings.Channel, latest.VersionGuid,
                     new Progress<(long done, long total)>(p =>
                         ProgressChanged?.Invoke(p.total == 0 ? null : (double)p.done / p.total)), ct);
+                _state.Reinstall = false;
                 _state.AppliedModFiles.Clear(); // fresh install, no mods applied yet
             }
 

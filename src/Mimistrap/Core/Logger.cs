@@ -8,7 +8,7 @@ public static class Logger
     public static void Init()
     {
         Paths.EnsureCreated();
-        _file = Path.Combine(Paths.Logs, $"Mimistrap_{DateTime.Now:yyyyMMdd_HHmmss}_{Environment.ProcessId}.log");
+        _file = Path.Combine(Paths.Logs, $"Blimpstrap_{DateTime.Now:yyyyMMdd_HHmmss}_{Environment.ProcessId}.log");
 
         // keep the last 20 logs
         foreach (var old in new DirectoryInfo(Paths.Logs).GetFiles("*.log")

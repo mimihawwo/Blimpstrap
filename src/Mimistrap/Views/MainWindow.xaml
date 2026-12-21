@@ -1,7 +1,7 @@
 <Window x:Class="Mimistrap.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Mimistrap" Icon="/Assets/mimistrap.ico" Width="1060" Height="700" MinWidth="720" MinHeight="460"
+        Title="Blimpstrap" Icon="/Assets/mimistrap.ico" Width="1080" Height="760" MinWidth="720" MinHeight="460"
         WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.RowDefinitions>
@@ -16,7 +16,7 @@
         <DockPanel Margin="10,12,6,8">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,12">
                 <Image Source="/Assets/logo.png" Width="24" Height="24" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock Text="Mimistrap" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="Blimpstrap" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <TextBlock x:Name="VersionText" FontSize="11" Margin="8,2,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </StackPanel>

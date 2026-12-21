@@ -9,6 +9,8 @@ namespace Mimistrap.Views;
 public abstract class SettingsPage : UserControl
 {
     public abstract string Title { get; }
+    /// <summary>Heading in the sidebar that this page is listed under.</summary>
+    public abstract string Group { get; }
     /// <summary>Segoe Fluent Icons glyph.</summary>
     public abstract string Glyph { get; }
 
@@ -184,11 +186,18 @@ public static class Ui
         return p;
     }
 
-    public static bool Confirm(string message, string title = "Mimistrap") =>
+    public static bool Confirm(string message, string title = "Blimpstrap") =>
         MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 
     public static void Warn(string message) =>
-        MessageBox.Show(message, "Mimistrap", MessageBoxButton.OK, MessageBoxImage.Warning);
+        MessageBox.Show(message, "Blimpstrap", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    /// <summary>Runs a button action and shows what went wrong instead of failing silently.</summary>
+    public static void Try(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { Core.Logger.Write(ex, "Action failed"); Warn(ex.Message); }
+    }
 
     public static void Open(string target) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });

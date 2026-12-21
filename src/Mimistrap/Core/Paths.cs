@@ -15,6 +15,8 @@ public static class Paths
         : Path.Combine(RobloxRoot, "Mimistrap", "Versions");
     public static string ModPacks => Path.Combine(Base, "ModPacks");
     public static string PresetFiles => Path.Combine(Base, "PresetFiles");
+    /// <summary>Companion programs: Fleasion and the shader overlay.</summary>
+    public static string Tools => Path.Combine(Base, "Tools");
     public static string Icons => Path.Combine(Base, "Icons");
     public static string HistoryFile => Path.Combine(Base, "History.json");
     public static string Downloads => Path.Combine(Base, "Downloads");

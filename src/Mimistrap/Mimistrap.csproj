@@ -6,11 +6,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <AssemblyName>Mimistrap</AssemblyName>
+    <AssemblyName>Blimpstrap</AssemblyName>
     <RootNamespace>Mimistrap</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
-    <Product>Mimistrap</Product>
+    <Product>Blimpstrap</Product>
     <ApplicationIcon>Assets\mimistrap.ico</ApplicationIcon>
   </PropertyGroup>
 

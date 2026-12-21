@@ -12,7 +12,7 @@ namespace Mimistrap.Loaders;
 internal abstract class StyledLoader : LoaderWindow
 {
     private static readonly ControlTemplate ButtonTemplate = (ControlTemplate)Application.LoadComponent(
-        new Uri("/Mimistrap;component/Loaders/LoaderButton.xaml", UriKind.Relative));
+        new Uri("/Blimpstrap;component/Loaders/LoaderButton.xaml", UriKind.Relative));
 
     private readonly Canvas _panel = new();
     protected TextBlock Status { get; } = new() { TextTrimming = TextTrimming.CharacterEllipsis };

@@ -17,7 +17,12 @@ public class LaunchController
     public async Task RunAsync()
     {
         var running = RunningClients();
-        if (running > 0 && _settings.ConfirmSecondLaunch
+        // held until this window's session ends; every further launch takes over in turn
+        using var several = _settings.MultiInstance ? MultiInstance.TryHold() : null;
+        if (running > 0 && _settings.MultiInstance && several is null
+            && !Ui.Confirm("The open Roblox window was started by another launcher, so it doesn't allow a second one. Close it and start both windows here.\n\nContinue anyway? This can end the game you are in."))
+            return;
+        if (running > 0 && !_settings.MultiInstance && _settings.ConfirmSecondLaunch
             && !Ui.Confirm("Roblox is already running. Starting it again can end the game you are in.\n\nContinue?"))
             return;
 
@@ -66,9 +71,42 @@ public class LaunchController
             }
             catch (Exception ex) { Logger.Write(ex, "Maintenance failed"); }
         });
+        if (_settings.ShadersEnabled)
+            try { Shaders.Start(minimized: true); } catch (Exception ex) { Logger.Write(ex, "Shaders could not start"); }
+        if (result.WithFleasion) result = await FollowRestartAsync(result);
         await new SessionWatcher(_settings, result).RunAsync();
+        if (_settings.ShadersEnabled && RunningClients() == 0) Shaders.Stop();
         await maintenance;
     }
+
+    /// <summary>Fleasion closes the new Roblox once and starts it again through itself. The session belongs to that second one.</summary>
+    private static async Task<LaunchResult> FollowRestartAsync(LaunchResult first)
+    {
+        var started = first.Process.StartTime;
+        using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try { await first.Process.WaitForExitAsync(wait.Token); }
+        catch (OperationCanceledException) { return first; } // it was left alone
+        for (int i = 0; i < 40; i++)
+        {
+            foreach (var p in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try
+                {
+                    if (p.StartTime > started)
+                    {
+                        Logger.Write("Following the Roblox window that Fleasion started");
+                        var logs = ActivityWatcher.ExistingLogs().Where(f => File.GetCreationTime(f) < p.StartTime).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        return first with { Process = p, LogsBefore = logs };
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                p.Dispose();
+            }
+            await Task.Delay(500);
+        }
+        return first;
+    }
+
     public static int RunningClients()
     {
         var all = Process.GetProcessesByName("RobloxPlayerBeta");

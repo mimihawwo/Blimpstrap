@@ -22,13 +22,21 @@ public partial class MainWindow : Window
         InitializeComponent();
         VersionText.Text = "v" + typeof(App).Assembly.GetName().Version!.ToString(3);
 
+        var flags = new FlagEditor(settings, () => { }); // shared, so Undo covers changes from every page
         _pages = new()
         {
-            new LaunchPage(settings), new AppearancePage(settings), new EnginePage(settings),
-            new ModsPage(settings), new IntegrationsPage(settings), new GeneralPage(settings),
+            new LaunchPage(settings), new GamesPage(settings), new DiscordPage(settings),
+            new LoaderPage(settings), new RobloxWindowPage(settings, flags),
+            new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
+            new ModsPage(settings), new FleasionPage(settings), new ShadersPage(settings),
+            new GeneralPage(settings),
         };
-        foreach (var p in _pages) Nav.Items.Add(NavItem(p));
-        Nav.SelectedIndex = Math.Max(0, _pages.FindIndex(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)));
+        foreach (var group in _pages.GroupBy(p => p.Group))
+        {
+            Nav.Items.Add(NavHeader(group.Key));
+            foreach (var p in group) Nav.Items.Add(NavItem(p));
+        }
+        Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
 
         Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
@@ -42,21 +50,31 @@ public partial class MainWindow : Window
 
     public IEnumerable<string> PageNames => _pages.Select(p => p.Title);
     public FrameworkElement? CurrentBody => ((PageHost.Content as SettingsPage)?.Content as ScrollViewer)?.Content as FrameworkElement;
-    public void GoToPage(string title) => Nav.SelectedIndex = _pages.FindIndex(p => p.Title == title);
+    public void GoToPage(string title) => Select(_pages.First(p => p.Title == title));
+
+    private SettingsPage? Current => (Nav.SelectedItem as ListBoxItem)?.Tag as SettingsPage;
+    private void Select(SettingsPage page) => Nav.SelectedItem = Nav.Items.OfType<ListBoxItem>().First(i => i.Tag == page);
+
+    private static ListBoxItem NavHeader(string text)
+    {
+        var t = Ui.Muted(text);
+        t.FontWeight = FontWeights.SemiBold;
+        return new ListBoxItem { Content = t, IsEnabled = false, Focusable = false, IsHitTestVisible = false, Padding = new Thickness(10, 8, 10, 1), MinHeight = 0 };
+    }
 
     private static ListBoxItem NavItem(SettingsPage page)
     {
         var icon = new TextBlock { Text = page.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Width = 28, VerticalAlignment = VerticalAlignment.Center };
-        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(10, 8, 10, 8) };
+        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(10, 5, 10, 5), MinHeight = 0, Tag = page };
         System.Windows.Automation.AutomationProperties.SetName(item, page.Title);
         return item;
     }
 
     private void Nav_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (Nav.SelectedIndex < 0) return;
+        if (Current is not { } page) return;
         if (SearchBox.Text.Length > 0) SearchBox.Text = "";
-        Show(_pages[Nav.SelectedIndex]);
+        Show(page);
     }
 
     private void Show(SettingsPage page)
@@ -69,7 +87,7 @@ public partial class MainWindow : Window
     {
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var words = SearchBox.Text.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0) { if (Nav.SelectedIndex >= 0) Show(_pages[Nav.SelectedIndex]); return; }
+        if (words.Length == 0) { if (Current is { } page) Show(page); return; }
 
         var list = new StackPanel { Margin = new Thickness(28, 18, 28, 24), MaxWidth = 980 };
         var hits = _pages.SelectMany(p => p.Rows).Where(r => r.Matches(words)).ToList();
@@ -89,7 +107,7 @@ public partial class MainWindow : Window
     private void GoTo(SettingRow row)
     {
         SearchBox.Text = "";
-        Nav.SelectedIndex = _pages.IndexOf(row.Page);
+        Select(row.Page);
         Dispatcher.BeginInvoke(() => row.Page.ScrollTo(row), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
@@ -120,7 +138,7 @@ public partial class MainWindow : Window
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (!HasUnsavedChanges) return;
-        switch (MessageBox.Show(this, "Save your changes before closing?", "Mimistrap", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        switch (MessageBox.Show(this, "Save your changes before closing?", "Blimpstrap", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
         {
             case MessageBoxResult.Yes: e.Cancel = !Save(); break;
             case MessageBoxResult.Cancel: e.Cancel = true; break;

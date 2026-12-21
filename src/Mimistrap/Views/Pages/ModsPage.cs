@@ -6,6 +6,7 @@ namespace Mimistrap.Views.Pages;
 public class ModsPage : SettingsPage
 {
     public override string Title => "Mods";
+    public override string Group => "Mods";
     public override string Glyph => "\uE7FC";
     private const string Notice = "https://devforum.roblox.com/t/5027773";
 

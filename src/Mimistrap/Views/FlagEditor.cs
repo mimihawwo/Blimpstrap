@@ -13,7 +13,7 @@ public class FlagRow
     public required string Name { get; init; }
     public required string Value { get; set; }
     public string Status => FlagCatalog.Label(FlagCatalog.Status(Name));
-    /// <summary>Whether one of the settings above the list currently accounts for this flag.</summary>
+    /// <summary>Whether a setting on another page currently accounts for this flag.</summary>
     public required string From { get; init; }
 }
 
@@ -25,7 +25,7 @@ public class FlagEditor : UserControl
     private readonly ObservableCollection<FlagRow> _rows = new();
     private readonly DataGrid _grid;
     private readonly TextBox _search = new() { Width = 200 };
-    private readonly ComboBox _filter = new() { ItemsSource = new[] { "All flags", "Added by me", "Ignored by Roblox" }, SelectedIndex = 0, MinWidth = 150 };
+    private readonly ComboBox _filter = new() { ItemsSource = new[] { "All flags", "Added by me", "Needs Fleasion" }, SelectedIndex = 0, MinWidth = 150 };
     private readonly TextBlock _count = Ui.Muted("");
     private readonly Button _undo;
     private readonly Stack<string> _history = new();
@@ -82,9 +82,9 @@ public class FlagEditor : UserControl
     public void Reload()
     {
         _rows.Clear();
-        foreach (var (k, v) in _settings.FastFlags) _rows.Add(new FlagRow { Name = k, Value = Flags.Text(v), From = EnginePresets.Sets(_settings.FastFlags, k) ? "Setting above" : "You" });
+        foreach (var (k, v) in _settings.FastFlags) _rows.Add(new FlagRow { Name = k, Value = Flags.Text(v), From = EnginePresets.Sets(_settings.FastFlags, k) ? "A setting" : "You" });
         var ignored = _rows.Count(r => FlagCatalog.Status(r.Name) == FlagStatus.Ignored);
-        _count.Text = _rows.Count == 0 ? "No flags set" : ignored == 0 ? $"{_rows.Count} set" : $"{_rows.Count} set, {ignored} ignored by Roblox";
+        _count.Text = _rows.Count == 0 ? "No flags set" : ignored == 0 ? $"{_rows.Count} set" : $"{_rows.Count} set, {ignored} through Fleasion";
     }
 
     /// <summary>Remembers the current flags so any change can be undone.</summary>
@@ -163,7 +163,7 @@ public class FlagEditor : UserControl
 
         if (import.Added.Count + import.Changed.Count == 0)
         {
-            MessageBox.Show(import.Same.Count > 0 ? "You already have all of these flags." : "There are no flags in this text.", "Mimistrap");
+            MessageBox.Show(import.Same.Count > 0 ? "You already have all of these flags." : "There are no flags in this text.", "Blimpstrap");
             return;
         }
 
@@ -176,13 +176,13 @@ public class FlagEditor : UserControl
 
         var list = new TextBox { Text = string.Join('\n', lines), IsReadOnly = true, Height = 280, Width = 640, FontFamily = new System.Windows.Media.FontFamily("Consolas"), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         System.Windows.Automation.AutomationProperties.SetName(list, "Changes");
-        var note = Ui.Muted(import.Ignored > 0 ? $"{import.Ignored} of these are not on Roblox's accepted list, so Roblox will ignore them. They are still saved." : "");
+        var note = Ui.Muted(import.Ignored > 0 ? $"{import.Ignored} of these are not on Roblox's own list, so they only work while Fleasion is on." : "");
         if (!Dialogs.Ask(this, "Import FastFlags", "Import", Ui.Text(string.Join(", ", summary)), list, note)) return;
         Remember();
         import.ApplyTo(_settings.FastFlags);
         Done();
 
-        static string Note(string name) => FlagCatalog.Status(name) == FlagStatus.Ignored ? "   (ignored by Roblox)" : "";
+        static string Note(string name) => FlagCatalog.Status(name) == FlagStatus.Ignored ? "   (needs Fleasion)" : "";
     }
 
     private void Export()

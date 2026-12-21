@@ -74,7 +74,7 @@ public static class IconLibrary
     public static IReadOnlyList<IconChoice> All { get; } = new IconChoice[]
     {
         new("late-2015", "Late 2015"), new("early-2015", "Early 2015"), new("2022", "2022"), new("2019", "2019"),
-        new("2017", "2017"), new("2011", "2011"), new("2008", "2008"), new("mimistrap", "Mimistrap"), new("custom", "Custom file..."),
+        new("2017", "2017"), new("2011", "2011"), new("2008", "2008"), new("mimistrap", "Blimpstrap"), new("custom", "Custom file..."),
     };
 
     public static ImageSource Load(string id, string? customPath = null)

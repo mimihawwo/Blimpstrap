@@ -26,7 +26,8 @@ public class SessionWatcher
     private static bool DiscordWanted(Settings s) => s.DiscordMode != "Off" && !string.IsNullOrWhiteSpace(s.DiscordAppId);
 
     public static bool IsNeeded(Settings s) =>
-        DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.KeepHistory || s.ExitOnLeave;
+        DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.KeepHistory || s.ExitOnLeave
+        || s.MultiInstance || s.ShadersEnabled; // both last as long as the window does
 
     public async Task RunAsync()
     {

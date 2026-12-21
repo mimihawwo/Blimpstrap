@@ -44,19 +44,13 @@ public static class EnginePresets
             new[] { Default("Off"), On(("FFlagHandleAltEnterFullscreenManually", "False")) }),
         new("dpi", "Screen", "Full quality with display scaling", "Renders at the real screen resolution when Windows scaling is above 100%.", "dpi blurry preserve rendering quality",
             new[] { Default("Off"), On(("DFFlagDisableDPIScale", "True")) }),
-        new("hide-gui", "Screen", "Allow hiding menus with shortcuts", "Ctrl+Shift+G, B, C and N hide game and Roblox menus.", "coregui hud clean",
+        new("hide-gui", "Screen", "Allow hiding menus with shortcuts", "Ctrl+Shift+G, B, C and N hide game and Roblox menus. Your account must be a member of the Roblox group 32380007.", "coregui hud clean",
             new[] { Default("Off"), On(("DFIntCanHideGuiGroupId", "32380007")) }),
 
-        new("texture", "Graphics", "Texture quality", "Level 3 is the sharpest. The lowest level helps older PCs.", "textures",
-            new[] { Default("Automatic"), Opt("Level 0 (lowest)", T(0)), Opt("Level 1", T(1)), Opt("Level 2", T(2)), Opt("Level 3 (highest)", T(3)) }),
+        new("quality", "Graphics", "Graphics quality", "Holds the quality at one level, whatever the slider in Roblox says.", "textures level frm render distance performance",
+            new[] { Default("Chosen in Roblox"), Q("Lowest", 1), Q("Low", 6), Q("Medium", 11), Q("High", 16), Q("Highest", 21) }),
         new("msaa", "Graphics", "Edge smoothing (MSAA)", "More smoothing costs more graphics power.", "anti aliasing antialiasing",
             new[] { Default("Automatic"), Opt("Off (1x)", ("FIntDebugForceMSAASamples", "1")), Opt("2x", ("FIntDebugForceMSAASamples", "2")), Opt("4x", ("FIntDebugForceMSAASamples", "4")) }),
-        new("lighting", "Graphics", "Lighting", "Older lighting is faster, newer lighting looks better.", "voxel shadow map future phase",
-            new[] { Default("Chosen by the game"), Opt("Voxel (fastest)", ("DFFlagDebugRenderForceTechnologyVoxel", "True")), Opt("Shadow map", ("FFlagDebugForceFutureIsBrightPhase2", "True")), Opt("Future (best looking)", ("FFlagDebugForceFutureIsBrightPhase3", "True")) }),
-        new("shadows", "Graphics", "No player shadows", "Helps older PCs.", "performance low end",
-            new[] { Default("Off"), On(("FIntRenderShadowIntensity", "0")) }),
-        new("postfx", "Graphics", "No post-processing", "Turns off bloom, blur, sun rays and colour effects. Helps older PCs.", "performance effects low end",
-            new[] { Default("Off"), On(("FFlagDisablePostFx", "True")) }),
         new("terrain", "Graphics", "No terrain textures", "Flat colours instead of terrain detail. Helps older PCs.", "performance low end",
             new[] { Default("Off"), On(("FIntTerrainArraySliceSize", "0")) }),
         new("sky", "Graphics", "Gray sky", "Replaces the sky with plain gray.", "grey",
@@ -65,13 +59,26 @@ public static class EnginePresets
             new[] { Default("Off"), Opt("On", ("FIntFRMMinGrassDistance", "0"), ("FIntFRMMaxGrassDistance", "0")) }),
         new("renderer", "Graphics", "Graphics system", "A request only: Roblox may still pick another one. Change it if Roblox runs badly or shows glitches.", "directx d3d11 vulkan opengl renderer api",
             new[] { Default("Automatic"), Opt("Direct3D 11", ("FFlagDebugGraphicsPreferD3D11", "True")), Opt("Vulkan", ("FFlagDebugGraphicsPreferVulkan", "True")), Opt("OpenGL", ("FFlagDebugGraphicsPreferOpenGL", "True")) }),
+
+        // Names checked in client 0.751 (Documents\Mimistrap-video\analysis\classic-flags.md). Older eras have no flag left.
+        new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
+            new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")),
+                Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagAbuseReportMenuV2", "False")) }),
+        new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023.", "topbar chrome unibar",
+            new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False"), ("FFlagTopBarRefactor2", "False")) }),
+        new("old-leaderboard", "Classic menus", "Old leaderboard", "The player list from before the 2026 redesign.", "playerlist players",
+            new[] { Default("Off"), On(("FFlagPlayerListReskin4", "False")) }),
+        new("old-chatbar", "Classic menus", "Old chat box", "The place where you type, from before its redesign.", "chat input bar",
+            new[] { Default("Off"), On(("FFlagExpChatNewInputBar4", "False"), ("FFlagExpChatNewInputBarDictation", "False")) }),
+        new("old-loading", "Classic menus", "Old joining screen", "The screen from before the tilted picture of 2026.", "loading join tilt",
+            new[] { Default("Off"), On(("FFlagEnableTiltLoadingScreen5", "False")) }),
     };
 
-    /// <summary>What Roblox still accepts out of the old low-end settings.</summary>
-    public static readonly (string Id, int Option)[] OlderPc = { ("texture", 1), ("msaa", 1), ("grass", 1) };
+    /// <summary>The old low-end settings. Terrain only does something while Fleasion is on.</summary>
+    public static readonly (string Id, int Option)[] OlderPc = { ("quality", 1), ("msaa", 1), ("grass", 1), ("terrain", 1) };
 
-    private static (string, string)[] T(int level) => new[] { ("DFFlagTextureQualityOverrideEnabled", "True"), ("DFIntTextureQualityOverride", level.ToString()) };
+    private static PresetOption Q(string label, int level) => Opt(label, ("DFIntDebugFRMQualityLevelOverride", level.ToString()));
 
     /// <summary>True when a setting on the page is switched to an option that uses this flag.</summary>
-    public static bool Sets(JsonObject flags, string name) => All.Any(p => p.Supported && p.FlagNames.Contains(name) && p.Current(flags) > 0);
+    public static bool Sets(JsonObject flags, string name) => All.Any(p => p.FlagNames.Contains(name) && p.Current(flags) > 0);
 }

@@ -24,14 +24,14 @@ public class SetupWindow : Window
         _target = settings;
         _settings = settings.Clone();
         Closed += (_, _) => { if (!Finished) Ui.ApplyTheme(_target.Theme); };
-        Title = "Welcome to Mimistrap";
+        Title = "Welcome to Blimpstrap";
         Icon = IconLibrary.Load("mimistrap");
         Width = 840; Height = 540;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ThemeMode = ThemeMode.Dark; // the backdrop is dark, so the controls must be too
 
-        _pages = new Func<FrameworkElement>[] { Welcome, Look, Play, Ready };
+        _pages = new Func<FrameworkElement>[] { Welcome, Look, Play, Extras, Ready };
         _skip = Ui.Button("Skip setup", Finish);
         _back = Ui.Button("Back", () => Go(_index - 1));
         _next = Ui.Button("Next", () => { if (_index == _pages.Length - 1) Finish(); else Go(_index + 1); }, accent: true);
@@ -65,7 +65,7 @@ public class SetupWindow : Window
         _back.Visibility = _index == 0 ? Visibility.Hidden : Visibility.Visible;
         _skip.Visibility = _index == _pages.Length - 1 ? Visibility.Hidden : Visibility.Visible;
         _next.Content = _index == 0 ? "Get started" : _index == _pages.Length - 1 ? "Open settings" : "Next";
-        _step.Text = _index is > 0 and < 3 ? $"Step {_index} of 2" : "";
+        _step.Text = _index is > 0 and < 4 ? $"Step {_index} of 3" : "";
         if (SystemParameters.ClientAreaAnimation)
             page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(_index == 0 ? 700 : 180)));
     }
@@ -83,6 +83,7 @@ public class SetupWindow : Window
             return;
         }
         (_target.Theme, _target.LoaderStyle, _target.LoaderIcon, _target.LoaderIconPath) = (_settings.Theme, _settings.LoaderStyle, _settings.LoaderIcon, _settings.LoaderIconPath);
+        (_target.MultiInstance, _target.FleasionMode) = (_settings.MultiInstance, _settings.FleasionMode);
         (_target.DiscordMode, _target.KeepHistory, _target.ExitOnLeave, _target.SetupDone) = (_settings.DiscordMode, _settings.KeepHistory, _settings.ExitOnLeave, true);
         Finished = true;
         Close();
@@ -94,7 +95,7 @@ public class SetupWindow : Window
     private FrameworkElement Welcome()
     {
         var logo = new Image { Source = IconLibrary.Load("mimistrap"), Width = 92, Height = 92, Margin = new Thickness(0, 0, 0, 22) };
-        var title = White("Mimistrap", 40, FontWeights.SemiBold);
+        var title = White("Blimpstrap", 40, FontWeights.SemiBold);
         var text = White("Roblox, set up your way.", 16, FontWeights.Normal);
         title.HorizontalAlignment = text.HorizontalAlignment = HorizontalAlignment.Center;
         text.Opacity = 0.85;
@@ -143,7 +144,7 @@ public class SetupWindow : Window
 
     private FrameworkElement Look()
     {
-        var p = Page("Pick a look", "You can preview and change everything later under Appearance.");
+        var p = Page("Pick a look", "You can preview and change everything later under Launch window.");
         p.Children.Add(Line("Settings theme", "", Pick(new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") }, _settings.Theme, v => { _settings.Theme = v; Ui.ApplyTheme(v); })));
         p.Children.Add(Line("Launch window", "Shown while Roblox starts.", Pick(LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")).ToList(), _settings.LoaderStyle, v => _settings.LoaderStyle = v)));
         p.Children.Add(Line("Launch window icon", "", IconPicker.Create(_settings.LoaderIcon, _settings.LoaderIconPath, out _, (id, path) => { _settings.LoaderIcon = id; _settings.LoaderIconPath = path; })));
@@ -152,17 +153,26 @@ public class SetupWindow : Window
 
     private FrameworkElement Play()
     {
-        var p = Page("How you play", "Mimistrap doesn't start with Windows and doesn't stay in the tray.");
-        p.Children.Add(Line("Show my game on Discord", "Needs a Discord application ID, which you can add under Integrations.",
-            Pick(new[] { ("Off", "Nothing"), ("Roblox", "Roblox"), ("Mimistrap", "Roblox with a Mimistrap badge") }, _settings.DiscordMode, v => _settings.DiscordMode = v)));
+        var p = Page("How you play", "Blimpstrap doesn't start with Windows and doesn't stay in the tray.");
+        p.Children.Add(Line("Show my game on Discord", "Needs a Discord application ID, which you can add under Discord.",
+            Pick(new[] { ("Off", "Nothing"), ("Roblox", "Roblox"), ("Mimistrap", "Roblox with a Blimpstrap badge") }, _settings.DiscordMode, v => _settings.DiscordMode = v)));
         p.Children.Add(Line("Remember recent games", "Kept on this PC for five days.", Switch(_settings.KeepHistory, v => _settings.KeepHistory = v)));
         p.Children.Add(Line("Close Roblox when I leave a game", "", Switch(_settings.ExitOnLeave, v => _settings.ExitOnLeave = v)));
         return p;
     }
 
+    private FrameworkElement Extras()
+    {
+        var p = Page("Extras", "Mods, old cursors and sounds, and ReShade each have their own page in the settings.");
+        p.Children.Add(Line("Allow several Roblox windows", "For a second account or game.", Switch(_settings.MultiInstance, v => _settings.MultiInstance = v)));
+        p.Children.Add(Line("Use Fleasion when it works", "Swaps skins and textures, and passes on blocked FastFlags. Downloads about 75 MB once.",
+            Switch(_settings.FleasionMode != "Off", v => _settings.FleasionMode = v ? "Auto" : "Off")));
+        return p;
+    }
+
     private FrameworkElement Ready()
     {
-        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Mimistrap the default, and create shortcuts.");
+        var p = Page("You're ready", "Your current launcher still opens Roblox from the website. Under Launch you can make Blimpstrap the default, and create shortcuts.");
         return p;
     }
 

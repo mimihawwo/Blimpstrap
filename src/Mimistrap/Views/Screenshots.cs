@@ -8,17 +8,21 @@ using Mimistrap.Loaders;
 namespace Mimistrap.Views;
 
 /// <summary>
-/// Test tool: "Mimistrap.exe --screenshots folder [Light|Dark]" renders every page and launch window to PNG.
+/// Test tool: "Blimpstrap.exe --screenshots folder [Light|Dark]" renders every page and launch window to PNG.
 /// Uses default settings in memory and saves nothing else.
 /// </summary>
 public static class Screenshots
 {
+    /// <summary>Pages skip their online checks while this is on.</summary>
+    public static bool Active { get; private set; }
+
     public static async Task RunAsync(string folder, string theme)
     {
+        Active = true;
         Directory.CreateDirectory(folder);
         Ui.ApplyTheme(theme);
         var sample = new Settings { Theme = theme };
-        FlagImport.Read("""{"DFFlagTextureQualityOverrideEnabled":"True","DFIntTextureQualityOverride":"3","FFlagDisablePostFx":"True","FFlagExampleAddedByHand":"1"}""", sample.FastFlags).ApplyTo(sample.FastFlags);
+        FlagImport.Read("""{"DFIntDebugFRMQualityLevelOverride":"21","FFlagPlayerListReskin4":"False","FFlagExampleAddedByHand":"1"}""", sample.FastFlags).ApplyTo(sample.FastFlags);
         var main = new MainWindow(sample, null) { ShowActivated = false };
         main.Show();
         foreach (var name in main.PageNames)
@@ -29,6 +33,11 @@ public static class Screenshots
             // the whole page, also what is below the fold
             if (main.CurrentBody is { } body) Save(body, Path.Combine(folder, $"full-{name}.png"), theme);
         }
+        var terms = TermsWindow.Sample();
+        terms.Show();
+        await Settle(400);
+        Save((FrameworkElement)terms.Content, Path.Combine(folder, "terms.png"), theme);
+        terms.Hide();
         var setup = new SetupWindow(new Settings()) { ShowActivated = false };
         setup.Show();
         for (int i = 0; i < setup.PageCount; i++)

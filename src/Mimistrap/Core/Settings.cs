@@ -17,6 +17,8 @@ public class Settings
     public JsonObject FastFlags { get; set; } = new();
 
     public bool ConfirmSecondLaunch { get; set; } = true;
+    /// <summary>Allow several Roblox windows at once.</summary>
+    public bool MultiInstance { get; set; } = true;
     public bool ExitOnLeave { get; set; } = false;
 
     // --- Roblox window ---
@@ -55,6 +57,12 @@ public class Settings
     // --- Activity ---
     public bool KeepHistory { get; set; } = true;
 
+    // --- Extras ---
+    /// <summary>Off, Auto (only while its makers say it works) or Always.</summary>
+    public string FleasionMode { get; set; } = "Auto";
+    /// <summary>Start the ReShade overlay together with Roblox.</summary>
+    public bool ShadersEnabled { get; set; } = false;
+
     // --- Mods ---
     /// <summary>Off by default: replacing client files breaks Roblox's Terms of Use (notice of 11 December 2026).</summary>
     public bool ApplyModifications { get; set; } = false;
@@ -68,6 +76,8 @@ public class Settings
     public bool CleanRobloxLogs { get; set; } = false;
 
     public bool SetupDone { get; set; } = false;
+    /// <summary>The user has read and accepted the terms of use of this launcher.</summary>
+    public bool TermsAccepted { get; set; } = false;
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOpts);
     public Settings Clone() => JsonSerializer.Deserialize<Settings>(ToJson(), JsonOpts)!;
@@ -111,6 +121,7 @@ public class Settings
         s.LoaderIcon ??= d.LoaderIcon;
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
+        if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         s.Mods ??= d.Mods;
         if (!double.IsFinite(s.LoaderSoundVolume)) s.LoaderSoundVolume = d.LoaderSoundVolume;
 
@@ -148,6 +159,8 @@ public class State
     public string? InstalledVersion { get; set; }
     /// <summary>Set by Repair: the next launch installs Roblox again even if it looks complete.</summary>
     public bool Reinstall { get; set; }
+    /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>
+    public List<string> FleasionFlags { get; set; } = new();
     public List<string> AppliedModFiles { get; set; } = new();
 
     private static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };

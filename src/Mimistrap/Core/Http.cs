@@ -14,7 +14,7 @@ public static class Http
         {
             Timeout = TimeSpan.FromMinutes(10),
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mimistrap/0.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Blimpstrap/0.1");
         return client;
     }
 }

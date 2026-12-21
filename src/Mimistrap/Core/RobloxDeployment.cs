@@ -87,7 +87,7 @@ public static partial class RobloxDeployment
         File.Exists(Path.Combine(VersionDirectory(versionGuid), "RobloxPlayerBeta.exe"));
 
     /// <summary>
-    /// One install, repair or cleanup at a time across all Mimistrap processes.
+    /// One install, repair or cleanup at a time across all Blimpstrap processes.
     /// A locked file, unlike a mutex, can be released from any thread and disappears if the process crashes.
     /// </summary>
     public static async Task<IDisposable> LockAsync(CancellationToken ct)
@@ -259,7 +259,7 @@ public static partial class RobloxDeployment
     [System.Text.RegularExpressions.GeneratedRegex(@"^version-[0-9a-f]{16}(\.partial)?(\.old)?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex OwnFolder();
 
-    /// <summary>Removes old versions and leftovers. Skips anything Mimistrap doesn't name itself, and does nothing during an install.</summary>
+    /// <summary>Removes old versions and leftovers. Skips anything Blimpstrap doesn't name itself, and does nothing during an install.</summary>
     public static void Cleanup(string keepVersionGuid)
     {
         if (!Directory.Exists(Paths.Versions)) return;

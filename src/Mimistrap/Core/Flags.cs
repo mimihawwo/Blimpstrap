@@ -37,7 +37,7 @@ public static class FlagCatalog
     public static string Label(FlagStatus s) => s switch
     {
         FlagStatus.Accepted => "Accepted by Roblox",
-        FlagStatus.Ignored => "Ignored by Roblox",
+        FlagStatus.Ignored => "Needs Fleasion",
         _ => "Not checked",
     };
 }

@@ -27,7 +27,7 @@ internal sealed class TerminalLoader : StyledLoader
         FontFamily = new FontFamily("Cascadia Mono, Consolas");
         FontSize = 16;
         Place(new TextBlock { Text = "Windows PowerShell" }, 12, 52, 776, 22);
-        Place(new TextBlock { Text = "PS> ./Mimistrap.exe" }, 12, 94, 776, 22);
+        Place(new TextBlock { Text = "PS> ./Blimpstrap.exe" }, 12, 94, 776, 22);
         Place(Status, 12, 136, 776, 22);
         Rail.SetLayers(
             new TextBlock { Text = new string('░', 50), Foreground = ColorBrush(0x808080) },

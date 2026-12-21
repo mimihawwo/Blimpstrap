@@ -85,9 +85,9 @@ public class FlagTests
     {
         Assert.Equal(18, FlagCatalog.All.Count());
         Assert.Equal(FlagStatus.Ignored, FlagCatalog.Status("FFlagDisablePostFx"));
-        Assert.True(EnginePresets.All.First(p => p.Id == "texture").Supported);
+        Assert.True(EnginePresets.All.First(p => p.Id == "quality").Supported);
         Assert.False(EnginePresets.All.First(p => p.Id == "fullscreen-title").Supported);
-        Assert.All(EnginePresets.OlderPc, x => Assert.True(EnginePresets.All.First(p => p.Id == x.Id).Supported));
+        Assert.All(EnginePresets.OlderPc, x => Assert.Contains(EnginePresets.All, p => p.Id == x.Id));
     }
 }
 

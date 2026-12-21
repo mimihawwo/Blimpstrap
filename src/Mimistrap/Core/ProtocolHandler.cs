@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace Mimistrap.Core;
 
-/// <summary>Registers Mimistrap as the handler for roblox:// and roblox-player: links (per-user, no admin).</summary>
+/// <summary>Registers Blimpstrap as the handler for roblox:// and roblox-player: links (per-user, no admin).</summary>
 public static class ProtocolHandler
 {
     private static readonly string[] Schemes = { "roblox", "roblox-player" };

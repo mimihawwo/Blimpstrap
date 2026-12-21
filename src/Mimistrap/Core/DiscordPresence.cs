@@ -2,7 +2,7 @@ using DiscordRPC;
 
 namespace Mimistrap.Core;
 
-/// <summary>Shows the current Roblox game on Discord, with optional Mimistrap branding.</summary>
+/// <summary>Shows the current Roblox game on Discord, with optional Blimpstrap branding.</summary>
 public sealed class DiscordPresence : IDisposable
 {
     private readonly DiscordRpcClient _client;
@@ -39,7 +39,7 @@ public sealed class DiscordPresence : IDisposable
                 LargeImageKey = (_settings.ShowGameIcon ? info?.IconUrl : null) ?? "roblox",
                 LargeImageText = Trim(name),
                 SmallImageKey = Branded ? "mimistrap" : "roblox",
-                SmallImageText = Branded ? "Launched with Mimistrap" : "Roblox",
+                SmallImageText = Branded ? "Launched with Blimpstrap" : "Roblox",
             },
         };
 

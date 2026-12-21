@@ -9,6 +9,7 @@ namespace Mimistrap.Views.Pages;
 public class LaunchPage : SettingsPage
 {
     public override string Title => "Launch";
+    public override string Group => "Play";
     public override string Glyph => "\uE768";
 
     private readonly SettingRow _version, _links;
@@ -21,7 +22,9 @@ public class LaunchPage : SettingsPage
         _links = Row("Website links", "", Ui.Button("Make default", Register), "default launcher protocol play button browser");
 
         Section("Starting Roblox");
-        Toggle("Ask before a second launch", "Warns you when Roblox is already open, so you don't lose the game you are in.",
+        Toggle("Allow several Roblox windows", "Play on more than one account or in more than one game at once. Start every window from here or the website.",
+            () => Settings.MultiInstance, v => Settings.MultiInstance = v, "multi instance multiple accounts alt second");
+        Toggle("Ask before a second launch", "Only when several windows are not allowed. Then a new launch ends the game you are in.",
             () => Settings.ConfirmSecondLaunch, v => Settings.ConfirmSecondLaunch = v, "confirm");
         Toggle("Close Roblox when I leave a game", "Goes back to the desktop instead of the Roblox home screen. Teleports between places don't count as leaving.",
             () => Settings.ExitOnLeave, v => Settings.ExitOnLeave = v, "exit desktop app home");
@@ -31,7 +34,7 @@ public class LaunchPage : SettingsPage
         var game = new TextBox { Width = 230 };
         ShortcutRow("Launch a game", "Paste a roblox.com game link or a place ID. Private server codes are not saved.", "My game",
             () => Core.Shortcuts.ParsePlaceId(game.Text) is { } id ? $"\"{Core.Shortcuts.GameUri(id)}\"" : throw new ArgumentException("That is not a Roblox game link or place ID."), game);
-        ShortcutRow("Mimistrap settings", "Opens this window.", "Mimistrap", () => "", null, "mimistrap");
+        ShortcutRow("Blimpstrap settings", "Opens this window.", "Blimpstrap", () => "", null, "mimistrap");
 
         Section("Install location");
         var path = new TextBox { Width = 330, IsReadOnly = true, Text = Paths.Versions };
@@ -49,7 +52,7 @@ public class LaunchPage : SettingsPage
         var state = State.Load();
         _version.Description = state.InstalledVersion is { } v && state.InstalledVersionGuid is { } id && RobloxDeployment.IsInstalled(id) ? $"Installed: {v}" : "Not installed yet. It installs on the first launch.";
         var ours = ProtocolHandler.IsRegistered();
-        _links.Description = ours ? "Mimistrap opens Roblox when you press Play on the website." : "Another launcher opens Roblox when you press Play on the website.";
+        _links.Description = ours ? "Blimpstrap opens Roblox when you press Play on the website." : "Another launcher opens Roblox when you press Play on the website.";
         _links.Control!.IsEnabled = !ours;
     }
 
@@ -83,7 +86,7 @@ public class LaunchPage : SettingsPage
 
     private void Register()
     {
-        if (!Ui.Confirm("Make Mimistrap open Roblox when you press Play on the website?\n\nThis replaces your current launcher for those links. You can switch back in that launcher's own settings.")) return;
+        if (!Ui.Confirm("Make Blimpstrap open Roblox when you press Play on the website?\n\nThis replaces your current launcher for those links. You can switch back in that launcher's own settings.")) return;
         ProtocolHandler.Register();
         OnShown();
     }
@@ -101,7 +104,7 @@ public class LaunchPage : SettingsPage
             if (free < 2L << 30) { Ui.Warn("That drive has less than 2 GB free. Pick another one."); return; }
             set(dlg.FolderName);
         }
-        catch (Exception ex) { Ui.Warn($"Mimistrap can't write to that folder:\n\n{ex.Message}"); }
+        catch (Exception ex) { Ui.Warn($"Blimpstrap can't write to that folder:\n\n{ex.Message}"); }
     }
 
     private void ShortcutRow(string title, string description, string name, Func<string> args, TextBox? extra, string icon = "late-2015")
@@ -118,7 +121,7 @@ public class LaunchPage : SettingsPage
                 var (id, custom) = selected();
                 var file = Core.Shortcuts.Create(place.SelectedIndex == 0 ? Core.Shortcuts.Desktop : Core.Shortcuts.StartMenu,
                     nameBox.Text, args(), IconLibrary.IcoFile(id, custom));
-                MessageBox.Show($"Created \"{Path.GetFileNameWithoutExtension(file)}\".", "Mimistrap");
+                MessageBox.Show($"Created \"{Path.GetFileNameWithoutExtension(file)}\".", "Blimpstrap");
             }
             catch (Exception ex) { Ui.Warn(ex.Message); }
         });

@@ -10,12 +10,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Logger.Init();
-        Logger.Write($"Mimistrap started, args: {e.Args.Length}");
+        Logger.Write($"Blimpstrap started, args: {e.Args.Length}");
 
         DispatcherUnhandledException += (_, ex) =>
         {
             Logger.Write(ex.Exception, "Unhandled");
-            MessageBox.Show(ex.Exception.Message, "Mimistrap", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Exception.Message, "Blimpstrap", MessageBoxButton.OK, MessageBoxImage.Error);
             ex.Handled = true;
         };
 
@@ -35,6 +35,7 @@ public partial class App : Application
             _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
         else
         {
+            if (!TermsWindow.Ask(settings)) { Shutdown(); return; }
             if (!settings.SetupDone) new SetupWindow(settings).ShowDialog();
             new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null).Show();
         }

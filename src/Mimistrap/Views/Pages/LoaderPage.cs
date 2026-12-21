@@ -5,21 +5,16 @@ using Mimistrap.Loaders;
 
 namespace Mimistrap.Views.Pages;
 
-public class AppearancePage : SettingsPage
+public class LoaderPage : SettingsPage
 {
-    public override string Title => "Appearance";
+    public override string Title => "Launch window";
+    public override string Group => "Look";
     public override string Glyph => "\uE790";
 
     private LoaderWindow? _preview;
 
-    public AppearancePage(Settings settings) : base(settings, "How Mimistrap, its launch window and the Roblox window look.")
+    public LoaderPage(Settings settings) : base(settings, "The window you see while Roblox updates and starts.")
     {
-        Section("Mimistrap");
-        Choice("Theme", "Only changes this settings window. Launch window styles keep their own colours.",
-            new[] { ("System", "Same as Windows"), ("Light", "Light"), ("Dark", "Dark") },
-            () => Settings.Theme, v => { Settings.Theme = v; Ui.ApplyTheme(v); }, "dark mode");
-
-        Section("Launch window", "Shown while Roblox updates and starts.");
         Choice("Style", "The era each look comes from is in brackets.",
             LoaderCatalog.All.Select(s => (s.Id, $"{s.Name} ({s.Era})")),
             () => Settings.LoaderStyle, v => Settings.LoaderStyle = v, "bootstrapper loader legacy classic year");
@@ -29,12 +24,6 @@ public class AppearancePage : SettingsPage
         Toggle("Spin the logo", "Only for styles with a large logo.", () => Settings.LoaderSpin, v => Settings.LoaderSpin = v, "animation");
         SoundRow();
         Row("Preview", "Uses your unsaved choices. Nothing is downloaded or started.", Ui.Button("Preview", Preview, accent: true), "test bootstrapper");
-
-        Section("Roblox window");
-        Toggle("Show the game name in the title", "\"Roblox - Game name\" while you are in a game, and plain \"Roblox\" otherwise.",
-            () => Settings.GameNameInTitle, v => Settings.GameNameInTitle = v, "taskbar");
-        Toggle("Use the game icon", "Changes both the window and taskbar icon while you are in a game.",
-            () => Settings.GameIconOnWindow, v => Settings.GameIconOnWindow = v, "taskbar");
     }
 
     private void SoundRow()

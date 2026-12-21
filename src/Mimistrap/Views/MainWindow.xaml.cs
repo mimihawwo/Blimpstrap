@@ -42,7 +42,7 @@ public partial class MainWindow : Window
         Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
 
         Logo.MouseEnter += (_, _) => Look.Pop(Logo);
-        if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyColors);
+        if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette);
         if (!Screenshots.Active)
         {
             void Tell() => _discord.Update(_settings, _current!.Title, EditorPresence.Wanted(_settings) ? LaunchController.RunningClients() : 0);

@@ -41,7 +41,6 @@ public partial class App : Application
         else
         {
             Installation.UpdateIfNewer();
-            Views.OpeningScene.FollowsTime = settings.SkyFollowsTime;
             bool setup = !settings.SetupDone || arg == "--setup";
             if (setup) new SetupWindow(settings) { AskFirst = () => TermsWindow.Ask(settings) }.ShowDialog();
             // closing the setup before its question is not a yes

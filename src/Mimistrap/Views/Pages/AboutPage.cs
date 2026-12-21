@@ -18,7 +18,7 @@ public class AboutPage : SettingsPage
         foreach (var (glyph, title, text) in new[]
         {
             ("\uE71B", "Shortcuts with one switch", "On the desktop, in the Start menu, or straight into a game with its own picture."),
-            ("\uE790", "Blimp sky", "This sky as a launch window, in seven colours. Pick it under Launch window."),
+            ("\uE790", "Blimp sky", "This sky as a launch window, in seven colours. Pick it under Appearance."),
             ("\uE8D2", "Any font in Roblox", "See a sample first, then use a font from your PC or your own file."),
             ("\uE9E9", "Roblox settings", "Frame rate limit, volume, mouse, text size and more, without starting a game."),
             ("\uE74D", "Install and uninstall", "Blimpstrap is in Windows' list of apps now, and leaves cleanly."),

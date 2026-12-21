@@ -27,16 +27,26 @@ public static class Look
         Colour();
     }
 
+    private static readonly string[] Accent =
+    { "AccentFillColorDefaultBrush", "AccentFillColorSecondaryBrush", "AccentFillColorTertiaryBrush", "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush",
+        "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed",
+        "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed", "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed",
+        "ComboBoxItemPillFillBrush", "TextControlFocusedBorderBrush", "DataGridRowSelectedBackgroundThemeBrush", "DataGridRowSelectedForegroundThemeBrush" };
+    private static readonly int[] AccentColours = { 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xD63A86, 0x7A2A5E, 0xFFFFFF };
+
+    /// <summary>Blimpstrap's own accent. A window with its own theme needs it too, because that theme comes with the blue one.</summary>
+    public static void Pink(ResourceDictionary r)
+    {
+        if (SystemParameters.HighContrast) return;
+        foreach (var (key, rgb) in Accent.Zip(AccentColours)) r[key] = Solid(rgb);
+    }
+
     private static void Colour()
     {
         var r = Application.Current.Resources;
-        string[] accent = { "AccentFillColorDefaultBrush", "AccentFillColorSecondaryBrush", "AccentFillColorTertiaryBrush", "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush",
-            "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed",
-            "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed", "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed",
-            "ComboBoxItemPillFillBrush", "TextControlFocusedBorderBrush", "DataGridRowSelectedBackgroundThemeBrush", "DataGridRowSelectedForegroundThemeBrush" };
         if (SystemParameters.HighContrast) // those colours are chosen for someone's eyes, so they win
         {
-            foreach (var key in accent) r.Remove(key);
+            foreach (var key in Accent) r.Remove(key);
             r.Remove("ComboBoxDropDownBackground");
             r["SkyBrush"] = SystemColors.WindowBrush;
             r["NavSelectedBrush"] = SystemColors.HighlightBrush;
@@ -45,7 +55,7 @@ public static class Look
             return;
         }
         var dark = _theme == "Dark" || _theme != "Light" && Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
-        foreach (var (key, rgb) in accent.Zip(new[] { 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xFFFFFF, 0xFFFFFF, 0xFFE3F1, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xC43179, 0xAE2A6B, 0xD63A86, 0xD63A86, 0x7A2A5E, 0xFFFFFF })) r[key] = Solid(rgb);
+        Pink(r);
         r["ComboBoxDropDownBackground"] = Solid(dark ? 0x241A3A : 0xFFFBFD);
         r["SkyBrush"] = dark ? Fade(90, 0x120D22, 0x1C1233, 0x2A1538) : Fade(90, 0xFFF8FC, 0xF8F0FB, 0xF1E6F8);
         r["NavSelectedBrush"] = dark ? Fade(0, 0x7A2A5E, 0x46234F) : Fade(0, 0xF6BEDA, 0xF3DDF0);
@@ -138,22 +148,5 @@ public static class Look
             window = null;
             run(false);
         };
-    }
-
-    /// <summary>Slow rising and falling, like something that floats.</summary>
-    public static void Float(FrameworkElement e, double height, double tilt, double seconds, bool always = false)
-    {
-        var move = new TranslateTransform();
-        var turn = new RotateTransform();
-        e.RenderTransformOrigin = new Point(0.5, 0.5);
-        e.RenderTransform = new TransformGroup { Children = { turn, move } };
-        e.CacheMode = new BitmapCache(2);
-        WhileActive(e, on =>
-        {
-            DoubleAnimation? Swing(double by, double s) => on
-                ? new DoubleAnimation(-by, by, TimeSpan.FromSeconds(s)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } } : null;
-            move.BeginAnimation(TranslateTransform.YProperty, Swing(height, seconds));
-            turn.BeginAnimation(RotateTransform.AngleProperty, Swing(tilt, seconds * 1.4));
-        }, always);
     }
 }

@@ -45,7 +45,7 @@ public class SetupWindow : Window
         Background = Brushes.Black;
         ResizeMode = ResizeMode.CanMinimize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        ThemeMode = ThemeMode.Dark; // the backdrop is dark, so the controls must be too
+        ThemeMode = ThemeMode.Dark; global::Mimistrap.Views.Look.Pink(Resources); // the backdrop is dark, so the controls must be too
 
         _pages = new Func<FrameworkElement>[] { Welcome, PickLook, Place, Play, Extras, Ready };
         _skip = Ui.Button("Skip setup", () => { _install = _robloxShortcut = _appShortcut = false; _ = Finish(); });

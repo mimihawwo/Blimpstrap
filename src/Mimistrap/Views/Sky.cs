@@ -300,12 +300,9 @@ public class SkyBanner : Border
 /// <summary>Covers the settings window for a moment while it opens. A click or key skips it.</summary>
 public static class OpeningScene
 {
-    /// <summary>Set at the start from the settings: use the time of day instead of the palette.</summary>
-    public static bool FollowsTime { get; set; }
-
     public static void Play(Grid over, Window window, string palette)
     {
-        var sky = new Sky(window.Width, window.Height, FollowsTime ? SkyLook.Time : palette, 230, always: true) { Power = 0.5 };
+        var sky = new Sky(window.Width, window.Height, palette, 230, always: true) { Power = 0.5 };
         sky.Shade(0.15, 0.62);
         var fly = new TranslateTransform(-window.Width * 0.75, 40);
         sky.Blimp.RenderTransform = fly;

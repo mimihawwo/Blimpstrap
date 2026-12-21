@@ -29,7 +29,7 @@ public partial class MainWindow : Window
             new LoaderPage(settings), new RobloxWindowPage(settings, flags),
             new GraphicsPage(settings, flags), new FlagsPage(settings, flags),
             new ClassicPage(settings, flags), new ModsPage(settings), new FleasionPage(settings), new ShadersPage(settings),
-            new GeneralPage(settings),
+            new GeneralPage(settings), new AboutPage(settings),
         };
         foreach (var group in _pages.GroupBy(p => p.Group))
         {
@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         }
         Select(_pages.Find(p => p.Title.Equals(page, StringComparison.OrdinalIgnoreCase)) ?? _pages[0]);
 
+        Logo.MouseEnter += (_, _) => Look.Pop(Logo);
         Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
         PreviewKeyDown += (_, e) =>
@@ -59,13 +60,13 @@ public partial class MainWindow : Window
     {
         var t = Ui.Muted(text);
         t.FontWeight = FontWeights.SemiBold;
-        return new ListBoxItem { Content = t, IsEnabled = false, Focusable = false, IsHitTestVisible = false, Padding = new Thickness(10, 8, 10, 1), MinHeight = 0 };
+        return new ListBoxItem { Content = t, IsEnabled = false, Focusable = false, IsHitTestVisible = false, Padding = new Thickness(10, 6, 10, 1) };
     }
 
     private static ListBoxItem NavItem(SettingsPage page)
     {
         var icon = new TextBlock { Text = page.Glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 15, Width = 28, VerticalAlignment = VerticalAlignment.Center };
-        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(10, 5, 10, 5), MinHeight = 0, Tag = page };
+        var item = new ListBoxItem { Content = Ui.Across(icon, new TextBlock { Text = page.Title, FontSize = 14 }), Padding = new Thickness(12, 4.5, 10, 4.5), Tag = page };
         System.Windows.Automation.AutomationProperties.SetName(item, page.Title);
         return item;
     }
@@ -75,6 +76,8 @@ public partial class MainWindow : Window
         if (Current is not { } page) return;
         if (SearchBox.Text.Length > 0) SearchBox.Text = "";
         Show(page);
+        page.PlayEntrance();
+        if (((Nav.SelectedItem as ListBoxItem)?.Content as Panel)?.Children[0] is FrameworkElement icon) Look.Pop(icon);
     }
 
     private void Show(SettingsPage page)

@@ -32,11 +32,6 @@ public class GeneralPage : SettingsPage
         Row("Logs", "Useful when something goes wrong.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Logs); }), "log support");
         Row("Blimpstrap data", "Settings, mods and icons.", Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Base); }), "folder");
         Row("Reset all settings", "Your mods, history and installed Roblox stay.", Ui.Button("Reset", Reset), "default");
-
-        Section("About");
-        Row("Terms of use", "What you agreed to when you started this launcher.", Ui.Button("Read", () => TermsWindow.Read(Window.GetWindow(this)!)), "ban risk responsibility rules");
-        Row($"Blimpstrap {typeof(App).Assembly.GetName().Version!.ToString(3)}", "Not affiliated with Roblox Corporation. Old Roblox icons are packaged by the Bloxstrap project (MIT licence) and belong to Roblox. Discord status uses DiscordRichPresence (MIT licence).",
-            null, "version credits licence license");
     }
 
     private void SaveBackup()

@@ -19,7 +19,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [-] Menus from before 2020: no flag left in Roblox
 
 ## 2. Look and feel
-- [x] New settings app: pages, search, native window, light and dark
+- [x] New settings app: pages, search, native window, light and dark. Own colours, animations and an About page
 - [x] Eight launch window styles by era, with preview (built by GPT-6.3 Astra; the 2008 one is an approximation)
 - [x] Launch window icon, title, sound
 - [~] Game name and icon on the Roblox window

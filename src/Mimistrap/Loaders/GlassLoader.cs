@@ -12,11 +12,7 @@ internal sealed class GlassLoader : StyledLoader
             radius: 8, outline: ColorBrush(0x464952))
     {
         Foreground = BuildColor = Brushes.White;
-        BuildTop = 22;
-        Place(new TextBlock
-        {
-            Text = Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis
-        }, 6, 3, 488, 18);
+        BuildTop = 9;
         Logo(AppIcon(), 210, 46, 80);
         Status.FontSize = 18;
         Status.TextAlignment = TextAlignment.Center;

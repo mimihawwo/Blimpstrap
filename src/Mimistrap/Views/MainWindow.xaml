@@ -3,20 +3,20 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Blimpstrap" Icon="/Assets/mimistrap.ico" Width="1080" Height="760" MinWidth="720" MinHeight="460"
         WindowStartupLocation="CenterScreen">
-    <Grid>
+    <Grid Background="{DynamicResource SkyBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="53"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="218"/>
+            <ColumnDefinition Width="232"/>
             <ColumnDefinition/>
         </Grid.ColumnDefinitions>
 
         <DockPanel Margin="10,12,6,8">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,12">
-                <Image Source="/Assets/logo.png" Width="24" Height="24" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <TextBlock Text="Blimpstrap" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Image x:Name="Logo" Source="/Assets/logo.png" Width="34" Height="34" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="Blimpstrap" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
                 <TextBlock x:Name="VersionText" FontSize="11" Margin="8,2,0,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </StackPanel>
@@ -25,7 +25,8 @@
                 <TextBlock x:Name="SearchHint" Text="Search settings (Ctrl+F)" IsHitTestVisible="False" Margin="11,0" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"/>
             </Grid>
-            <ListBox x:Name="Nav" AutomationProperties.Name="Pages" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_Changed"/>
+            <ListBox x:Name="Nav" AutomationProperties.Name="Pages" BorderThickness="0" Background="Transparent" SelectionChanged="Nav_Changed"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource NavItem}"/>
         </DockPanel>
 
         <ContentControl x:Name="PageHost" Grid.Column="1" Focusable="False"/>

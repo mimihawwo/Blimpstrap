@@ -20,18 +20,25 @@ public abstract class SettingsPage : UserControl
     private readonly ScrollViewer _scroll;
     private string _section = "";
 
-    protected SettingsPage(Core.Settings settings, string subtitle)
+    protected SettingsPage(Core.Settings settings, string subtitle, bool header = true)
     {
         Settings = settings;
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body };
         Content = _scroll;
-        _body.Children.Add(Ui.Text(Title, 26, FontWeights.SemiBold));
-        if (subtitle.Length > 0)
-        {
-            var sub = Ui.Muted(subtitle);
-            sub.Margin = new Thickness(0, 2, 0, 8);
-            _body.Children.Add(sub);
-        }
+        if (!header) return;
+        var badge = Look.Badge(Glyph, Group, 46);
+        badge.Margin = new Thickness(0, 0, 16, 0);
+        badge.VerticalAlignment = VerticalAlignment.Top;
+        DockPanel.SetDock(badge, Dock.Left);
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(Title, 26, FontWeights.Bold) } };
+        if (subtitle.Length > 0) words.Children.Add(Ui.Muted(subtitle));
+        _body.Children.Add(new DockPanel { Margin = new Thickness(0, 4, 0, 10), Children = { badge, words } });
+    }
+
+    /// <summary>The first cards slide in one after another. The rest is below the fold and just appears.</summary>
+    public void PlayEntrance()
+    {
+        for (int i = 0; i < _body.Children.Count && i < 14; i++) Look.Enter(_body.Children[i], 0, 14, i * 24);
     }
 
     /// <summary>Called each time the page is shown, for state that can change outside the app.</summary>
@@ -202,10 +209,14 @@ public static class Ui
     public static void Open(string target) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });
 
-    public static void ApplyTheme(string theme) => Application.Current.ThemeMode = theme switch
+    public static void ApplyTheme(string theme)
     {
-        "Light" => ThemeMode.Light,
-        "Dark" => ThemeMode.Dark,
-        _ => ThemeMode.System,
-    };
+        Application.Current.ThemeMode = theme switch
+        {
+            "Light" => ThemeMode.Light,
+            "Dark" => ThemeMode.Dark,
+            _ => ThemeMode.System,
+        };
+        Look.Apply(theme);
+    }
 }

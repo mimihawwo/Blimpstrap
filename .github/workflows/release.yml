@@ -1,0 +1,35 @@
+# Pushing a tag such as v0.11.0 tests and builds Blimpstrap.exe and puts it into a draft release.
+# Nobody sees the draft, and Blimpstrap doesn't offer it as an update, until "Publish release" is pressed on GitHub.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check that the tag is the version in the project
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content src/Mimistrap/Mimistrap.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The project says $version, the tag says $env:GITHUB_REF_NAME" }
+      - run: dotnet test tests/Mimistrap.Tests -c Release
+      - run: dotnet publish src/Mimistrap -c Release -o out
+      - name: Make the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $text = Get-Content -Raw src/Mimistrap/Views/Pages/ChangelogPage.cs
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $part = [regex]::Match($text, '\("' + [regex]::Escape($version) + '",\s*\[(.*?)\r?\n        \]\)', 'Singleline').Groups[1].Value
+          $notes = [regex]::Matches($part, '(?m)^\s*"(.*)",\s*$') | ForEach-Object { '- ' + $_.Groups[1].Value.Replace('\"', '"') }
+          $notes -join "`n" | Set-Content notes.md
+          gh release create $env:GITHUB_REF_NAME out/Blimpstrap.exe --draft --title "Blimpstrap $version" --notes-file notes.md
+          if ($LASTEXITCODE) { exit 1 }

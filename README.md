@@ -3,19 +3,28 @@
 A Roblox launcher for Windows that installs, updates and starts Roblox your way, and brings back the older looks.
 Not affiliated with Roblox Corporation. The project folder and namespaces still use the first name, Mimistrap.
 
+![The opening scene](docs/opening.png)
+
+## Download
+Get `Blimpstrap.exe` from [Releases](https://github.com/mimihawwo/Blimpstrap/releases) and open it. It is one file and needs nothing else, on 64-bit Windows 10 or 11.
+
 ## What it does
 The pages follow Bloxstrap 2.9.1, so they feel familiar.
 - **Integrations:** recent games, Discord status, game name and icon on the window, borderless fullscreen, several Roblox windows, programs that start with Roblox.
 - **Bootstrapper:** installs and updates Roblox from its own servers (checksums verified), website links, priority, install folder, repair.
+- **Roblox versions:** installs builds back to April 2024, and you choose which one every shortcut starts.
 - **Mods:** mod packs from ZIP files or folders, and presets with a picture of each: old menus, cursors, sounds, avatar background, emoji, font and skybox. Roblox's own files come back when you turn them off.
 - **Fast Flags:** presets, a graphics quality slider, and an editor with import, export, search, undo and profiles.
 - **Appearance:** nine colour themes, your own background picture, launch windows from different eras, and the Blimp sky that can follow the time of day.
 - **Shortcuts:** on the desktop or in the Start menu, with own name and icon, also straight into a game.
 - **Roblox settings:** frame rate limit, quality, volume, mouse, text size and more, without starting a game.
-- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off. The official Unishade can be used instead of Mimi's version.
+- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off. The official Unishade can be used instead of the changed one.
 - **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. In Auto mode it starts only while its makers say it works.
 
-No autostart, no tray icon, no analytics.
+No autostart, no tray icon, no analytics. It asks GitHub for a newer Blimpstrap when the settings open, which you can turn off.
+
+![Mods](docs/mods.png)
+![Roblox versions](docs/versions.png)
 
 ## Limits
 - ReShade is not native. It works on a copy of the picture, so depth is only guessed, and it costs some frame rate.
@@ -25,13 +34,16 @@ No autostart, no tray icon, no analytics.
 ## Install and uninstall
 Press **Install Blimpstrap** on the Bootstrapper page (or leave it on in the setup). It copies itself to `%LOCALAPPDATA%\Mimistrap\App`
 and appears in the Start menu and in Windows' list of installed apps. Uninstall it there, or under Settings.
-Website links go back to the launcher that had them before. Starting a newer build updates the installed one.
+Website links go back to the launcher that had them before. Opening a newer Blimpstrap asks to update the installed one.
 
 ## Build and test
 ```
 dotnet build src/Mimistrap -c Release
 dotnet test tests/Mimistrap.Tests
+dotnet publish src/Mimistrap -c Release -o out
 ```
+The last one makes the single `Blimpstrap.exe`. Pushing a tag such as `v0.11.0` does the same on GitHub and leaves it in a draft release.
+
 | Command | Use |
 |---|---|
 | `Blimpstrap.exe` | settings (setup on the first run) |
@@ -45,11 +57,10 @@ dotnet test tests/Mimistrap.Tests
 Works without setup. Both statuses ("Roblox" and "Customizing Blimpstrap") belong to one Discord application, and you can use
 your own under Integrations, Discord, Advanced.
 
-## Before any public release
-Replace the preview pictures in `src/Mimistrap/Assets/Previews` with own screenshots, or ask their makers (see `SOURCES.md` there).
-Ask who made the RoShade presets in `src/Mimistrap/Assets/Shaders`. They carry no licence.
-The old Roblox icons belong to Roblox. Replace them first. The blimp logo is drawn by `tools/make-logo.ps1`.
-Old icon files come from Bloxstrap (MIT, see `src/Mimistrap/Assets/Icons/BLOXSTRAP-LICENSE.txt`).
-The names and limits of Roblox's own settings, and borderless fullscreen, follow Fishstrap's code (MIT). Nothing is copied from Voidstrap (GPL-3.0).
-Classic cursors, sounds and the avatar background come from Bloxstrap and Fishstrap (MIT, see `src/Mimistrap/Assets/Mods/LICENSES.txt`).
-The originals of those files were made by Roblox.
+## Files made by others
+- Old icon files come from Bloxstrap (MIT, see `src/Mimistrap/Assets/Icons/BLOXSTRAP-LICENSE.txt`). Classic cursors, sounds and the avatar background come from Bloxstrap and Fishstrap (MIT, see `src/Mimistrap/Assets/Mods/LICENSES.txt`). Roblox made the originals, and the old Roblox logos belong to Roblox.
+- The names and limits of Roblox's own settings, and borderless fullscreen, follow Fishstrap's code (MIT).
+- Unishade is MIT. The changed version and its patch are described in `tools/unishade`.
+- The RoShade presets in `src/Mimistrap/Assets/Shaders` came without a licence, and some pictures in `src/Mimistrap/Assets/Previews` are cut from public posts (each one is listed in `SOURCES.md` there).
+
+If something here is yours and you want it changed or removed, open an issue.

@@ -37,6 +37,10 @@ public static class Screenshots
             foreach (var row in main.RowsOf(name))
                 if (row.Control is Pages.PreviewPicker picker && (row.Title is "Colours" or "Mouse cursor" or "Emoji")) Save(picker.Laid(), Path.Combine(folder, $"pick-{row.Title}.png"), theme);
         }
+        main.GoToPage("Settings");
+        main.ShowUpdate(new ToolRelease("v9.9.9", "", "", 0));
+        await Settle(300);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-update.png"), theme);
         var terms = TermsWindow.Sample();
         Away(terms).Show();
         await Settle(400);

@@ -1,7 +1,5 @@
 # Blimpstrap roadmap
 
-From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sketches:
-`Documents\Mimistrap-video\analysis\spec.md`. What Roblox allows today: `feasibility.md` next to it.
 
 `[x]` built and tested, `[~]` built but needs a real game to confirm, `[?]` waits for Mimi's decision, `[-]` not possible now.
 
@@ -57,7 +55,7 @@ Everything marked `[~]`, plus: cancel during install, a slow teleport with "Clos
 - [ ] Play time per game
 - [ ] "Join server" button on Discord: needs log lines that prove a server is public
 - [ ] Roblox Studio: own install and shortcut
-- [ ] Blimpstrap finds its own updates online (needs the GitHub page)
+- [~] Blimpstrap finds its own updates online. Works once the first release is published
 
 ## Left out on purpose
 Autostart, tray, analytics, shop, hosted mod browser, clients older than Roblox still offers, Snap Tap, packet and driver tuning,

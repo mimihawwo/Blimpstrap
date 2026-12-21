@@ -13,6 +13,11 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.10.2",
+        [
+            "Blimpstrap is on GitHub, and finds its own updates there. Nothing is installed without asking, and you can turn it off under Settings.",
+            "Blimpstrap is one file now, and needs nothing else installed.",
+        ]),
         ("0.10.1",
         [
             "Opening a newer Blimpstrap asks to update the installed one, shows what is new, and then continues in the updated one.",

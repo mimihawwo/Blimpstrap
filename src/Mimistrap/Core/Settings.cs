@@ -103,6 +103,9 @@ public class Settings
     public bool ApplyModifications { get; set; } = false;
     public ModSettings Mods { get; set; } = new();
 
+    /// <summary>Look for a newer Blimpstrap when the settings open.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     // --- Cleaner ---
     /// <summary>Delete selected files older than this many days after launch. 0 = never.</summary>
     public int CleanerDays { get; set; } = 0;

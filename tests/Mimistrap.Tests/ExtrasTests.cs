@@ -283,6 +283,12 @@ public sealed class ExtrasTests : IDisposable
             Assert.All(Directory.GetFiles(Paths.App), f => Assert.Equal("x", File.ReadAllText(f)));
             Installation.Install(from);
             Assert.All(Directory.GetFiles(Paths.App), f => Assert.Equal("new", File.ReadAllText(f)));
+            // the new program is a single file: the other files of the old one go, and nothing else
+            File.WriteAllText(Path.Combine(Paths.App, "mine.txt"), "new");
+            foreach (var f in new[] { "Blimpstrap.dll", "DiscordRPC.dll" }) File.Delete(Path.Combine(from, f));
+            Installation.Install(from);
+            Assert.Equal(["Blimpstrap.exe", "mine.txt"], Directory.GetFiles(Paths.App).Select(Path.GetFileName).Order());
+            File.Delete(Path.Combine(Paths.App, "mine.txt"));
             // BLIMP_OLDEXE: a real older Blimpstrap.exe
             if (Environment.GetEnvironmentVariable("BLIMP_OLDEXE") is { Length: > 0 } older)
             {

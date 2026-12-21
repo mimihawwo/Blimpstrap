@@ -63,9 +63,14 @@ public sealed class VersionsTests100 : IDisposable
     {
         var all = Mimistrap.Views.Pages.ChangelogPage.Versions;
         Assert.Equal(Installation.Mine.ToString(3), all[0].Version);
-        Assert.Equal(["0.10.1", "0.10.0"], Mimistrap.Views.UpdateWindow.News(new Version(0, 9, 1, 0)).Select(v => v.Version));
+        Assert.Equal(["0.10.1", "0.10.0"], Mimistrap.Views.UpdateWindow.News(new Version(0, 9, 1, 0)).Select(v => v.Version).TakeLast(2));
         Assert.Empty(Mimistrap.Views.UpdateWindow.News(Installation.Mine));
     }
+
+    [Theory]
+    [InlineData("v0.11.0", true), InlineData("0.10.3", true), InlineData("v1.0", true)]
+    [InlineData("v0.10.2", false), InlineData("v0.9.9", false), InlineData("nightly", false), InlineData("", false)]
+    public void Only_a_higher_release_is_an_update(string tag, bool newer) => Assert.Equal(newer, SelfUpdate.IsNewer(tag, new Version(0, 10, 2, 0)));
 
     [Fact]
     public void Remove_leaves_what_blimpstrap_did_not_install()

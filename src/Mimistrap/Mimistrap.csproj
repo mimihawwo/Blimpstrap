@@ -8,10 +8,21 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Blimpstrap</AssemblyName>
     <RootNamespace>Mimistrap</RootNamespace>
-    <Version>0.10.1</Version>
+    <Version>0.10.2</Version>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Product>Blimpstrap</Product>
     <ApplicationIcon>Assets\mimistrap.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- dotnet publish makes the one file people download: nothing else has to be installed for it -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>

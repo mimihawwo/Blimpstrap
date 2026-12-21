@@ -60,6 +60,8 @@ public partial class MainWindow : Window
             timer.Start();
             Closed += (_, _) => { timer.Stop(); _discord.Dispose(); };
             Tell();
+            SelfUpdate.CleanUp();
+            if (settings.CheckForUpdates) _ = LookForUpdateAsync();
         }
         Closing += OnClosing;
         Closed += (_, _) => Application.Current.Shutdown();
@@ -240,6 +242,46 @@ public partial class MainWindow : Window
             case MessageBoxResult.Yes: e.Cancel = !Save(); break;
             case MessageBoxResult.Cancel: e.Cancel = true; break;
         }
+    }
+
+    private ToolRelease? _update;
+
+    /// <summary>Shows the update button when there is a newer Blimpstrap. True when there is one.</summary>
+    /// <param name="tell">The user asked, so a failure is reported.</param>
+    public async Task<bool> LookForUpdateAsync(bool tell = false)
+    {
+        try { if (await Task.Run(() => SelfUpdate.CheckAsync()) is { } found) ShowUpdate(found); }
+        catch (Exception ex)
+        {
+            Logger.Write(ex, "Could not look for a newer Blimpstrap");
+            if (tell) throw;
+        }
+        return _update is not null;
+    }
+
+    public void ShowUpdate(ToolRelease release)
+    {
+        _update = release;
+        UpdateButton.Content = $"Update to {release.Version.TrimStart('v')}";
+        UpdateButton.Visibility = Visibility.Visible;
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is not { } release) return;
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            await SelfUpdate.RunAsync(release, p => Dispatcher.BeginInvoke(() => { if (!UpdateButton.IsEnabled) StatusText.Text = $"Downloading the update... {p:P0}"; }));
+            StatusText.Text = "The update is ready. It asks you in its own window.";
+        }
+        catch (Exception ex)
+        {
+            Logger.Write(ex, "The update could not be downloaded");
+            StatusText.Text = "";
+            Ui.Warn($"The update could not be downloaded:\n\n{ex.Message}");
+        }
+        UpdateButton.IsEnabled = true;
     }
 
     private void Save_Click(object sender, RoutedEventArgs e) => Save();

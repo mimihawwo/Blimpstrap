@@ -43,6 +43,7 @@
                 <Button DockPanel.Dock="Right" Content="Save" Width="84" Margin="8,0,0,0" VerticalAlignment="Center" Click="Save_Click"/>
                 <Button DockPanel.Dock="Right" Content="Save and launch" VerticalAlignment="Center" Click="Launch_Click"
                         Style="{DynamicResource AccentButtonStyle}"/>
+                <Button x:Name="UpdateButton" DockPanel.Dock="Left" Visibility="Collapsed" Margin="0,0,14,0" VerticalAlignment="Center" Click="Update_Click"/>
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             </DockPanel>

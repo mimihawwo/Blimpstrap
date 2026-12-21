@@ -21,6 +21,8 @@ public class GeneralPage : SettingsPage
         Row("Clean now", "Shows what would be deleted first.", Ui.Button("Clean now", CleanNow), "cleaner");
 
         Section("This program");
+        Toggle("Look for updates", "Asks Blimpstrap's GitHub page when this window opens. Nothing is installed without asking you.", () => Settings.CheckForUpdates, v => Settings.CheckForUpdates = v, "new version online automatic");
+        _update = Row("Version", "", Ui.Button("Check now", () => _ = CheckNowAsync()), "update new version online");
         _install = Row("Install Blimpstrap", "", Ui.Button("Install", () => InstallHere(this)), "setup windows apps list");
         Row("Uninstall Blimpstrap", "Removes it with its shortcuts and the Roblox it installed. You can also do this in Windows, under Installed apps.",
             Ui.Button("Uninstall", () => new UninstallWindow { Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog()), "remove delete");
@@ -34,10 +36,20 @@ public class GeneralPage : SettingsPage
         Row("Reset all settings", "Your mods, history and installed Roblox stay.", Ui.Button("Reset", Reset), "default");
     }
 
-    private readonly SettingRow _install;
+    private readonly SettingRow _install, _update;
+
+    private async Task CheckNowAsync()
+    {
+        _update.Control!.IsEnabled = false;
+        _update.Description = "Checking...";
+        try { _update.Description = await ((MainWindow)Window.GetWindow(this)).LookForUpdateAsync(tell: true) ? "There is a newer version. Press Update at the bottom of this window." : $"{Installation.Mine.ToString(3)} is the newest version."; }
+        catch (Exception ex) { _update.Description = $"Could not check: {ex.Message}"; }
+        finally { _update.Control.IsEnabled = true; }
+    }
 
     public override void OnShown()
     {
+        _update.Description = $"You have {Installation.Mine.ToString(3)}.";
         _install.Description = Installation.IsInstalled ? "Installed. It is in Windows' list of apps." : "Not installed yet. Adds it to Windows' list of apps and to the Start menu.";
         ((System.Windows.Controls.Button)_install.Control!).Content = Installation.IsInstalled ? "Repair" : "Install";
     }

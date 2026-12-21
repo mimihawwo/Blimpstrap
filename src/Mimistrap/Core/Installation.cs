@@ -27,9 +27,12 @@ public static class Installation
         if (!Paths.Same(source, target))
         {
             Directory.CreateDirectory(target);
-            foreach (var file in ProgramFiles(source)) // before anything changes, so a copy that is open is never half replaced
-                if (File.Exists(Path.Combine(target, Path.GetFileName(file)))) File.Open(Path.Combine(target, Path.GetFileName(file)), FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
-            foreach (var file in ProgramFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
+            var ours = ProgramFiles(source).ToList();
+            foreach (var file in ProgramFiles(target)) // before anything changes, so a copy that is open is never half replaced
+                File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+            foreach (var file in ours) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
+            // the program can be one file or several, and what the new one doesn't have is left over from the old one
+            foreach (var file in ProgramFiles(target).Where(f => !ours.Any(o => Path.GetFileName(o).Equals(Path.GetFileName(f), StringComparison.OrdinalIgnoreCase)))) File.Delete(file);
         }
         Paths.AppFolder = target;
         var state = State.Load();

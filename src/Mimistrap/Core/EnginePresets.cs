@@ -73,7 +73,7 @@ public static class EnginePresets
         new("title-bar", "Window", "Title bar", "Roblox is testing a title bar of its own. Pick the one you like better.", "native windows nav bar navigation titlebar border frame caption",
             [Default("Roblox decides"), Opt("The one from Windows", ("FFlagCustomTitleBarM1Enabled9", "False")), Opt("Roblox's own", ("FFlagCustomTitleBarM1Enabled9", "True"))]),
 
-        // Names checked in client 0.751 (Documents\Mimistrap-video\analysis\classic-flags.md). Older eras have no flag left.
+        // Names checked in client 0.751. Older eras have no flag left.
         new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
             new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")),
                 Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")) }),

@@ -24,6 +24,8 @@ public class AboutPage : SettingsPage
         Add(mimi);
         Link("Changelog", "What is new in each version.", "Changelog", "new version update news history");
 
+        Row("Source code and downloads", "Also the place to report a problem.", Ui.Button("GitHub", () => Ui.Open("https://github.com/" + SelfUpdate.Repo)), "github issue bug report release");
+
         Section("Thanks to", "Blimpstrap uses work from these projects.");
         void Credit(string name, string what, string url) => Row(name, what, Ui.Button("Open", () => Ui.Open(url)), "credits licence license");
         Credit("Bloxstrap and Fishstrap", "Old icons, cursors, sounds, how Roblox's own settings work, and the idea of it all (MIT licence).", "https://github.com/bloxstraplabs/bloxstrap");

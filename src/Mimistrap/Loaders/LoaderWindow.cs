@@ -67,6 +67,10 @@ public record IconChoice(string Id, string Name);
 
 public static class IconLibrary
 {
+    private static readonly Lazy<ImageSource> DefaultIcon = new(() => Largest(Pack("Assets/Icons/late-2015.ico")));
+
+    internal static bool IsDefault(ImageSource icon) => DefaultIcon.IsValueCreated && ReferenceEquals(icon, DefaultIcon.Value);
+
     public static IReadOnlyList<IconChoice> All { get; } = new IconChoice[]
     {
         new("late-2015", "Late 2015"), new("early-2015", "Early 2015"), new("2022", "2022"), new("2019", "2019"),
@@ -81,7 +85,8 @@ public static class IconLibrary
         }
         catch (Exception ex) { Logger.Write(ex, "Custom icon could not be read"); }
         if (id == "mimistrap") return Largest(Pack("Assets/mimistrap.ico"));
-        return Largest(Pack($"Assets/Icons/{(All.Any(i => i.Id == id) && id != "custom" ? id : "late-2015")}.ico"));
+        if (id is "late-2015" or "custom" || All.All(i => i.Id != id)) return DefaultIcon.Value;
+        return Largest(Pack($"Assets/Icons/{id}.ico"));
     }
 
     /// <summary>A real .ico on disk for shortcuts and native windows.</summary>

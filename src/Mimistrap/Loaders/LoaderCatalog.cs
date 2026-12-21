@@ -1,26 +1,16 @@
-using System.Windows;
-using System.Windows.Controls;
-
 namespace Mimistrap.Loaders;
 
 public static partial class LoaderCatalog
 {
     public static IReadOnlyList<LoaderStyle> All { get; } = new LoaderStyle[]
     {
-        new("classic-light", "Classic white", "2017 to 2021", o => new PlaceholderLoader(o)),
+        new("classic-light", "Classic white", "2014–2025", o => new ClassicLoader(o, dark: false)),
+        new("classic-dark", "Classic dark", "2014–2025", o => new ClassicLoader(o, dark: true)),
+        new("black", "Black", "~2025", o => new BlackLoader(o)),
+        new("legacy-2011", "Legacy", "2011–2014", o => new LegacyLoader(o, older: false)),
+        new("legacy-2008", "Legacy", "2008–2011", o => new LegacyLoader(o, older: true)),
+        new("vista", "Vista", "2008–2011", o => new VistaLoader(o)),
+        new("glass", "Glass", "Modern", o => new GlassLoader(o)),
+        new("terminal", "Windows Terminal", "Modern", o => new TerminalLoader(o)),
     };
-}
-
-/// <summary>Stand-in until the real styles are merged.</summary>
-internal class PlaceholderLoader : LoaderWindow
-{
-    private readonly TextBlock _status = new() { Margin = new Thickness(20) };
-    private readonly ProgressBar _bar = new() { Height = 20, Margin = new Thickness(20, 0, 20, 20), Maximum = 1 };
-    public PlaceholderLoader(LoaderOptions o) : base(o)
-    {
-        Width = 420; Height = 150;
-        Content = new StackPanel { Children = { _status, _bar } };
-    }
-    public override void SetStatus(string text) => _status.Text = text;
-    public override void SetProgress(double? value) { _bar.IsIndeterminate = value is null; _bar.Value = value ?? 0; }
 }

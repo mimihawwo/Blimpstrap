@@ -17,6 +17,7 @@ internal sealed class LoaderRail : Grid
     private readonly Stopwatch _clock = new();
     private double? _value;
     private double _left, _right, _startLeft, _startRight;
+    private bool _driven;
 
     public LoaderRail()
     {
@@ -24,7 +25,7 @@ internal sealed class LoaderRail : Grid
         Loaded += (_, _) =>
         {
             UpdateFill();
-            if (_value is null) Start();
+            if (_value is null && !_driven) Start();
         };
         Unloaded += (_, _) => Stop();
         SizeChanged += (_, _) => UpdateFill();
@@ -59,6 +60,15 @@ internal sealed class LoaderRail : Grid
         else if (!_clock.IsRunning) UpdateFill();
     }
 
+    /// <summary>For a scene with its own clock, which then has to call this for every change.</summary>
+    public void Drive(double left, double right)
+    {
+        _driven = true;
+        (_left, _right) = (left, right);
+        _clip.RadiusX = _clip.RadiusY = ActualHeight / 2;
+        _clip.Rect = new Rect(left * ActualWidth, 0, Math.Max(0, right - left) * ActualWidth, ActualHeight);
+    }
+
     private void Start()
     {
         if (!SystemParameters.ClientAreaAnimation) return;
@@ -77,6 +87,7 @@ internal sealed class LoaderRail : Grid
 
     private void UpdateFill()
     {
+        if (_driven) { Drive(_left, _right); return; }
         double seconds = _clock.Elapsed.TotalSeconds;
         double t = _clock.IsRunning ? Math.Min(1, seconds / Transition) : 1;
         if (_value is double target)

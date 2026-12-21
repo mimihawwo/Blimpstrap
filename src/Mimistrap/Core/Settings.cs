@@ -51,6 +51,10 @@ public class Settings
     public bool LoaderShowBuild { get; set; } = false;
     /// <summary>Colours of the Blimp sky, a <see cref="Views.Sky"/> palette id.</summary>
     public string SkyColors { get; set; } = "dusk";
+    /// <summary>The sky takes its colours from the time of day instead of <see cref="SkyColors"/>.</summary>
+    public bool SkyFollowsTime { get; set; } = false;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SkyPalette => SkyFollowsTime ? Views.SkyLook.Time : SkyColors;
     /// <summary>Short blimp scene when the settings window opens.</summary>
     public bool OpeningScene { get; set; } = true;
     public string? LoaderSoundPath { get; set; }

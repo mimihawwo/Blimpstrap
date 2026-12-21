@@ -1,4 +1,7 @@
+using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using Mimistrap.Core;
 
@@ -10,106 +13,165 @@ public class ClassicPage : PresetPage
     public override string Group => "Main";
     public override string Glyph => "\uE90F";
 
+    private const string Own = "Roblox's own";
     private const string Images = "Pictures (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp";
     private static readonly Dictionary<string, string> SideNames = new()
         { ["bk"] = "Back", ["dn"] = "Down", ["ft"] = "Front", ["lf"] = "Left", ["rt"] = "Right", ["up"] = "Up" };
+
+    /// <summary>Names and pictures for the options of the "Classic menus" presets, in their order.</summary>
+    public static readonly Dictionary<string, (string Title, (string Label, string Picture)[] Options)> Menus = new()
+    {
+        ["old-menu"] = ("Escape menu", [(Own, "esc-current"), ("2020 side menu", "esc-2020"), ("2023 menu", "esc-2023")]),
+        ["old-topbar"] = ("Top bar", [(Own, "topbar-new"), ("2020 top bar", "topbar-old")]),
+        ["old-leaderboard"] = ("Leaderboard", [(Own, "leaderboard-new"), ("Old player list", "leaderboard-old")]),
+        ["old-chatbar"] = ("Chat bar", [(Own, "chat-new"), ("2022 chat bar", "chat-old")]),
+        ["old-loading"] = ("Joining screen", [(Own, "joining-new"), ("Old (before 2026)", "joining-old")]),
+    };
+
     private event Action? Refresh;
 
-    public ClassicPage(Settings settings, FlagEditor editor) : base(settings, editor, "Bring back older menus, sounds and looks, or use your own. Default always gives you Roblox's own.")
+    public ClassicPage(Settings settings, FlagEditor editor) : base(settings, editor, "Bring back old looks and sounds, or use your own.")
     {
+        var use = new CheckBox { Style = (Style)Application.Current.Resources["Switch"], IsChecked = Settings.ApplyModifications };
+        use.Click += (_, _) => Settings.ApplyModifications = use.IsChecked == true;
+        AutomationProperties.SetName(use, "Use files from the mods folder");
+        var folder = Ui.Across(Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Modifications); }), use);
+        use.Margin = new Thickness(16, 0, 0, 0);
+        Row("Mods folder", "Roblox files you put in by hand.", folder, "textures cursor font sound loose single files open")
+            .Help("Use the same folders as Roblox, for example content\\sounds. While the switch is on, these files win over everything else on this page.");
         Link("Mod packs", "Textures, sounds and fonts from a ZIP file or folder.", "Mod packs", "import textures custom");
-        Section("Menus", "The oldest versions that are still inside today's Roblox. Menus from before 2020 are gone from it.");
-        AddPresets("Classic menus");
 
-        Section("Mouse cursor");
-        Pick("Cursor", "Your own picture should be a PNG of 64 x 64 pixels.", ModPresets.Cursor,
-            [("2013", "2013"), ("2006", "2006")], "PNG pictures (*.png)|*.png", "mouse pointer arrow old");
+        Section("Presets");
+        Pick("Death sound", "The old \"oof\" is back in Roblox. You can also use your own sound.", ModPresets.DeathSound,
+            [new(null, $"{Own} (oof)")], "OGG sounds (*.ogg)|*.ogg", "old oof ouch reset")
+            .Help("Your own sound must be an OGG Vorbis file. Some games play a sound of their own instead.");
+        Pick("Mouse cursor", "Pick an old one or your own picture.", ModPresets.Cursor,
+            [new(null, Own, () => Pictures.Cursor(Read(ModPresets.RobloxFile(@"content\textures\Cursors\KeyboardMouse\ArrowFarCursor.png")))),
+             new("2013", "2013 (Angular)", () => Pictures.Cursor(ModPresets.Asset("cursor-2013.png"))),
+             new("2006", "2006 (Cartoony)", () => Pictures.Cursor(ModPresets.Asset("cursor-2006.png")))],
+            "PNG pictures (*.png)|*.png", "mouse pointer arrow old", file => Pictures.Cursor(Read(file)))
+            .Help("Your own cursor is a PNG picture. It is resized to 64 x 64 pixels for you. The middle of the picture is the point that clicks.");
+        Pick("Avatar editor background", "The old one is the dressing room from before 2020.", ModPresets.AvatarBackground,
+            [new(null, Own, () => Pictures.Embedded("avatar-new")), new("old", "Old (before 2020)", () => Pictures.Embedded("avatar-old"))], null, "old avatar editor 2020");
+        Toggle("Old character sounds", "Walking and jumping sound like before 2014.",
+            () => Settings.Mods.Presets.ContainsKey(ModPresets.CharacterSounds), v => ModPresets.Set(Settings.Mods, ModPresets.CharacterSounds, v ? "old" : null), "footsteps jump walk swim")
+            .Help("Falling, landing and swimming are silent, as they were back then.");
+        Pick("Emoji", "The emoji you see in Roblox.", ModPresets.Emoji,
+            [new(null, Own, () => Pictures.Emoji(ModPresets.RobloxFile(@"content\fonts\TwemojiMozilla.ttf"))),
+             new("windows11.ttf", "Windows 11", () => EmojiSet("windows11.ttf", 22000, int.MaxValue)),
+             new("windows10.ttf", "Windows 10", () => EmojiSet("windows10.ttf", 10240, 22000)),
+             new("windows8.ttf", "Windows 8", () => EmojiSet("windows8.ttf", 9200, 10240))],
+            "Fonts (*.ttf)|*.ttf", "emoticon smiley type", Pictures.Emoji)
+            .Help("The Windows emoji are downloaded once from GitHub when you choose them. After that they have a picture here too. Your own emoji font must be a TTF file.");
 
-        Section("Sounds");
-        Pick("Death sound", "Default is the classic \"oof\". Games can use a sound of their own.", ModPresets.DeathSound,
-            [], "OGG sounds (*.ogg)|*.ogg", "oof ouch reset");
-        Pick("Character sounds", "Old walk, jump and get up sounds. Falling, landing and swimming are silent, as they used to be.", ModPresets.CharacterSounds,
-            [("old", "Old")], null, "footsteps jump walk swim");
+        var menus = EnginePresets.All.Where(p => p.Section == "Classic menus").ToList();
+        Section("Old menus", menus.Any(p => !p.Supported) ? "These only work while Fleasion is on." : null);
+        foreach (var p in menus) AddMenu(p);
 
-        Section("Text");
+        Section("Miscellaneous");
         var font = new FontPicker(Settings.Mods);
-        Row("Font", "Replaces every Roblox font. Fonts that a game uploaded itself stay.", font, "typeface ttf otf installed preview custom");
+        Row("Custom font", "Replaces the Roblox fonts.", font, "text typeface ttf otf installed preview custom")
+            .Help("Use a font from this PC, or a TTF or OTF file. Fonts that a game uploaded itself stay as they are.");
         Refresh += font.Refresh;
-        Pick("Emoji", "The Windows sets are downloaded once, from GitHub.", ModPresets.Emoji,
-            [("windows11.ttf", "Windows 11"), ("windows10.ttf", "Windows 10"), ("windows8.ttf", "Windows 8")], "Fonts (*.ttf)|*.ttf", "emoticon smiley");
-
-        Section("Avatar editor");
-        Pick("Background", "The room behind your avatar in the Roblox app.", ModPresets.AvatarBackground, [("old", "Old")], null, "avatar editor");
-
-        Section("Skybox", "Used in games that have no sky of their own. Pictures are resized to 1024 x 1024.");
-        Row("All six sides", "Pick six pictures with names that end in bk, dn, ft, lf, rt and up.",
-            Ui.Across(Ui.Button("Choose files", ChooseSky), Ui.Button("Default", ResetSky)), "sky background space clouds");
-        foreach (var side in ModPresets.SkySides)
-            Pick(SideNames[side], "", ModPresets.Sky(side), [], Images, "sky skybox " + side);
+        Fold("Skybox", "Your own sky, for games that don't have one.", () =>
+        {
+            Row("All six sides", "Pick six pictures at once.", Ui.Across(Ui.Button("Choose files", ChooseSky), Ui.Button("Reset", ResetSky)), "sky background space clouds")
+                .Help("The names of the pictures must end in bk (back), dn (down), ft (front), lf (left), rt (right) and up. They are resized to 1024 x 1024 pixels for you.");
+            foreach (var side in ModPresets.SkySides)
+                Pick(SideNames[side], "", ModPresets.Sky(side),
+                    [new(null, Own, () => Pictures.Sky(ModPresets.RobloxFile($@"PlatformContent\pc\textures\sky\sky512_{side}.tex")))], Images, "sky skybox " + side, Pictures.Sky);
+        });
     }
 
     public override void OnShown() { base.OnShown(); Refresh?.Invoke(); }
 
-    /// <summary>Drop-down with Default, the built-in choices, the user's current file, and a way to choose a file.</summary>
-    /// <param name="filter">Null when own files make no sense for this slot.</param>
-    private void Pick(string title, string description, string slot, (string Value, string Label)[] builtIn, string? filter, string keywords)
+    private static byte[]? Read(string? file) => File.Exists(file) ? File.ReadAllBytes(file) : null;
+
+    /// <summary>The downloaded font, or before that the one of this Windows if it is the same generation.</summary>
+    private static ImageSource? EmojiSet(string name, int fromBuild, int toBuild)
     {
-        const string browse = "Choose a file...";
-        var combo = new ComboBox { MinWidth = 190, MaxWidth = 260 };
-        var row = Row(title, description, combo, keywords + " " + string.Join(' ', builtIn.Select(b => b.Label)));
-        var values = new List<string?>();
-        bool filling = false;
+        var build = Environment.OSVersion.Version.Build;
+        return Pictures.Emoji(Path.Combine(Paths.PresetFiles, name)) ?? (build >= fromBuild && build < toBuild
+            ? Pictures.Emoji(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguiemj.ttf")) : null);
+    }
+
+    private void AddMenu(EnginePreset p)
+    {
+        var (title, names) = Menus.GetValueOrDefault(p.Id, (p.Title, []));
+        var picker = new PreviewPicker(title);
+        var choices = p.Options.Select((o, i) => i < names.Length
+            ? new PreviewChoice(i.ToString(), names[i].Label, () => Pictures.Embedded(names[i].Picture)) : new PreviewChoice(i.ToString(), o.Label)).ToList();
+        void Fill() => picker.Show(choices, p.Current(Settings.FastFlags).ToString()); // -1 when the flags were set by hand
+        picker.Chosen += option =>
+        {
+            Editor.Remember();
+            p.Set(Settings.FastFlags, int.Parse(option!));
+            Fill();
+        };
+        Row(title, "", picker, $"{p.Title} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}")
+            .Help(p.Description + (p.Id == "old-menu" ? " The 2023 one is today's menu without its newest pages." : "") + (p.Supported ? "" : " Needs Fleasion."));
+        Refresh += Fill;
+        Fill();
+    }
+
+    /// <summary>A picker with the built-in choices, the user's current file, and a way to choose a file.</summary>
+    /// <param name="filter">Null when own files make no sense for this slot.</param>
+    /// <param name="preview">Draws one of the user's own files.</param>
+    private SettingRow Pick(string title, string description, string slot, PreviewChoice[] builtIn, string? filter, string keywords, Func<string, ImageSource?>? preview = null)
+    {
+        PreviewPicker picker = null!;
+        SettingRow row = null!;
+        picker = new PreviewPicker(title, filter is null ? null : Browse);
+        row = Row(title, description, picker, keywords + " " + string.Join(' ', builtIn.Select(b => b.Label)));
 
         void Fill()
         {
-            filling = true;
             var current = Settings.Mods.Presets.GetValueOrDefault(slot);
-            var options = new List<(string? Value, string Label)> { (null, "Default") };
-            options.AddRange(builtIn.Select(b => ((string?)b.Value, b.Label)));
-            if (current is not null && options.All(o => o.Value != current))
-                options.Add((current, ModPresets.DisplayName(current) + (File.Exists(Path.Combine(Paths.PresetFiles, current)) ? "" : " (missing)")));
-            if (filter is not null) options.Add((browse, browse));
-            values = options.Select(o => o.Value).ToList();
-            combo.ItemsSource = options.Select(o => o.Label).ToList();
-            combo.SelectedIndex = values.IndexOf(current);
-            filling = false;
+            var choices = builtIn.ToList();
+            if (current is not null && choices.All(c => c.Value != current))
+            {
+                var file = Path.Combine(Paths.PresetFiles, current);
+                bool exists = File.Exists(file);
+                choices.Add(new(current, ModPresets.DisplayName(current) + (exists ? "" : " (missing)"), () => exists ? preview?.Invoke(file) : null));
+            }
+            picker.Show(choices, current);
         }
 
-        combo.SelectionChanged += async (_, _) =>
+        async Task Change(string busy, Func<Task<string?>> value)
         {
-            if (filling || combo.SelectedIndex < 0) return;
-            var value = values[combo.SelectedIndex];
-            combo.IsEnabled = false;
-            try
-            {
-                if (value == browse)
-                {
-                    var dlg = new OpenFileDialog { Title = title, Filter = filter };
-                    if (dlg.ShowDialog() != true) return;
-                    row.Description = "Adding...";
-                    value = await Task.Run(() => ModPresets.AddFile(slot, dlg.FileName));
-                }
-                else if (slot == ModPresets.Emoji && builtIn.Any(b => b.Value == value))
-                {
-                    row.Description = "Downloading...";
-                    await ModPresets.DownloadEmojiAsync(value!);
-                }
-                ModPresets.Set(Settings.Mods, slot, value);
-            }
+            picker.IsEnabled = false;
+            row.Description = busy;
+            try { ModPresets.Set(Settings.Mods, slot, await value()); }
             catch (Exception ex)
             {
                 Logger.Write(ex, $"{title} could not be changed");
                 Ui.Warn($"{title} could not be changed:\n\n{ex.Message}");
             }
-            finally
+            row.Description = description;
+            picker.IsEnabled = true;
+            Fill();
+        }
+
+        async void Browse()
+        {
+            var dlg = new OpenFileDialog { Title = title, Filter = filter };
+            if (dlg.ShowDialog() == true) await Change("Adding...", () => Task.Run<string?>(() => ModPresets.AddFile(slot, dlg.FileName)));
+        }
+
+        picker.Chosen += async value =>
+        {
+            int at = Array.FindIndex(builtIn, b => b.Value == value);
+            if (slot != ModPresets.Emoji || value is null || at < 0) { await Change(description, () => Task.FromResult(value)); return; }
+            await Change("Downloading...", async () =>
             {
-                row.Description = description;
-                combo.IsEnabled = true;
-                Fill();
-            }
+                await ModPresets.DownloadEmojiAsync(value);
+                builtIn[at] = new(value, builtIn[at].Label, () => Pictures.Emoji(Path.Combine(Paths.PresetFiles, value))); // now it has a picture
+                return value;
+            });
         };
-        Refresh += () => { if (combo.IsEnabled) Fill(); };
+        Refresh += () => { if (picker.IsEnabled) Fill(); };
         Fill();
+        return row;
     }
 
     private async void ChooseSky()

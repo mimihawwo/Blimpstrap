@@ -25,12 +25,6 @@ public class ModsPage : SettingsPage
         Section("Your packs", "Used from top to bottom. When two packs change the same file, the lower one wins.");
         Add(_list);
 
-        Section("Single files");
-        Toggle("Use files from the Mods folder", "For files you place by hand. They win over every pack.",
-            () => Settings.ApplyModifications, v => Settings.ApplyModifications = v, "textures cursor font sound loose");
-        Row("Mods folder", "Use the same folders as Roblox, for example content\\sounds.",
-            Ui.Button("Open folder", () => { Paths.EnsureCreated(); Ui.Open(Paths.Modifications); }));
-
         AllowDrop = true;
         Background = System.Windows.Media.Brushes.Transparent; // so empty space accepts drops too
         DragOver += (_, e) =>

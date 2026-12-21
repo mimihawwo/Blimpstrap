@@ -12,7 +12,7 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [x] FastFlags: import file, paste, export, search, undo, status per flag, read from other launchers
 - [~] Several Roblox windows
 - [~] Roblox's own settings (frame rate limit, quality, volume, mouse, text size and more), with lock and undo. Tested on files, not yet seen in Roblox
-- [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Classic Roblox: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
+- [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Presets with pictures: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
 - [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it and a fix is coming
 - [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
 - [ ] Vividity's own effects (`VividityFloorSSR.fx`, `VividityDepthGuard.fx`): no licence to copy them, so `BlimpFloor.fx` replaces the reflections
@@ -20,6 +20,9 @@ From Mimi's 53-minute walkthrough. Full spec with timestamps, screenshots and sk
 - [-] Menus from before 2020: no flag left in Roblox
 
 ## 2. Look and feel
+- [x] Pages and names like Bloxstrap 2.9.1, Fast Flag Editor like its own
+- [x] Blimp flies in step with the loading bar, sky by the time of day, first start goes from the animation into the setup
+- [~] "Customizing Blimpstrap" on Discord (needs two application IDs)
 - [x] New settings app: pages, search, native window, light and dark. Own colours, animations and an About page
 - [x] Opening scene, and the same sky as a launch window with seven colour sets
 - [~] Borderless fullscreen

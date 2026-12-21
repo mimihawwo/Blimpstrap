@@ -4,15 +4,16 @@ A Roblox launcher for Windows that installs, updates and starts Roblox your way,
 Not affiliated with Roblox Corporation. The project folder and namespaces still use the first name, Mimistrap.
 
 ## What it does
-- **Play:** installs and updates the Roblox Player from Roblox's own servers (checksums verified), opens website links once you make it the default, several Roblox windows at once, recent games, programs that start with Roblox, shortcuts straight into a game, own install folder, repair.
-- **Look:** launch window styles from different eras, own icon, title and sound, Discord status.
-- **Game:** Roblox's own settings (frame rate limit, quality, volume, mouse, text size), graphics settings and FastFlags, with import, export, search, undo, profiles and a status for each flag.
-- **Mods:**
-  - **Classic Roblox:** older menus, cursors, character sounds, avatar background and emoji, plus your own cursor, death sound, font or skybox.
-  - **Mod packs:** several packs from ZIP files or folders, with order and clashes. Roblox's own files come back when a pack is off.
-  - **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the FastFlags Roblox ignores. In Auto mode it starts only while its makers say it works.
-  - **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade).
-- **App:** light and dark window, settings backup, cleaner for old logs and downloads.
+The pages follow Bloxstrap 2.9.1, so they feel familiar.
+- **Integrations:** recent games, Discord status, game name and icon on the window, borderless fullscreen, several Roblox windows, programs that start with Roblox.
+- **Bootstrapper:** installs and updates Roblox from its own servers (checksums verified), website links, priority, install folder, repair.
+- **Mods:** mod packs from ZIP files or folders, and presets with a picture of each: old menus, cursors, sounds, avatar background, emoji, font and skybox. Roblox's own files come back when you turn them off.
+- **Fast Flags:** presets, a graphics quality slider, and an editor with import, export, search, undo and profiles.
+- **Appearance:** theme, launch windows from different eras, and the Blimp sky that can follow the time of day.
+- **Shortcuts:** on the desktop or in the Start menu, with own name and icon, also straight into a game.
+- **Roblox settings:** frame rate limit, quality, volume, mouse, text size and more, without starting a game.
+- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade).
+- **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. In Auto mode it starts only while its makers say it works.
 
 No autostart, no tray icon, no analytics.
 
@@ -22,7 +23,7 @@ No autostart, no tray icon, no analytics.
 - Roblox's [notice of 11 December 2026](https://devforum.roblox.com/t/5027773) forbids replacing client files and running several clients at once. Accounts can be punished for it. The app's own terms say so before first use, and each feature can be turned off.
 
 ## Install and uninstall
-Press **Install Blimpstrap** on the Launch page (or leave it on in the setup). It copies itself to `%LOCALAPPDATA%\Mimistrap\App`
+Press **Install Blimpstrap** on the Bootstrapper page (or leave it on in the setup). It copies itself to `%LOCALAPPDATA%\Mimistrap\App`
 and appears in the Start menu and in Windows' list of installed apps. Uninstall it there, or under Settings.
 Website links go back to the launcher that had them before. Starting a newer build updates the installed one.
 
@@ -34,6 +35,7 @@ dotnet test tests/Mimistrap.Tests
 | Command | Use |
 |---|---|
 | `Blimpstrap.exe` | settings (setup on the first run) |
+| `Blimpstrap.exe --setup` | the first-run setup again |
 | `Blimpstrap.exe -player` | start the Roblox app |
 | `Blimpstrap.exe --install-only` | install or update without starting, exit code 0 = ok |
 | `Blimpstrap.exe --uninstall` | ask, then remove Blimpstrap (Windows' list of apps uses this) |
@@ -44,6 +46,7 @@ Create an application named **Roblox** at https://discord.com/developers/applica
 named `roblox` and `blimpstrap`, and paste its ID under Integrations, Discord. Do the same with one named **Blimpstrap** for "Customizing Blimpstrap".
 
 ## Before any public release
+Replace the preview pictures in `src/Mimistrap/Assets/Previews` with own screenshots, or ask their makers (see `SOURCES.md` there).
 Ask who made the RoShade presets in `src/Mimistrap/Assets/Shaders`. They carry no licence.
 The old Roblox icons belong to Roblox. Replace them first. The blimp logo is drawn by `tools/make-logo.ps1`.
 Old icon files come from Bloxstrap (MIT, see `src/Mimistrap/Assets/Icons/BLOXSTRAP-LICENSE.txt`).

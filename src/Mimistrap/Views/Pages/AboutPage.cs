@@ -17,11 +17,11 @@ public class AboutPage : SettingsPage
         Section("New in this version");
         foreach (var (glyph, title, text) in new[]
         {
-            ("\uE71B", "Shortcuts with one switch", "On the desktop, in the Start menu, or straight into a game with its own picture."),
-            ("\uE790", "Blimp sky", "This sky as a launch window, in seven colours. Pick it under Appearance."),
-            ("\uE8D2", "Any font in Roblox", "See a sample first, then use a font from your PC or your own file."),
-            ("\uE9E9", "Roblox settings", "Frame rate limit, volume, mouse, text size and more, without starting a game."),
-            ("\uE74D", "Install and uninstall", "Blimpstrap is in Windows' list of apps now, and leaves cleanly."),
+            ("\uE8FD", "Bloxstrap's categories", "Integrations, Bootstrapper, Mods, Fast Flags, Appearance and Shortcuts, in the order you know."),
+            ("\uE8B9", "Pictures before you pick", "See old menus, cursors, emoji and skies under Mods before you use them."),
+            ("\uE7C1", "New Fast Flag Editor", "Works like Bloxstrap's. Graphics quality is a slider up to 21."),
+            ("\uE790", "A sky that knows the time", "The blimp flies along with the loading bar, from sunrise to night. Turn it on under Appearance."),
+            ("\uE8F2", "Customizing Blimpstrap", "Discord can show it while this window is open."),
         })
         {
             var badge = Ui.Glyph(glyph, 20);

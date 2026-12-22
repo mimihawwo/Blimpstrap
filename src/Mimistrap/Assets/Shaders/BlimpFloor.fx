@@ -48,15 +48,15 @@ sampler Hit { Texture = HitTex; };
 // x how far the reflection travels, counted in distances from the camera, y how sure that is
 texture TravelTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = RG16F; };
 sampler Travel { Texture = TravelTex; };
-texture SureOldTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = R8; };
-sampler SureOld { Texture = SureOldTex; };
+texture TravelOldTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = RG16F; };
+sampler TravelOld { Texture = TravelOldTex; };
 sampler TravelExact { Texture = TravelTex; MinFilter = POINT; MagFilter = POINT; };
 texture RoomTex { Width = 256; Height = 128; Format = RGBA16F; MipLevels = 7; };
 sampler Room { Texture = RoomTex; };
 // Text and buttons of the game stay where they are while the camera moves. They are found that way, and not reflected
 texture SeenTex { Width = W4; Height = H4; Format = R16F; };
 sampler Seen { Texture = SeenTex; };
-texture ChangeTex { Width = W4; Height = H4; Format = RG16F; MipLevels = 8; };
+texture ChangeTex { Width = W4; Height = H4; Format = RGBA16F; MipLevels = 8; };
 sampler Change { Texture = ChangeTex; };
 // x stays where it is, y how sure that is
 texture StillTex { Width = W4; Height = H4; Format = RG16F; };
@@ -177,19 +177,32 @@ float2 MaskSoftPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	return float2(smoothstep(0.45, 0.9, sum.x), sum.y);
 }
 
-// x how much changed since the last picture, y how bright it is
-float2 ChangePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+// x how much changed since the last picture, y how bright it is, z how much there is to see there
+float4 ChangePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
 	float now = dot(tex2Dlod(ReShade::BackBuffer, float4(uv, 0, 0)).rgb, float3(0.3, 0.6, 0.1));
-	return float2(abs(now - tex2Dlod(Seen, float4(uv, 0, 0)).x), now);
+	float2 s = 1.0 / float2(W4, H4);
+	float detail = 0.0;
+	[loop] for (int i = 0; i < 4; i++)
+		detail = max(detail, abs(now - dot(tex2Dlod(ReShade::BackBuffer, float4(uv + s * float2(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5), 0, 0)).rgb, float3(0.3, 0.6, 0.1))));
+	return float4(abs(now - tex2Dlod(Seen, float4(uv, 0, 0)).x), now, detail, 1.0);
 }
 float2 StillPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
-	float all_ = 0.0;
-	[loop] for (uint i = 0; i < 8; i++) all_ += tex2Dlod(Change, float4((i % 4 + 0.5) / 4.0, (i / 4 + 0.5) / 2.0, 0, 7)).x;
-	float moving = smoothstep(0.003, 0.012, all_ / 8.0);
-	float same = 1.0 - smoothstep(0.002, 0.008, tex2Dlod(Change, float4(uv, 0, 0)).x);
-	return lerp(tex2Dlod(StillOld, float4(uv, 0, 0)).xy, float2(same, 1.0), moving * 0.1);
+	// Only when the whole picture moves it is the camera. Somebody dancing in front of it says nothing about the room behind
+	float2 all_ = 0.0;
+	float parts = 0.0;
+	[loop] for (uint i = 0; i < 12; i++)
+	{
+		float2 part = tex2Dlod(Change, float4((i % 4 + 0.5) / 4.0, (i / 4 + 0.5) / 3.0, 0, 6)).xz;
+		all_ += part; parts += smoothstep(0.05, 0.12, part.x / (part.y + 0.002));
+	}
+	float speed = all_.x / (all_.y + 0.02), moving = smoothstep(0.002, 0.008, all_.x / 12.0) * smoothstep(0.65, 0.85, parts / 12.0);
+	// A lamp is plain white and looks the same while it moves; only its edges tell. So plain areas are judged by the edges around them
+	float2 near = 0.0;
+	near += tex2Dlod(Change, float4(uv, 0, 1)).xz + tex2Dlod(Change, float4(uv, 0, 3)).xz * 0.5 + tex2Dlod(Change, float4(uv, 0, 5)).xz * 0.05;
+	float same = 1.0 - smoothstep(0.15, 0.4, near.x / (near.y + 0.002) / max(speed, 0.05));
+	return lerp(tex2Dlod(StillOld, float4(uv, 0, 0)).xy, float2(same, 1.0), moving * 0.1 * smoothstep(0.002, 0.012, near.y));
 }
 float2 StillOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Still, float4(uv, 0, 0)).xy; }
 float SeenPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Change, float4(uv, 0, 0)).y; }
@@ -259,7 +272,8 @@ void HitPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 shown : SV
 	// where the reflection would be if everything was far away. It changes smoothly, so there are no patches
 	float2 away = Screen(float3(ray.xy, max(ray.z, 0.25)));
 	float4 around = tex2Dlod(Room, float4(clamp(away, 0.08, 0.92), 0, 4));
-	float3 room = around.rgb / around.a * 0.65; // softer and darker, or it looks like fog
+	float3 room = around.rgb / around.a * 0.15; // only a hint, or it lies on the floor like fog
+	float2 old = tex2Dlod(TravelOld, float4(uv, 0, 0)).xy;
 	shown = float4(room, 1.0); travel = 0.0;
 	if (Amount <= 0.0 || tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return;
 
@@ -292,16 +306,24 @@ void HitPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 shown : SV
 			float sure = edge.x * edge.y * (1.0 - tex2Dlod(MaskSoft, float4(at, 0, 0)).x) * World(at);
 			// what hangs from the ceiling above the camera is guessed differently every time, so it only gives its light, and nothing pops up at once
 			sure *= smoothstep(2.4, 1.3, far_);
-			sure = min(sure, tex2Dlod(SureOld, float4(uv, 0, 0)).x + 0.12);
+			sure = clamp(sure, old.y - 0.08, old.y + 0.12); // comes and goes slowly, or it blinks
 			shown = float4(lerp(room, tex2Dlod(Color, float4(at, 0, 0)).rgb, sure), lerp(1.0, saturate(far_ / 1.5), sure));
 			travel = float2(far_, sure);
 			return;
 		}
 		last = s;
 	}
+	// The guess loses thin things for a moment now and then. The last reflection fades out instead of going dark at once
+	if (old.y > 0.1)
+	{
+		float2 at = Screen(from + ray * old.x * z);
+		if (any(at < 0.0) || any(at > 1.0)) return;
+		travel = float2(old.x, old.y - 0.08);
+		shown = float4(lerp(room, tex2Dlod(Color, float4(at, 0, 0)).rgb, travel.y), lerp(1.0, saturate(old.x / 1.5), travel.y));
+	}
 }
 
-float SureOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Travel, float4(uv, 0, 0)).y; }
+float2 TravelOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(TravelExact, float4(uv, 0, 0)).xy; }
 
 // Sharp near the thing that is reflected, soft further away
 float4 ShinePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
@@ -360,8 +382,10 @@ float3 MixPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	}
 
 	float facing = saturate(dot(-normalize(Position(uv, 1.0)), up));
-	float amount = Amount * lerp(0.35, 1.0, pow(1.0 - facing, 2.0)) * mask.x * hud;
-	return color * (1.0 - amount * 0.55) + shown * amount;
+	float2 still = tex2Dlod(Still, float4(uv, 0, 0)).xy; // text and buttons on top of the floor stay as they are
+	hud *= 1.0 - smoothstep(0.4, 0.7, still.x) * smoothstep(0.85, 0.97, still.y);
+	float amount = Amount * lerp(0.25, 1.0, pow(1.0 - facing, 2.0)) * mask.x * hud;
+	return color * (1.0 - amount * 0.2) + shown * amount; // the floor keeps its own pattern, the reflection lies on top like light
 }
 
 technique BlimpFloor < ui_label = "Floor reflections (Blimpstrap)"; ui_tooltip = "Reflections on floors and shadows in corners. Made for guessed depth."; >
@@ -384,7 +408,7 @@ technique BlimpFloor < ui_label = "Floor reflections (Blimpstrap)"; ui_tooltip =
 	pass { VertexShader = PostProcessVS; PixelShader = SeenPS; RenderTarget = SeenTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = RoomPS; RenderTarget = RoomTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = HitPS; RenderTarget0 = HitTex; RenderTarget1 = TravelTex; }
-	pass { VertexShader = PostProcessVS; PixelShader = SureOldPS; RenderTarget = SureOldTex; }
+	pass { VertexShader = PostProcessVS; PixelShader = TravelOldPS; RenderTarget = TravelOldTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = ShinePS; RenderTarget = ShineTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = MixPS; SRGBWriteEnable = true; }
 }

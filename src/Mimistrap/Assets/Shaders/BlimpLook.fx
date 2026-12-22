@@ -11,6 +11,13 @@ uniform float Sharpness < ui_type = "slider"; ui_min = 0.0; ui_max = 1.0; ui_lab
 uniform float Brightness < ui_type = "slider"; ui_min = 0.7; ui_max = 1.4; ui_label = "Brightness"; > = 1.0;
 uniform float Warmth < ui_type = "slider"; ui_min = -1.0; ui_max = 1.0; ui_label = "Cold or warm"; > = 0.0;
 
+// Where BlimpFloor found text and buttons of the game. They are no lamps, so they don't glow. Empty without BlimpFloor
+namespace BlimpFloor
+{
+texture StillTex { Width = BUFFER_WIDTH / 4; Height = BUFFER_HEIGHT / 4; Format = RG16F; };
+sampler StillMap { Texture = StillTex; };
+}
+
 namespace BlimpLook
 {
 // rgb: what glows, a: how bright the picture is
@@ -31,7 +38,8 @@ float4 BrightPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	sum += tex2Dlod(Linear, float4(uv + px * float2(-1, 1), 0, 0)).rgb;
 	sum += tex2Dlod(Linear, float4(uv + px * float2(1, 1), 0, 0)).rgb;
 	sum *= 0.25;
-	return float4(sum * pow(max(max(sum.r, max(sum.g, sum.b)), 1e-5), GlowFrom - 1.0), sqrt(dot(sum, Grey)));
+	float2 still = tex2Dlod(BlimpFloor::StillMap, float4(uv, 0, 0)).xy;
+	return float4((1.0 - 0.85 * smoothstep(0.4, 0.8, still.x) * smoothstep(0.5, 0.9, still.y)) * sum * pow(max(max(sum.r, max(sum.g, sum.b)), 1e-5), GlowFrom - 1.0), sqrt(dot(sum, Grey)));
 }
 
 float4 GlowPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target

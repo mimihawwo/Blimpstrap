@@ -99,16 +99,16 @@ public static class Shaders
     }
 
     /// <summary>Goes up with every change to Assets/Shaders/Unishade.exe or the presets.</summary>
-    private const string Build = "4";
+    private const string Build = "5";
     /// <summary>Presets of older builds that were replaced, as long as the user didn't change them. The hashes leave out line endings.</summary>
     private static readonly Dictionary<string, string[]> OldPresets = new()
     {
         ["RoShade Low.ini"] = ["1a1f0bac3df7cf3030a046aba6ebb5a569dab21f874fe4c5df72011499d0bc29"],
         ["RoShade Medium.ini"] = ["9bdba8f7f85f743ccbb16ed04bb7ef66e82c29e0cccc28515a061a88cae1bad8"],
-        ["RoShade High.ini"] = ["1fdcc04c368ac582165a6a09daab6348d37476d85407a46071cea6481853a125"],
-        ["RoShade Glossy.ini"] = ["b591e9db101ccd8be83ea87af6034f8ca9b332990bc725bd0087860b35f5203a", "a57a889f831b1a118e1b661e5e431d4b77e0a89587a60c60fdce4140e14a08b9"],
-        ["RoShade Very Glossy.ini"] = ["f1c5a51fd4c0b76fd8a3bfb3c08c445f5deb12e7b3a89a147e71d000128741aa", "350f122bf6e1002527912845143c5e0552e8877c127a999facb93cb1d98a119c"],
-        ["RoShade Reflections (depth).ini"] = ["f68f8154acd647679787f2879f03e8241aca5004437f38df8fd2a7c52a9138a7"],
+        ["RoShade High.ini"] = ["1fdcc04c368ac582165a6a09daab6348d37476d85407a46071cea6481853a125", "d01d754afcd5bff0239942a1ce16587f32c9d43867531928b725006ebf515bb4"],
+        ["RoShade Glossy.ini"] = ["b591e9db101ccd8be83ea87af6034f8ca9b332990bc725bd0087860b35f5203a", "a57a889f831b1a118e1b661e5e431d4b77e0a89587a60c60fdce4140e14a08b9", "55aee549f9ed81e7be9a1f0e17ef8f9d401b3cb439f854edaaa4af0bcf2d6cc9"],
+        ["RoShade Very Glossy.ini"] = ["f1c5a51fd4c0b76fd8a3bfb3c08c445f5deb12e7b3a89a147e71d000128741aa", "350f122bf6e1002527912845143c5e0552e8877c127a999facb93cb1d98a119c", "6e32d857fe66c4d50e7e0e48f18f3a0c98924fcd315b2f2315d0adf4f51f9f6d"],
+        ["RoShade Reflections (depth).ini"] = ["f68f8154acd647679787f2879f03e8241aca5004437f38df8fd2a7c52a9138a7", "249cc91b8ad521d729bba51ffb3da84569415cd05d711e0e7abf2209d6dd0825"],
         ["RoShade Cinematic (depth).ini"] = ["63051be692865e28726ebf004402ba95d013319b8f03be72fbf0ccbb7e79e596", "22e11643d37607173eace1f01d35276358a942d549a02fb5914c7af51e5affcf", "845c3e5b4b482cb2123d05fdc27fd7d6dc0abc5e38c3b812715a2c0468403ee7"],
         ["RoShade Snow.ini"] = ["aaf2d0c5eb5517be4d408573d647279310d130b40de4891d3cd396c93b4b229b"],
     };

@@ -45,9 +45,10 @@ texture SeenTex { Width = W4; Height = H4; Format = R16F; };
 sampler Seen { Texture = SeenTex; };
 texture ChangeTex { Width = W4; Height = H4; Format = RG16F; MipLevels = 8; };
 sampler Change { Texture = ChangeTex; };
-texture StillTex { Width = W4; Height = H4; Format = R16F; };
+// x stays where it is, y how sure that is
+texture StillTex { Width = W4; Height = H4; Format = RG16F; };
 sampler Still { Texture = StillTex; };
-texture StillOldTex { Width = W4; Height = H4; Format = R16F; };
+texture StillOldTex { Width = W4; Height = H4; Format = RG16F; };
 sampler StillOld { Texture = StillOldTex; };
 sampler Color { Texture = ReShade::BackBufferTex; SRGBTexture = true; };
 
@@ -164,15 +165,15 @@ float2 ChangePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	float now = dot(tex2Dlod(ReShade::BackBuffer, float4(uv, 0, 0)).rgb, float3(0.3, 0.6, 0.1));
 	return float2(abs(now - tex2Dlod(Seen, float4(uv, 0, 0)).x), now);
 }
-float StillPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+float2 StillPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
 	float all_ = 0.0;
-	[loop] for (int i = 0; i < 8; i++) all_ += tex2Dlod(Change, float4((i % 4 + 0.5) / 4.0, (i / 4 + 0.5) / 2.0, 0, 7)).x;
+	[loop] for (uint i = 0; i < 8; i++) all_ += tex2Dlod(Change, float4((i % 4 + 0.5) / 4.0, (i / 4 + 0.5) / 2.0, 0, 7)).x;
 	float moving = smoothstep(0.003, 0.012, all_ / 8.0);
 	float same = 1.0 - smoothstep(0.002, 0.008, tex2Dlod(Change, float4(uv, 0, 0)).x);
-	return lerp(tex2Dlod(StillOld, float4(uv, 0, 0)).x, same, moving * 0.1);
+	return lerp(tex2Dlod(StillOld, float4(uv, 0, 0)).xy, float2(same, 1.0), moving * 0.1);
 }
-float StillOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Still, float4(uv, 0, 0)).x; }
+float2 StillOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Still, float4(uv, 0, 0)).xy; }
 float SeenPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Change, float4(uv, 0, 0)).y; }
 
 // 1 where the game itself is, 0 on its text and buttons and right next to them
@@ -182,7 +183,9 @@ float World(float2 uv)
 	float still = max(tex2Dlod(Still, float4(uv, 0, 0)).x, max(
 		max(tex2Dlod(Still, float4(uv + s * float2(1, 1), 0, 0)).x, tex2Dlod(Still, float4(uv + s * float2(-1, 1), 0, 0)).x),
 		max(tex2Dlod(Still, float4(uv + s * float2(1, -1), 0, 0)).x, tex2Dlod(Still, float4(uv + s * float2(-1, -1), 0, 0)).x)));
-	return smoothstep(0.7, 0.4, still);
+	// before the camera has moved nobody knows: leave out the top middle, where games put their messages
+	float guess = max(smoothstep(0.17, 0.24, abs(uv.x - 0.5)), smoothstep(0.30, 0.36, uv.y));
+	return lerp(guess, smoothstep(0.7, 0.4, still), smoothstep(0.3, 0.7, tex2Dlod(Still, float4(uv, 0, 0)).y));
 }
 
 // The picture, small and soft, for reflections of things that are not in the picture

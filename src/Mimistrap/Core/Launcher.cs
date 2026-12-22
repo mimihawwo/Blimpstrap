@@ -95,6 +95,7 @@ public class Launcher
 
         // taken as late as possible, so only this client's log counts as new
         var onlyClient = LaunchController.RunningClients() == 0;
+        if (onlyClient) ShaderFrameLimit.Apply(_settings);
         var logs = ActivityWatcher.ExistingLogs();
         var process = Process.Start(start) ?? throw new InvalidOperationException("Failed to start Roblox");
         return new LaunchResult(process, logs, onlyClient, fleasion);

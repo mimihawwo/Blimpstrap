@@ -18,7 +18,7 @@ The pages follow Bloxstrap 2.9.1, so they feel familiar.
 - **Appearance:** nine colour themes, your own background picture, launch windows from different eras, and the Blimp sky that can follow the time of day.
 - **Shortcuts:** on the desktop or in the Start menu, with own name and icon, also straight into a game.
 - **Roblox settings:** frame rate limit, quality, volume, mouse, text size and more, without starting a game.
-- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off. The official Unishade can be used instead of the changed one.
+- **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off, and a frame rate limit for Roblox while the shaders are on, so every frame is shown. The official Unishade can be used instead of the changed one.
 - **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. In Auto mode it starts only while its makers say it works.
 
 No autostart, no tray icon, no analytics. It asks GitHub for a newer Blimpstrap and updates itself before Roblox starts. Under Settings you can choose to be asked first, or turn it off.

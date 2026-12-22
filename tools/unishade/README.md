@@ -3,8 +3,9 @@
 `src/Mimistrap/Assets/Shaders/Unishade.exe` is [Unishade](https://github.com/OMouta/Unishade) v0.6.4 (MIT) plus `reshade-menu.patch`.
 With `ReShadeMenu=1` under `[Menu]` in `RobloxShadeHost.ini`, the menu key opens ReShade's own menu, and closing it returns to the game.
 `Quiet=1` keeps Unishade out of the notification area. Depth is only estimated while an effect that uses it is on.
+The overlay covers only the part of the window the game draws in, and capture starts again when the window is maximized or restored: Windows keeps the picture at its old place otherwise.
 
-`BlimpFloor.fx` next to it is our own effect: floor reflections that stay clean with guessed depth.
+Two effects next to it are our own. `BlimpFloor.fx`: floor reflections and corner shadows that stay clean with guessed depth. `BlimpLook.fx`: glow, contrast, colour and sharpness in one light pass.
 
 Build it again (MSVC, Windows SDK, CMake and Ninja):
 ```

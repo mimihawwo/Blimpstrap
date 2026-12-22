@@ -154,6 +154,58 @@ public sealed class ExtrasTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("240", 60, "60", "240"), InlineData("-1", 60, "60", "-1"), InlineData("60", 90, "60", "60"), InlineData("240", 0, "240", "240")]
+    public void The_frame_rate_is_only_lowered_while_shaders_are_on(string own, int limit, string during, string after)
+    {
+        var old = RobloxSettings.Folder;
+        RobloxSettings.Folder = Path.Combine(_dir, "Roblox");
+        try
+        {
+            string Now() => RobloxSettings.Load().Get(RobloxSettings.FrameRate);
+            Directory.CreateDirectory(Shaders.Folder);
+            foreach (var f in new[] { "Unishade.exe", "dxgi.dll" }) File.WriteAllText(Path.Combine(Shaders.Folder, f), "");
+            RobloxSettings.Set(RobloxSettings.FrameRate, own);
+            var settings = new Settings { ShadersEnabled = true, ShadersFrameLimit = limit };
+            ShaderFrameLimit.Apply(settings);
+            Assert.Equal(during, Now());
+            ShaderFrameLimit.Apply(settings); // the first session was cut off
+            Assert.Equal(during, Now());
+            ShaderFrameLimit.Restore();
+            Assert.Equal(after, Now());
+
+            ShaderFrameLimit.Apply(settings);
+            RobloxSettings.Set(RobloxSettings.FrameRate, "165"); // changed in the game
+            ShaderFrameLimit.Restore();
+            Assert.Equal("165", Now());
+
+            settings.ShadersEnabled = false;
+            ShaderFrameLimit.Apply(settings);
+            Assert.Equal("165", Now());
+        }
+        finally { RobloxSettings.Folder = old; }
+    }
+
+    [Fact]
+    public void Presets_only_set_what_our_effects_have()
+    {
+        static string Text(string name) { using var r = new StreamReader(typeof(Shaders).Assembly.GetManifestResourceStream("Shaders/" + name)!); return r.ReadToEnd(); }
+        foreach (var name in Shaders.RoShadePresets)
+        {
+            var text = Text(name);
+            Assert.False(Shaders.IsOldPreset(name, System.Text.Encoding.UTF8.GetBytes(text)));
+            string file = "";
+            foreach (var line in text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (line.StartsWith("Techniques="))
+                    foreach (var technique in line["Techniques=".Length..].Split(',').Select(t => t.Split('@')).Where(t => t[1].StartsWith("Blimp")))
+                        Assert.Contains("technique " + technique[0] + " ", Text(technique[1]));
+                else if (line.StartsWith('[')) file = line.Trim('[', ']');
+                else if (file.StartsWith("Blimp")) Assert.Matches(@"(?m)^uniform \w+ " + line.Split('=')[0] + " ", Text(file));
+            }
+        }
+    }
+
     [Fact]
     public void RoShade_style_replaces_only_the_style_part()
     {

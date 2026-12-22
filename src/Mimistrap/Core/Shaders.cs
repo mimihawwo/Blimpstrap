@@ -44,8 +44,7 @@ public static class Shaders
         if (p.ExitCode is not (0 or 2) || !IsInstalled) throw new InvalidOperationException($"Setup failed. Details are in {log}");
         // the same program with one change: Home can open ReShade's own menu (tools/unishade)
         if (!official) Unpack("Unishade.exe", Exe);
-        // floor reflections for guessed depth, because the usual ones turn its bumps into smears
-        Unpack("BlimpFloor.fx", Path.Combine(Folder, "reshade-shaders", "Shaders", "BlimpFloor.fx"));
+        UnpackEffects();
         Write("Blimpstrap", "Version", official ? "Official" : "Mimi");
         Update();
         Configure();
@@ -101,13 +100,27 @@ public static class Shaders
 
     /// <summary>Goes up with every change to Assets/Shaders/Unishade.exe or the presets.</summary>
     private const string Build = "3";
-    /// <summary>Presets of older builds that were replaced, as long as the user didn't change them.</summary>
-    private static readonly Dictionary<string, string> OldPresets = new()
+    /// <summary>Presets of older builds that were replaced, as long as the user didn't change them. The hashes leave out line endings.</summary>
+    private static readonly Dictionary<string, string[]> OldPresets = new()
     {
-        ["RoShade Glossy.ini"] = "9d6ef2b9313f8e87c69ee9c2041b7c51288a1477906f384375a88f99a0ec780b",
-        ["RoShade Very Glossy.ini"] = "4fad16dd94b7caf28613bca192ff1250911f71eb0379f24e53b62fd2f71bff12",
-        ["RoShade Cinematic (depth).ini"] = "ae62f5c8b0a7562d8184c3491cd740f29f4d4364eeb9cc029ba5b0d008d27278",
+        ["RoShade Low.ini"] = ["1a1f0bac3df7cf3030a046aba6ebb5a569dab21f874fe4c5df72011499d0bc29"],
+        ["RoShade Medium.ini"] = ["9bdba8f7f85f743ccbb16ed04bb7ef66e82c29e0cccc28515a061a88cae1bad8"],
+        ["RoShade High.ini"] = ["1fdcc04c368ac582165a6a09daab6348d37476d85407a46071cea6481853a125"],
+        ["RoShade Glossy.ini"] = ["b591e9db101ccd8be83ea87af6034f8ca9b332990bc725bd0087860b35f5203a", "a57a889f831b1a118e1b661e5e431d4b77e0a89587a60c60fdce4140e14a08b9"],
+        ["RoShade Very Glossy.ini"] = ["f1c5a51fd4c0b76fd8a3bfb3c08c445f5deb12e7b3a89a147e71d000128741aa", "350f122bf6e1002527912845143c5e0552e8877c127a999facb93cb1d98a119c"],
+        ["RoShade Reflections (depth).ini"] = ["f68f8154acd647679787f2879f03e8241aca5004437f38df8fd2a7c52a9138a7"],
+        ["RoShade Cinematic (depth).ini"] = ["63051be692865e28726ebf004402ba95d013319b8f03be72fbf0ccbb7e79e596"],
     };
+
+    public static bool IsOldPreset(string name, byte[] data) => OldPresets.TryGetValue(name, out var hashes)
+        && hashes.Contains(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data.Where(b => b != '\r').ToArray())));
+
+    /// <summary>Our own effects: reflections and corner shadows for guessed depth, and one light effect for the whole look.</summary>
+    private static void UnpackEffects()
+    {
+        foreach (var name in typeof(Shaders).Assembly.GetManifestResourceNames().Where(n => n.StartsWith("Shaders/") && n.EndsWith(".fx")).Select(n => n["Shaders/".Length..]))
+            Unpack(name, Path.Combine(Folder, "reshade-shaders", "Shaders", name));
+    }
 
     /// <summary>Brings an installation made by an older Blimpstrap up to date. Only while Unishade is closed.</summary>
     private static void Update()
@@ -115,8 +128,9 @@ public static class Shaders
         if (Read("Blimpstrap", "Build") == Build) return;
         try
         {
-            foreach (var (name, hash) in OldPresets)
-                if (Path.Combine(PresetFolder, name) is var file && File.Exists(file) && Hash(File.ReadAllBytes(file)) == hash) Unpack(name, file);
+            UnpackEffects(); // before the presets, which need them
+            foreach (var name in OldPresets.Keys)
+                if (Path.Combine(PresetFolder, name) is var file && File.Exists(file) && IsOldPreset(name, File.ReadAllBytes(file))) Unpack(name, file);
             if (InstalledVersion == "Mimi") Unpack("Unishade.exe", Exe);
             if (InstalledVersion == "Mimi" && RoShadeMenu) RoShadeMenu = true; // puts the current look in
             Write("Menu", "Quiet", "1"); // no icon next to the clock and no window of its own. The official version ignores it
@@ -125,8 +139,6 @@ public static class Shaders
         }
         catch (Exception ex) { Logger.Write(ex, "The shaders could not be updated"); } // the older ones still work
     }
-
-    private static string Hash(byte[] data) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data));
 
     /// <summary>
     /// The game and the shaders share one graphics card, so what the shaders don't use makes the game smoother.
@@ -168,7 +180,7 @@ public static class Shaders
         Write("Menu", "CheckForUpdates", "0"); // the launcher updates it
         AddRoShadePresets();
         if (Read("Menu", "ReShadeMenu").Length == 0) RoShadeMenu = true;
-        if (Preset.Length == 0) Preset = Presets().FirstOrDefault(p => p == "RoShade High.ini") ?? Presets().FirstOrDefault() ?? "";
+        if (Preset.Length == 0) Preset = Presets().FirstOrDefault(p => p == (HasDepth ? "RoShade Glossy.ini" : "RoShade High.ini")) ?? Presets().FirstOrDefault() ?? "";
         if (Read("Blimpstrap", "Speed").Length == 0) Speed = "Balanced";
         PrepareReShade();
     }

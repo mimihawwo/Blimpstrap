@@ -87,6 +87,138 @@ index f1c256f..29fee3b 100644
 +bool ReShadeUsesDepth();
 +
  void ShutdownAddon();
+diff --git a/src/capture.cpp b/src/capture.cpp
+index c7fc044..d21ceaf 100644
+--- a/src/capture.cpp
++++ b/src/capture.cpp
+@@ -13,6 +13,7 @@
+ #include <windows.graphics.capture.interop.h>
+ #include <windows.graphics.directx.direct3d11.interop.h>
+ #include <d3dcompiler.h>
++#include <dwmapi.h>
+ #include <dxgi1_4.h>
+ 
+ #include <algorithm>
+@@ -210,6 +211,53 @@ struct Scaler
+ };
+ Scaler scaler;
+ 
++// The captured frame without the window's title bar and borders.
++winrt::com_ptr<ID3D11Texture2D> cropped;
++
++// Windows captures the whole window. Swaps the frame for the part the game draws in, and leaves it alone when that is all of it.
++void CropToGame(winrt::com_ptr<ID3D11Texture2D>& surface, D3D11_TEXTURE2D_DESC& size)
++{
++    RECT area{}, crop{};
++    if (!GameArea(g.target, area, crop))
++        return;
++    // While the window is being resized the frame can still have the old size.
++    const LONG left = std::clamp<LONG>(crop.left, 0, static_cast<LONG>(size.Width) - 1);
++    const LONG top = std::clamp<LONG>(crop.top, 0, static_cast<LONG>(size.Height) - 1);
++    const LONG right = std::clamp<LONG>(crop.right, left + 1, static_cast<LONG>(size.Width));
++    const LONG bottom = std::clamp<LONG>(crop.bottom, top + 1, static_cast<LONG>(size.Height));
++    const UINT width = static_cast<UINT>(right - left);
++    const UINT height = static_cast<UINT>(bottom - top);
++    if (width == size.Width && height == size.Height)
++    {
++        cropped = nullptr;
++        return;
++    }
++
++    D3D11_TEXTURE2D_DESC desc{};
++    if (cropped)
++        cropped->GetDesc(&desc);
++    if (!cropped || desc.Width != width || desc.Height != height || desc.Format != size.Format)
++    {
++        desc = size;
++        desc.Width = width;
++        desc.Height = height;
++        desc.MipLevels = 1;
++        desc.ArraySize = 1;
++        desc.SampleDesc = { 1, 0 };
++        desc.Usage = D3D11_USAGE_DEFAULT;
++        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
++        desc.CPUAccessFlags = 0;
++        desc.MiscFlags = 0;
++        cropped = nullptr;
++        winrt::check_hresult(g.device->CreateTexture2D(&desc, nullptr, cropped.put()));
++        Log(LogLevel::Info, L"Frame cropped to the game: %ux%u at %ld,%ld of %ux%u.", width, height, left, top, size.Width, size.Height);
++    }
++    const D3D11_BOX box{ static_cast<UINT>(left), static_cast<UINT>(top), 0, static_cast<UINT>(right), static_cast<UINT>(bottom), 1 };
++    g.context->CopySubresourceRegion(cropped.get(), 0, 0, 0, 0, surface.get(), 0, &box);
++    surface = cropped;
++    size = desc;
++}
++
+ // Draws the frame into a back buffer of another size, or an HDR frame as SDR. hdr comes from the frame's own format,
+ // since a frame captured before HDR was turned on or off can still arrive. Capture's textures are not promised to
+ // be readable by shaders. When the frame's is, it is drawn from directly through a view made for this draw only, so
+@@ -390,6 +438,7 @@ void ReleaseDevice()
+     ReleaseUpscaler();
+     g.swapchain = nullptr;
+     scaler = {};
++    cropped = nullptr;
+     ReleaseDepthDevice();
+     g.captureDevice = nullptr;
+     if (g.context)
+@@ -432,8 +481,34 @@ void RequestBorderlessCapture()
+     }
+ }
+ 
++// How far the visible window starts inside the whole window. It differs between a normal and a maximized window.
++static std::optional<POINT> FrameInset(HWND window)
++{
++    RECT whole{}, frame{};
++    if (IsIconic(window) || !GetWindowRect(window, &whole) ||
++        FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame))))
++        return std::nullopt;
++    return POINT{ frame.left - whole.left, frame.top - whole.top };
++}
++static std::optional<POINT> sessionInset;
++
++bool RestartMovedCapture()
++{
++    if (!g.target || !g.session || captureIdle)
++        return false;
++    const std::optional<POINT> now = FrameInset(g.target);
++    if (!now || (sessionInset && now->x == sessionInset->x && now->y == sessionInset->y))
++        return false;
++    Log(LogLevel::Info, L"The window's borders changed to %ld,%ld, so capture starts again.", now->x, now->y);
++    CloseCapture();
++    captureIdle = true; // Goes on with the same game, without the start message.
++    StartCapture(g.target);
++    return true;
++}
++
+ void StartCapture(HWND target)
+ {
++    sessionInset = FrameInset(target);
+     const bool resumed = captureIdle.exchange(false);
+     ResetDepthInput();
+     gpuSamples = {};
+@@ -592,6 +667,7 @@ bool PresentLatestFrame()
+     winrt::check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D), surface.put_void()));
+     D3D11_TEXTURE2D_DESC size{};
+     surface->GetDesc(&size);
++    CropToGame(surface, size);
+     // Effects run at the swapchain's size. FSR upscales a smaller swapchain to the overlay's window, or Windows stretches it.
+     UINT width = std::max(size.Width * EffectResolution() / 100, 1u);
+     UINT height = std::max(size.Height * EffectResolution() / 100, 1u);
+diff --git a/src/capture.h b/src/capture.h
+index b1c3867..8f14f02 100644
+--- a/src/capture.h
++++ b/src/capture.h
+@@ -20,6 +20,10 @@ void RequestBorderlessCapture();
+ // Starts Windows.Graphics.Capture on the target game window and records it as the target.
+ void StartCapture(HWND target);
+ 
++// Windows keeps the picture at its old place in the frame when a captured window is maximized or restored, 8 pixels too low
++// for a maximized one, until capture starts again. Starts it again after such a change. Call it from the frame loop.
++bool RestartMovedCapture();
++
+ // Ends capture, releases input, and clears the target.
+ void StopCapture();
+ 
 diff --git a/src/config.cpp b/src/config.cpp
 index 66325de..a03ded3 100644
 --- a/src/config.cpp
@@ -178,6 +310,18 @@ index 0e246b1..f00b35a 100644
          PlaceWindow(SW_SHOWMINNOACTIVE);
      else
          PlaceWindow(SW_HIDE);
+diff --git a/src/main.cpp b/src/main.cpp
+index b03e75d..3248d4e 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -331,6 +331,7 @@ int64_t RefreshInterval(ULONGLONG now)
+ void ShowFrames()
+ {
+     UpdateHdr();
++    RestartMovedCapture();
+ 
+     // Only the newest frame matters. The capture worker keeps it, and the one shown before goes back to the pool.
+     bool fresh = false;
 diff --git a/src/menu.cpp b/src/menu.cpp
 index ad0e17a..b969735 100644
 --- a/src/menu.cpp
@@ -215,3 +359,66 @@ index ad0e17a..b969735 100644
  }
  
  void RequestScreenshot(bool beforeAfter)
+diff --git a/src/overlay.cpp b/src/overlay.cpp
+index cea4784..da9b930 100644
+--- a/src/overlay.cpp
++++ b/src/overlay.cpp
+@@ -153,14 +153,34 @@ void ToggleOverlay()
+     Log(LogLevel::Info, g.captureEnabled ? L"Overlay on." : L"Overlay off. Frame capture stopped.");
+ }
+ 
++bool GameArea(HWND window, RECT& area, RECT& crop)
++{
++    RECT frame{};
++    if (FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame))))
++        return false;
++    RECT client{};
++    area = frame;
++    if (GetClientRect(window, &client))
++    {
++        MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&client), 2);
++        RECT inside{};
++        if (IntersectRect(&inside, &client, &frame))
++            area = inside;
++    }
++    crop = area;
++    OffsetRect(&crop, -frame.left, -frame.top);
++    return area.right > area.left && area.bottom > area.top;
++}
++
+ void UpdateOverlay()
+ {
+-    RECT bounds{};
++    // The title bar stays Windows' own: no effects on it, and its buttons are never under the menu.
++    RECT bounds{}, crop{};
+     const bool inFront = g.editMode || GetForegroundWindow() == g.target;
+     // A game that is visible behind other windows keeps its effects when the user asked for that.
+     const bool behind = !inFront && g.target && KeepEffectsVisible() && !IsCloaked(g.target);
+     bool visible = g.captureEnabled && g.target && IsWindowVisible(g.target) && !IsIconic(g.target) && (inFront || behind) &&
+-                   SUCCEEDED(DwmGetWindowAttribute(g.target, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds)));
++                   GameArea(g.target, bounds, crop);
+ 
+     if (!visible)
+     {
+diff --git a/src/overlay.h b/src/overlay.h
+index ab90a1f..360237b 100644
+--- a/src/overlay.h
++++ b/src/overlay.h
+@@ -1,5 +1,7 @@
+ #pragma once
+ 
++#include <windows.h>
++
+ // Creates the overlay window that hosts the swapchain over the game.
+ void CreateOverlayWindow();
+ 
+@@ -13,5 +15,9 @@ void ReturnToGame();
+ // KeepEffectsVisible, also while another window is in front, then directly above the game instead of above every window.
+ void UpdateOverlay();
+ 
++// The part of the game's window that the game draws in, without its title bar and borders. area is on the screen, crop
++// inside the captured frame. False when the window has no size.
++bool GameArea(HWND window, RECT& area, RECT& crop);
++
+ // Turns capture and the overlay off or on, like the overlay shortcut.
+ void ToggleOverlay();

@@ -44,9 +44,12 @@ public class ShadersPage : SettingsPage
 
         Section("Preset");
         _preset.SelectionChanged += (_, _) => { if (!_filling && _preset.SelectedItem is string p) Ui.Try(() => Shaders.Preset = p); };
-        Row("Preset for Roblox", "High is the best one that stays light. Glossy, Very Glossy and the ones with depth add reflections and shadows, and are the heaviest.", _preset, "ini effect look");
+        Row("Preset for Roblox", "Glossy and Very Glossy add reflections on the floor and shadows in corners. High has the same colours and glow without them, and is the fastest.", _preset, "ini effect look");
         _speed = Choice("Picture or speed", "", [("Best", "Best picture"), ("Balanced", "Balanced"), ("Fast", "Fastest")], () => Shaders.Speed, v => { if (!_filling) Ui.Try(() => Shaders.Speed = v); }, "stutter lag fps performance smooth slow")
-            .Help("Roblox and the shaders share your graphics card. If the picture stutters although Roblox shows a high frame rate, pick Fastest, or set a frame rate limit of 60 or 120 under Roblox settings. Counts from the next time the shaders start.");
+            .Help("Fastest makes the effects a little less sharp and shows every second picture on a fast screen. Counts from the next time the shaders start.");
+        Choice("Frame rate limit with shaders", "", [("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"), ("0", "No limit")],
+            () => Settings.ShadersFrameLimit.ToString(), v => Settings.ShadersFrameLimit = int.Parse(v), "fps cap framerate stutter smooth lag")
+            .Help("Roblox and the shaders share your graphics card. Without a limit Roblox takes all of it, and the picture stutters although Roblox shows a high number. Go higher if your PC keeps up. Your own limit comes back when Roblox closes. Counts from the next start of Roblox.");
         Row("Your own presets", "Any normal ReShade preset file (.ini). Depth is estimated from the picture, so depth effects work but are less exact and cost the most.",
             Ui.Across(Ui.Button("Add preset", AddPreset), Ui.Button("Open folder", () => Ui.Try(() => { Directory.CreateDirectory(Shaders.PresetFolder); Ui.Open(Shaders.PresetFolder); }))), "import ini depth");
 

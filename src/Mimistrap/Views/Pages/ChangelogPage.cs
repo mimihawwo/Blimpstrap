@@ -15,6 +15,11 @@ public class ChangelogPage : SettingsPage
     [
         ("0.10.4",
         [
+            "Shaders only cover the game. The title bar, its buttons and what is right below it stay as they are.",
+            "The picture was 8 pixels too low, and cut off at the bottom, after Roblox was maximized while the shaders were on. Fixed.",
+            "Glossy and Very Glossy look much better: the whole floor reflects, with its own texture in the shine, and corners get soft shadows. Glossy is the one a new installation starts with.",
+            "No more stutter with shaders: Roblox gets a frame rate limit while they are on, 60 at first, and your own limit comes back afterwards. You can change it on the ReShade page.",
+            "The RoShade presets are up to twice as fast, because one light effect does what five heavy ones did. Presets you changed yourself stay as they are.",
             "The shader menu looks exactly like the old RoShade menu: its real blue, dark panels, round corners and font.",
             "The Cinematic preset's blur uses its own settings. Before, ReShade ignored them and blurred too much.",
         ]),

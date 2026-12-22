@@ -87,6 +87,7 @@ public class LaunchController
         Companions.Start(_settings);
         await new SessionWatcher(_settings, result).RunAsync();
         if (_settings.ShadersEnabled && RunningClients() == 0) Shaders.Stop();
+        if (RunningClients() == 0) ShaderFrameLimit.Restore();
         if (SessionWatcher.IsNeeded(_settings) && RunningClients() == 0) Companions.Close(_settings);
         await maintenance;
     }

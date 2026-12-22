@@ -97,6 +97,8 @@ public class Settings
     public string ShadersVersion { get; set; } = "Mimi";
     /// <summary>Start the ReShade overlay together with Roblox.</summary>
     public bool ShadersEnabled { get; set; } = false;
+    /// <summary>Highest frame rate of Roblox while the shaders are on. 0 = as chosen in Roblox. See <see cref="ShaderFrameLimit"/>.</summary>
+    public int ShadersFrameLimit { get; set; } = 60;
 
     // --- Mods ---
     /// <summary>Use the loose files in the Modifications folder.</summary>
@@ -165,6 +167,7 @@ public class Settings
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         if (s.ShadersVersion is not ("Mimi" or "Official")) s.ShadersVersion = d.ShadersVersion;
+        if (s.ShadersFrameLimit != 0 && s.ShadersFrameLimit is < 30 or > 1000) s.ShadersFrameLimit = d.ShadersFrameLimit;
         if (!Builds.IsId(s.RobloxVersion)) s.RobloxVersion = null;
         if (s.Updates is not ("Auto" or "Ask" or "Off")) s.Updates = d.Updates;
         if (!root.TryGetProperty("Updates", out _) && root.TryGetProperty("CheckForUpdates", out var look) && look.ValueKind == JsonValueKind.False) s.Updates = "Off"; // 0.10.2
@@ -259,6 +262,9 @@ public class State
     public bool WindowFull { get; set; }
     /// <summary>A release that could not be installed before a launch, so it isn't downloaded again each time. The settings still offer it.</summary>
     public string? FailedUpdate { get; set; }
+    /// <summary>Roblox's own frame rate limit while a lower one is set for the shaders, and that lower one.</summary>
+    public string? FrameRateBefore { get; set; }
+    public string? FrameRateForShaders { get; set; }
     /// <summary>Who opened Roblox links before Blimpstrap did.</summary>
     public Dictionary<string, string> PreviousLinks { get; set; } = new();
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>

@@ -185,7 +185,7 @@ float World(float2 uv)
 		max(tex2Dlod(Still, float4(uv + s * float2(1, -1), 0, 0)).x, tex2Dlod(Still, float4(uv + s * float2(-1, -1), 0, 0)).x)));
 	// before the camera has moved nobody knows: leave out the top middle, where games put their messages
 	float guess = max(smoothstep(0.17, 0.24, abs(uv.x - 0.5)), smoothstep(0.30, 0.36, uv.y));
-	return lerp(guess, smoothstep(0.7, 0.4, still), smoothstep(0.3, 0.7, tex2Dlod(Still, float4(uv, 0, 0)).y));
+	return lerp(guess, smoothstep(0.7, 0.4, still), smoothstep(0.85, 0.97, tex2Dlod(Still, float4(uv, 0, 0)).y));
 }
 
 // The picture, small and soft, for reflections of things that are not in the picture

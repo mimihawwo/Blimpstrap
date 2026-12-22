@@ -58,6 +58,11 @@ public static class Screenshots
         await Settle(300);
         Save((FrameworkElement)update.Content, Path.Combine(folder, "update.png"), theme);
         update.Hide();
+        var start = new StartWindow(sample, () => new Window()) { ShowActivated = false };
+        Away(start).Show();
+        await Settle(400);
+        Save((FrameworkElement)start.Content, Path.Combine(folder, "start.png"), "Dark");
+        start.Hide();
         foreach (var (w, h) in new[] { (1080.0, 770.0), (1920.0, 1032.0) }) // the normal window, and a full screen
         {
             var ground = new System.Windows.Controls.Grid { Width = w, Height = h };

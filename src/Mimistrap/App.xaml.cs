@@ -61,6 +61,14 @@ public partial class App : Application
                 else if (!setup.Finished) Shutdown(); // closed halfway: nothing was changed, and it asks again next time
                 return;
             }
+            if (arg is null) // from a shortcut without anything else, like the one in the Start menu
+            {
+                var start = Ui.InFront(new StartWindow(settings, () => new MainWindow(settings, fromStart: true)));
+                start.ShowDialog();
+                if (start.Play) _ = LaunchAsync(settings, null);
+                else if (!start.WentOn) Shutdown();
+                return;
+            }
             // naming a page skips the opening scene
             Ui.InFront(new MainWindow(settings, arg == "--page" ? e.Args.ElementAtOrDefault(1) : null, updated: arg == "--updated")).Show();
         }

@@ -17,8 +17,9 @@ public partial class MainWindow : Window
     private string _savedJson;
 
     /// <param name="fromSetup">The setup hands over: its sky covers this window for a moment.</param>
+    /// <param name="fromStart">The start window hands over in the same way.</param>
     /// <param name="updated">Just updated: starts on the changelog.</param>
-    public MainWindow(Settings settings, string? page = null, bool fromSetup = false, bool updated = false)
+    public MainWindow(Settings settings, string? page = null, bool fromSetup = false, bool fromStart = false, bool updated = false)
     {
         _settings = settings;
         _savedJson = settings.ToJson();
@@ -50,7 +51,7 @@ public partial class MainWindow : Window
         if (!Screenshots.Active && !fromSetup) RememberPlace();
 
         Logo.MouseEnter += (_, _) => Look.Pop(Logo);
-        if (fromSetup && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette, arrive: false);
+        if ((fromSetup || fromStart && settings.OpeningScene) && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette, arrive: false);
         else if (settings.OpeningScene && page is null && Look.Moves) OpeningScene.Play(Root, this, settings.SkyPalette);
         if (!Screenshots.Active)
         {

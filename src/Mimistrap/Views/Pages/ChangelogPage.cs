@@ -15,6 +15,7 @@ public class ChangelogPage : SettingsPage
     [
         ("0.10.4",
         [
+            "Opening Blimpstrap first asks what you want: launch Roblox, or open the settings. The blimp flies behind it.",
             "Shaders only cover the game. The title bar, its buttons and the Windows taskbar stay as they are.",
             "The picture was 8 pixels too low, and cut off at the bottom, after Roblox was maximized while the shaders were on. Fixed.",
             "Glossy and Very Glossy look much better: lamps and people reflect on the floor, the floor keeps its own pattern, and corners get soft shadows. Glossy is the one a new installation starts with.",

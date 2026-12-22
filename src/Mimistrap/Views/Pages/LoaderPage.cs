@@ -23,7 +23,7 @@ public class LoaderPage : SettingsPage
         _colours.Chosen += v => { Settings.AppColours = v!; Ui.ApplyTheme(Settings.Theme, v); ShowColours(); };
         Row("Colours", "", _colours, "theme background accent " + string.Join(' ', AppColours.All.Select(c => c.Name)));
         PictureRow();
-        Toggle("Opening scene", "The blimp flies in when this window opens.", () => Settings.OpeningScene, v => { Settings.OpeningScene = v; Arrange(); }, "splash loading screen animation intro")
+        Toggle("Opening scene", "The blimp flies in when Blimpstrap opens.", () => Settings.OpeningScene, v => { Settings.OpeningScene = v; Arrange(); }, "splash loading screen animation intro")
             .Help("A click or any key skips it.");
         _byScene = Add(new StackPanel());
 

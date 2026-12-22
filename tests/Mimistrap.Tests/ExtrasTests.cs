@@ -155,6 +155,10 @@ public sealed class ExtrasTests : IDisposable
     }
 
     [Theory]
+    [InlineData(60, 60), InlineData(75, 75), InlineData(120, 60), InlineData(144, 72), InlineData(165, 82), InlineData(239, 80), InlineData(240, 80), InlineData(360, 90), InlineData(1, 60)]
+    public void The_frame_limit_fits_the_screen(int screen, int limit) => Assert.Equal(limit, ShaderFrameLimit.ForScreen(screen));
+
+    [Theory]
     [InlineData("240", 60, "60", "240"), InlineData("-1", 60, "60", "-1"), InlineData("60", 90, "60", "60"), InlineData("240", 0, "240", "240")]
     public void The_frame_rate_is_only_lowered_while_shaders_are_on(string own, int limit, string during, string after)
     {

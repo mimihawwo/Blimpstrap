@@ -6,11 +6,23 @@ namespace Mimistrap.Core;
 /// </summary>
 public static class ShaderFrameLimit
 {
+    /// <summary>
+    /// The highest rate that shows every frame equally long: 72 on a 144 Hz screen, 80 on 240 Hz. 90 frames on 144 Hz stay for one
+    /// refresh and then for two, which looks like stutter.
+    /// </summary>
+    public static int ForScreen(int rate)
+    {
+        if (rate < 50) return 60; // Windows doesn't know, or a very slow screen
+        int parts = rate <= 100 ? 1 : (int)Math.Ceiling(rate / 90.0);
+        return (int)Math.Round(rate / (double)parts);
+    }
+
     /// <summary>Right before Roblox starts, while none is open.</summary>
     public static void Apply(Settings settings)
     {
         Restore(); // a session that was cut off, or the shaders were turned off since
         int limit = settings.ShadersEnabled && Shaders.IsInstalled ? settings.ShadersFrameLimit : 0;
+        if (limit == -1) limit = ForScreen(Shaders.ScreenRate());
         if (limit <= 0) return;
         try
         {

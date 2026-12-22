@@ -265,19 +265,697 @@ index 91c60fe..4a6af50 100644
  void SetUpdateChecksEnabled(bool enabled);
  
 diff --git a/src/depth/depth.cpp b/src/depth/depth.cpp
-index 77af24d..1265bee 100644
+index 77af24d..6ccdcc8 100644
 --- a/src/depth/depth.cpp
 +++ b/src/depth/depth.cpp
-@@ -815,6 +815,9 @@ void UpdateDepth(ID3D11Texture2D* frame, int64_t frameTimestamp)
+@@ -33,7 +33,10 @@ constexpr wchar_t kModelFile[] = L"depth-anything-v2-small.onnx";
+ // so D3D12 copies them to and from packed buffers. Rows this wide keep the largest input under 16384 of them.
+ constexpr UINT kRowBytes = 16 * D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
+ 
+-// Preprocess turns the frame into the model's input. Peak, Smooth and Upsample turn its output into ReShade's DEPTH.
++// The model is slower than the game, so its output always belongs to a picture from a while ago. Shrink makes a small
++// copy of every frame, Motion and Spread find where each part of it was in the picture the depth belongs to, and Upsample
++// moves the depth along with the picture. Settle joins a new output with the one before it, so depth does not flicker.
++// Preprocess turns the small copy into the model's input, and Peak and Smooth find the scale of its output.
+ constexpr char kShaders[] = R"(
+ cbuffer Sizes : register(b0)
+ {
+@@ -41,16 +44,28 @@ cbuffer Sizes : register(b0)
+     uint2 ModelSize;  // of the model's input and output
+     uint InputWidth;  // values in a row of the input texture
+     uint OutputWidth; // and of the output texture
++    uint2 DepthSize;  // of ReShade's DEPTH
++};
++cbuffer Step : register(b1)
++{
++    uint Level;  // of the small copies that Motion compares
++    float Keep;  // how much Settle keeps of the depth before
+ };
+ Texture2D<float4> Source : register(t0);
+ Texture2D<float> Result : register(t1);
+ StructuredBuffer<float4> Smoothed : register(t2);
+-Texture2D<float4> Guide : register(t3);
++Texture2D<float4> Guide : register(t3);  // small copy the depth in Held belongs to
++Texture2D<float4> Small : register(t4);  // small copy that is compared with it
++Texture2D<float4> Coarse : register(t5); // motion found so far: xy in its own pixels, z how sure
++Texture2D<float> Held : register(t6);    // output of the model, joined with those before
++SamplerState Linear : register(s0);
+ RWTexture2D<float> Input : register(u0);
+ RWByteAddressBuffer Keys : register(u1);
+ RWStructuredBuffer<float4> State : register(u2);
+ RWTexture2D<float> Depth : register(u3);
+-RWTexture2D<float4> GuideTarget : register(u4);
++RWTexture2D<float4> SmallTarget : register(u4);
++RWTexture2D<float4> MotionTarget : register(u5);
++RWTexture2D<float> HeldTarget : register(u6);
+ 
+ static const float3 Mean = float3(0.485, 0.456, 0.406);
+ static const float3 Std = float3(0.229, 0.224, 0.225);
+@@ -75,10 +90,9 @@ float Load(uint index)
+     return Result.Load(int3(index % OutputWidth, index / OutputWidth, 0));
+ }
+ 
+-// Box-filters the frame down to the model size and writes planar, ImageNet-normalized RGB, and the colors themselves
+-// for Upsample.
++// Box-filters the frame down to the model size.
+ [numthreads(16, 16, 1)]
+-void Preprocess(uint3 id : SV_DispatchThreadID)
++void Shrink(uint3 id : SV_DispatchThreadID)
+ {
+     if (any(id.xy >= ModelSize))
+         return;
+@@ -88,9 +102,16 @@ void Preprocess(uint3 id : SV_DispatchThreadID)
+     for (uint y = begin.y; y < end.y; ++y)
+         for (uint x = begin.x; x < end.x; ++x)
+             sum += Source.Load(int3(x, y, 0)).rgb;
+-    float3 average = sum / ((end.x - begin.x) * (end.y - begin.y));
+-    GuideTarget[id.xy] = float4(average, 1);
+-    float3 color = (average - Mean) / Std;
++    SmallTarget[id.xy] = float4(sum / ((end.x - begin.x) * (end.y - begin.y)), 1);
++}
++
++// Writes planar, ImageNet-normalized RGB.
++[numthreads(16, 16, 1)]
++void Preprocess(uint3 id : SV_DispatchThreadID)
++{
++    if (any(id.xy >= ModelSize))
++        return;
++    float3 color = (Small.Load(int3(id.xy, 0)).rgb - Mean) / Std;
+     uint plane = ModelSize.x * ModelSize.y;
+     uint index = id.y * ModelSize.x + id.x;
+     Store(index, color.r);
+@@ -98,6 +119,168 @@ void Preprocess(uint3 id : SV_DispatchThreadID)
+     Store(index + 2 * plane, color.b);
+ }
+ 
++// How different the surroundings of a pixel are from those move pixels away in the older picture.
++float Difference(float2 at, float2 move, float2 size, int reach)
++{
++    float sum = 0;
++    for (int y = -reach; y <= reach; ++y)
++        for (int x = -reach; x <= reach; ++x)
++        {
++            float2 here = clamp(at + float2(x, y), 0.5, size - 0.5);
++            float2 there = here + move;
++            // What was not in the older picture has no match, and says nothing either way.
++            if (any(there < 0) || any(there > size))
++                sum += 0.05;
++            else
++                sum += dot(abs(Small.SampleLevel(Linear, here / size, Level).rgb - Guide.SampleLevel(Linear, there / size, Level).rgb), 0.333);
++        }
++    return sum / ((2 * reach + 1) * (2 * reach + 1));
++}
++
++// How much there is to recognize around a pixel.
++float Contrast(float2 at, float2 size)
++{
++    float3 middle = Small.SampleLevel(Linear, at / size, Level).rgb;
++    float sum = 0;
++    for (int y = -2; y <= 2; ++y)
++        for (int x = -2; x <= 2; ++x)
++            sum += dot(abs(Small.SampleLevel(Linear, (at + float2(x, y)) / size, Level).rgb - middle), 0.333);
++    return sum / 25;
++}
++
++// Moves the best match less than a pixel, to where the differences around it have their lowest point.
++float2 Between(float2 at, float2 move, float2 size, int reach, float best)
++{
++    float left = Difference(at, move - float2(1, 0), size, reach), right = Difference(at, move + float2(1, 0), size, reach);
++    float up = Difference(at, move - float2(0, 1), size, reach), down = Difference(at, move + float2(0, 1), size, reach);
++    float2 bend = max(float2(left + right, up + down) - 2 * best, 0) + 0.002;
++    return move + clamp(0.5 * float2(left - right, up - down) / bend, -0.5, 0.5);
++}
++
++// Looks everywhere a fast turn could have moved a part of the picture. For the smallest copies only.
++[numthreads(8, 8, 1)]
++void Motion(uint3 id : SV_DispatchThreadID)
++{
++    uint2 size;
++    MotionTarget.GetDimensions(size.x, size.y);
++    if (any(id.xy >= size))
++        return;
++    float2 at = id.xy + 0.5;
++    float best = Difference(at, 0, size, 2);
++    float2 move = 0;
++    for (int y = -5; y <= 5; ++y)
++        for (int x = -11; x <= 11; ++x)
++        {
++            float difference = Difference(at, float2(x, y), size, 2) + 0.0002 * length(float2(x, y));
++            if (difference < best)
++            {
++                best = difference;
++                move = float2(x, y);
++            }
++        }
++    best = Difference(at, move, size, 2);
++    float contrast = Contrast(at, size);
++    float sure = saturate(contrast * 25) * exp(-3 * best / (contrast + 0.004));
++    MotionTarget[id.xy] = float4(Between(at, move, size, 2, best), sure + 1e-4, 0);
++}
++
++// Parts with nothing to recognize move like the parts around them.
++[numthreads(8, 8, 1)]
++void Spread(uint3 id : SV_DispatchThreadID)
++{
++    int2 size;
++    MotionTarget.GetDimensions(size.x, size.y);
++    if (any(int2(id.xy) >= size))
++        return;
++    float3 own = Coarse.Load(int3(id.xy, 0)).xyz;
++    // The motion most of the surroundings agree on, then the average of those near it.
++    float2 agreed = 0;
++    float most = -1;
++    for (int c = 0; c < 9; ++c)
++    {
++        float2 candidate = Coarse.Load(int3(clamp(int2(id.xy) + int2(c % 3 - 1, c / 3 - 1) * 2, 0, size - 1), 0)).xy;
++        float votes = 0;
++        for (int y = -4; y <= 4; ++y)
++            for (int x = -4; x <= 4; ++x)
++            {
++                float3 other = Coarse.Load(int3(clamp(int2(id.xy) + int2(x, y), 0, size - 1), 0)).xyz;
++                votes += other.z * exp(-dot(other.xy - candidate, other.xy - candidate)) * exp(-0.08 * (x * x + y * y));
++            }
++        if (votes > most)
++        {
++            most = votes;
++            agreed = candidate;
++        }
++    }
++    float3 sum = 0;
++    for (int y = -4; y <= 4; ++y)
++        for (int x = -4; x <= 4; ++x)
++        {
++            float3 other = Coarse.Load(int3(clamp(int2(id.xy) + int2(x, y), 0, size - 1), 0)).xyz;
++            float weight = other.z * exp(-dot(other.xy - agreed, other.xy - agreed)) * exp(-0.08 * (x * x + y * y));
++            sum += float3(other.xy, 1) * weight;
++        }
++    MotionTarget[id.xy] = float4(sum.xy / max(sum.z, 1e-6), own.z, 0);
++}
++
++// Improves the motion found in copies of half the size: tries what the parts around it do, then a pixel in each direction.
++[numthreads(8, 8, 1)]
++void Refine(uint3 id : SV_DispatchThreadID)
++{
++    uint2 size, coarse;
++    MotionTarget.GetDimensions(size.x, size.y);
++    Coarse.GetDimensions(coarse.x, coarse.y);
++    if (any(id.xy >= size))
++        return;
++    float2 at = id.xy + 0.5;
++    float2 scale = float2(size) / coarse;
++    static const float2 around[8] = { float2(-1, 0), float2(1, 0), float2(0, -1), float2(0, 1), float2(-1, -1), float2(1, -1), float2(-1, 1), float2(1, 1) };
++    float2 start = Coarse.SampleLevel(Linear, at / size, 0).xy * scale;
++    float2 move = start;
++    float best = Difference(at, move, size, 1);
++    int i;
++    for (i = 0; i < 4; ++i)
++    {
++        float2 candidate = Coarse.SampleLevel(Linear, at / size + around[i] * 1.5 / coarse, 0).xy * scale;
++        float difference = Difference(at, candidate, size, 1) + 0.001 + 0.0005 * length(candidate - start);
++        if (difference < best)
++        {
++            best = difference;
++            move = candidate;
++        }
++    }
++    float2 middle = move;
++    for (i = 0; i < 8; ++i)
++    {
++        float difference = Difference(at, middle + around[i], size, 1) + 0.0015;
++        if (difference < best)
++        {
++            best = difference;
++            move = middle + around[i];
++        }
++    }
++    best = Difference(at, move, size, 1);
++    MotionTarget[id.xy] = float4(Between(at, move, size, 1, best), 1, 0);
++}
++
++// Joins a new output with the depth before it, moved to where things are now, where both show the same thing.
++[numthreads(16, 16, 1)]
++void Settle(uint3 id : SV_DispatchThreadID)
++{
++    if (any(id.xy >= ModelSize))
++        return;
++    float now = Load(id.y * ModelSize.x + id.x);
++    uint2 coarse;
++    Coarse.GetDimensions(coarse.x, coarse.y);
++    float2 at = (id.xy + 0.5) / ModelSize;
++    float2 there = at + Coarse.SampleLevel(Linear, at, 0).xy / coarse;
++    float before = Held.SampleLevel(Linear, there, 0);
++    float3 color = Small.Load(int3(id.xy, 0)).rgb - Guide.SampleLevel(Linear, there, 0).rgb;
++    float ratio = abs(log(max(now, 1e-4) / max(before, 1e-4)));
++    float keep = Keep * exp(-dot(color, color) / (2 * ColorSigma * ColorSigma)) * smoothstep(0.35, 0.1, ratio);
++    HeldTarget[id.xy] = any(there < 0) || any(there > 1) ? now : lerp(now, before, keep);
++}
++
+ // Floats as unsigned numbers in the same order, for atomics.
+ uint Ordered(float value)
+ {
+@@ -142,16 +325,19 @@ void Smooth()
+     State[0] = float4(state.x + (peak - state.x) * PeakSmoothing, 0, 1, 0);
+ }
+ 
+-// Upsamples the output to the frame's size with a joint bilateral filter: each nearby output value counts by how close
+-// the color it was estimated from is to this pixel's, so depth edges follow the frame's edges instead of blurring
+-// across them. Values that match no color still count a little, by distance alone.
++// Upsamples the depth with a joint bilateral filter: each nearby value counts by how close the color it was estimated from
++// is to this pixel's, so depth edges follow the frame's edges instead of blurring across them. Values that match no color
++// still count a little, by distance alone. They are taken from where this part of the picture was when the depth was made.
+ [numthreads(16, 16, 1)]
+ void Upsample(uint3 id : SV_DispatchThreadID)
+ {
+-    if (any(id.xy >= SourceSize))
++    if (any(id.xy >= DepthSize))
+         return;
+-    float3 color = Source.Load(int3(id.xy, 0)).rgb;
+-    float2 position = (id.xy + 0.5) * ModelSize / SourceSize - 0.5;
++    uint2 coarse;
++    Coarse.GetDimensions(coarse.x, coarse.y);
++    float2 at = (id.xy + 0.5) / DepthSize;
++    float3 color = Source.SampleLevel(Linear, at, 0).rgb;
++    float2 position = (at + Coarse.SampleLevel(Linear, at, 0).xy / coarse) * ModelSize - 0.5;
+     int2 corner = int2(floor(position)) - 1;
+     float sum = 0;
+     float weights = 0;
+@@ -164,7 +350,7 @@ void Upsample(uint3 id : SV_DispatchThreadID)
+             float3 difference = Guide.Load(int3(texel, 0)).rgb - color;
+             float weight = exp(-dot(offset, offset) / (2 * SpatialSigma * SpatialSigma)) *
+                            (exp(-dot(difference, difference) / (2 * ColorSigma * ColorSigma)) + 1e-3);
+-            sum += weight * Load(texel.y * ModelSize.x + texel.x);
++            sum += weight * Held.Load(int3(texel, 0));
+             weights += weight;
+         }
+ 
+@@ -176,7 +362,28 @@ void Upsample(uint3 id : SV_DispatchThreadID)
+ }
+ )";
+ 
+-constexpr const char* kEntryPoints[] = { "Preprocess", "Peak", "Smooth", "Upsample" };
++constexpr const char* kEntryPoints[] = { "Shrink", "Preprocess", "Peak", "Smooth", "Motion", "Spread", "Refine", "Settle", "Upsample" };
++enum Shader : size_t { Shrink, Preprocess, Peak, Smooth, Motion, Spread, Refine, Settle, Upsample };
++// The smallest copy motion is searched in is 1 / 8 of the model's size, and it is refined up to 1 / 2.
++constexpr UINT kLevels = 4;
++constexpr UINT kFinest = 1;
++// How much of the depth before stays when a new output arrives.
++constexpr float kKeep = 0.55f;
++
++// A small copy of a frame with its halved versions.
++struct SmallCopy
++{
++    winrt::com_ptr<ID3D11Texture2D> texture;
++    winrt::com_ptr<ID3D11UnorderedAccessView> target;
++    winrt::com_ptr<ID3D11ShaderResourceView> view;
++};
++
++struct Values
++{
++    winrt::com_ptr<ID3D11Texture2D> texture;
++    winrt::com_ptr<ID3D11UnorderedAccessView> target;
++    winrt::com_ptr<ID3D11ShaderResourceView> view;
++};
+ 
+ struct Depth
+ {
+@@ -196,6 +403,8 @@ struct Depth
+     std::array<winrt::com_ptr<ID3DBlob>, std::size(kEntryPoints)> code;
+     std::array<winrt::com_ptr<ID3D11ComputeShader>, std::size(kEntryPoints)> shaders;
+     winrt::com_ptr<ID3D11Buffer> sizes;
++    winrt::com_ptr<ID3D11Buffer> step;
++    winrt::com_ptr<ID3D11SamplerState> sampler;
+     winrt::com_ptr<ID3D11Texture2D> frameCopy;
+     winrt::com_ptr<ID3D11ShaderResourceView> frameView;
+ 
+@@ -203,9 +412,13 @@ struct Depth
+     // fence.
+     winrt::com_ptr<ID3D11Texture2D> input;
+     winrt::com_ptr<ID3D11UnorderedAccessView> inputTarget;
+-    winrt::com_ptr<ID3D11Texture2D> guide;
+-    winrt::com_ptr<ID3D11UnorderedAccessView> guideTarget;
+-    winrt::com_ptr<ID3D11ShaderResourceView> guideView;
++    // Small copies of the frame shown now, the one the model works on, and the one the depth in use belongs to.
++    SmallCopy now, asked, guide;
++    // The depth in use, and where the next one is made.
++    Values held, next;
++    std::array<std::array<Values, 2>, kLevels> motion;
++    bool hasDepth = false;
++    std::optional<int64_t> lastShown;
+     winrt::com_ptr<ID3D11Texture2D> output;
+     winrt::com_ptr<ID3D11ShaderResourceView> outputView;
+     winrt::com_ptr<ID3D11Buffer> keys;
+@@ -521,6 +734,13 @@ void CreateShaders()
+     desc.Usage = D3D11_USAGE_DEFAULT;
+     desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+     winrt::check_hresult(g.device->CreateBuffer(&desc, nullptr, d.sizes.put()));
++    desc.ByteWidth = 16;
++    winrt::check_hresult(g.device->CreateBuffer(&desc, nullptr, d.step.put()));
++    D3D11_SAMPLER_DESC sampler{};
++    sampler.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
++    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
++    sampler.MaxLOD = D3D11_FLOAT32_MAX;
++    winrt::check_hresult(g.device->CreateSamplerState(&sampler, d.sampler.put()));
+ }
+ 
+ void CompileShaders()
+@@ -535,12 +755,14 @@ void CompileShaders()
+     CreateShaders();
+ }
+ 
+-// Runs a shader with views in their registers, t0 to t3 and u0 to u4, and unbinds them after.
+-void Dispatch(size_t shader, std::array<ID3D11ShaderResourceView*, 4> views, std::array<ID3D11UnorderedAccessView*, 5> targets, UINT x, UINT y)
++// Runs a shader with views in their registers, t0 to t6 and u0 to u6, and unbinds them after.
++void Dispatch(size_t shader, std::array<ID3D11ShaderResourceView*, 7> views, std::array<ID3D11UnorderedAccessView*, 7> targets, UINT x, UINT y)
+ {
+-    ID3D11Buffer* constants[] = { d.sizes.get() };
++    ID3D11Buffer* constants[] = { d.sizes.get(), d.step.get() };
++    ID3D11SamplerState* samplers[] = { d.sampler.get() };
+     g.context->CSSetShader(d.shaders[shader].get(), nullptr, 0);
+-    g.context->CSSetConstantBuffers(0, 1, constants);
++    g.context->CSSetConstantBuffers(0, 2, constants);
++    g.context->CSSetSamplers(0, 1, samplers);
+     g.context->CSSetShaderResources(0, static_cast<UINT>(views.size()), views.data());
+     g.context->CSSetUnorderedAccessViews(0, static_cast<UINT>(targets.size()), targets.data(), nullptr);
+     g.context->Dispatch(x, y, 1);
+@@ -566,9 +788,11 @@ void ReleaseShared()
+     d.keys = nullptr;
+     d.outputView = nullptr;
+     d.output = nullptr;
+-    d.guideView = nullptr;
+-    d.guideTarget = nullptr;
+-    d.guide = nullptr;
++    d.now = d.asked = d.guide = {};
++    d.held = d.next = {};
++    d.motion = {};
++    d.hasDepth = false;
++    d.lastShown.reset();
+     d.inputTarget = nullptr;
+     d.input = nullptr;
+     for (HANDLE* handle : { &d.inputHandle, &d.outputHandle })
+@@ -587,6 +811,8 @@ void ReleaseResources()
+     d.frameView = nullptr;
+     d.frameCopy = nullptr;
+     d.sizes = nullptr;
++    d.step = nullptr;
++    d.sampler = nullptr;
+     for (auto& shader : d.shaders)
+         shader = nullptr;
+     d.sourceWidth = 0;
+@@ -659,6 +885,43 @@ void CreateSharedTexture(size_t count, bool half, UINT bind, winrt::com_ptr<ID3D
+     winrt::check_hresult(texture.as<IDXGIResource1>()->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE, nullptr, &handle));
+ }
+ 
++SmallCopy CreateSmallCopy()
++{
++    SmallCopy copy;
++    D3D11_TEXTURE2D_DESC desc{};
++    desc.Width = d.width;
++    desc.Height = d.height;
++    desc.MipLevels = kLevels;
++    desc.ArraySize = 1;
++    desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
++    desc.SampleDesc = { 1, 0 };
++    desc.Usage = D3D11_USAGE_DEFAULT;
++    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_RENDER_TARGET;
++    desc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
++    winrt::check_hresult(g.device->CreateTexture2D(&desc, nullptr, copy.texture.put()));
++    winrt::check_hresult(g.device->CreateUnorderedAccessView(copy.texture.get(), nullptr, copy.target.put()));
++    winrt::check_hresult(g.device->CreateShaderResourceView(copy.texture.get(), nullptr, copy.view.put()));
++    return copy;
++}
++
++Values CreateValues(UINT width, UINT height, DXGI_FORMAT format)
++{
++    Values values;
++    D3D11_TEXTURE2D_DESC desc{};
++    desc.Width = std::max(width, 1u);
++    desc.Height = std::max(height, 1u);
++    desc.MipLevels = 1;
++    desc.ArraySize = 1;
++    desc.Format = format;
++    desc.SampleDesc = { 1, 0 };
++    desc.Usage = D3D11_USAGE_DEFAULT;
++    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
++    winrt::check_hresult(g.device->CreateTexture2D(&desc, nullptr, values.texture.put()));
++    winrt::check_hresult(g.device->CreateUnorderedAccessView(values.texture.get(), nullptr, values.target.put()));
++    winrt::check_hresult(g.device->CreateShaderResourceView(values.texture.get(), nullptr, values.view.put()));
++    return values;
++}
++
+ // Makes what follows the model's size, once the model is built for it, and binds the estimate to DEPTH. It starts out
+ // at the far plane until the first estimate arrives.
+ void CreateShared()
+@@ -694,48 +957,99 @@ void CreateShared()
+     const UINT zero[4] = {};
+     g.context->ClearUnorderedAccessViewUint(d.stateTarget.get(), zero);
+ 
+-    D3D11_TEXTURE2D_DESC desc{};
+-    desc.Width = d.width;
+-    desc.Height = d.height;
+-    desc.MipLevels = 1;
+-    desc.ArraySize = 1;
+-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+-    desc.SampleDesc = { 1, 0 };
+-    desc.Usage = D3D11_USAGE_DEFAULT;
+-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+-    winrt::check_hresult(g.device->CreateTexture2D(&desc, nullptr, d.guide.put()));
+-    winrt::check_hresult(g.device->CreateUnorderedAccessView(d.guide.get(), nullptr, d.guideTarget.put()));
+-    winrt::check_hresult(g.device->CreateShaderResourceView(d.guide.get(), nullptr, d.guideView.put()));
+-
+-    // DEPTH has the frame's size, so its edges can follow the frame's.
+-    desc.Width = d.sourceWidth;
+-    desc.Height = d.sourceHeight;
+-    desc.Format = DXGI_FORMAT_R32_FLOAT;
+-    winrt::check_hresult(g.device->CreateTexture2D(&desc, nullptr, d.texture.put()));
+-    winrt::check_hresult(g.device->CreateUnorderedAccessView(d.texture.get(), nullptr, d.textureTarget.put()));
+-    winrt::check_hresult(g.device->CreateShaderResourceView(d.texture.get(), nullptr, d.view.put()));
++    d.now = CreateSmallCopy();
++    d.asked = CreateSmallCopy();
++    d.guide = CreateSmallCopy();
++    d.held = CreateValues(d.width, d.height, DXGI_FORMAT_R32_FLOAT);
++    d.next = CreateValues(d.width, d.height, DXGI_FORMAT_R32_FLOAT);
++    for (UINT level = kFinest; level < kLevels; ++level)
++        for (Values& motion : d.motion[level])
++            motion = CreateValues(d.width >> level, d.height >> level, DXGI_FORMAT_R16G16B16A16_FLOAT);
++
++    // Half the frame's size is enough for DEPTH's edges to follow the frame's, and it is made for every frame.
++    const UINT depthWidth = std::max(d.sourceWidth / 2, 1u), depthHeight = std::max(d.sourceHeight / 2, 1u);
++    Values depth = CreateValues(depthWidth, depthHeight, DXGI_FORMAT_R32_FLOAT);
++    d.texture = depth.texture;
++    d.textureTarget = depth.target;
++    d.view = depth.view;
+     const float farPlane[4] = { 1, 1, 1, 1 };
+     g.context->ClearUnorderedAccessViewFloat(d.textureTarget.get(), farPlane);
+ 
+     const UINT sizes[8] = { d.sourceWidth, d.sourceHeight, static_cast<UINT>(d.width), static_cast<UINT>(d.height),
+-                            kRowBytes / (d.halfInput ? 2 : 4), kRowBytes / (d.halfOutput ? 2 : 4) };
++                            kRowBytes / (d.halfInput ? 2 : 4), kRowBytes / (d.halfOutput ? 2 : 4), depthWidth, depthHeight };
+     g.context->UpdateSubresource(d.sizes.get(), 0, nullptr, sizes, 0, 0);
+     for (auto* runtime : d.runtimes)
+         Bind(runtime, d.view.get());
+ }
+ 
+-// Turns the model's output into the DEPTH texture, once the fence says it is ready. The frame copy and guide still hold
+-// the frame it was estimated from, since the next one is only copied after this.
++void SetStep(UINT level, float keep)
++{
++    struct { UINT level; float keep; UINT unused[2]; } const step{ level, keep, {} };
++    g.context->UpdateSubresource(d.step.get(), 0, nullptr, &step, 0, 0);
++}
++
++UINT Groups(UINT size, UINT threads)
++{
++    return (size + threads - 1) / threads;
++}
++
++// Finds where each part of a small copy was in the one the depth in use belongs to. The result is in d.motion[kFinest][0].
++void FindMotion(const SmallCopy& from)
++{
++    UINT level = kLevels - 1;
++    SetStep(level, 0);
++    const UINT x = Groups(std::max(d.width >> level, 1), 8), y = Groups(std::max(d.height >> level, 1), 8);
++    Dispatch(Motion, { nullptr, nullptr, nullptr, d.guide.view.get(), from.view.get() },
++             { nullptr, nullptr, nullptr, nullptr, nullptr, d.motion[level][1].target.get() }, x, y);
++    Dispatch(Spread, { nullptr, nullptr, nullptr, nullptr, nullptr, d.motion[level][1].view.get() },
++             { nullptr, nullptr, nullptr, nullptr, nullptr, d.motion[level][0].target.get() }, x, y);
++    while (level-- > kFinest)
++    {
++        SetStep(level, 0);
++        Dispatch(Refine, { nullptr, nullptr, nullptr, d.guide.view.get(), from.view.get(), d.motion[level + 1][0].view.get() },
++                 { nullptr, nullptr, nullptr, nullptr, nullptr, d.motion[level][0].target.get() },
++                 Groups(std::max(d.width >> level, 1), 8), Groups(std::max(d.height >> level, 1), 8));
++    }
++}
++
++// Takes over the model's output, once the fence says it is ready.
+ void Publish()
+ {
+     winrt::check_hresult(g.context.as<ID3D11DeviceContext4>()->Wait(d.fence.get(), d.inputValue + 1));
+     const UINT zero[4] = {};
+     g.context->ClearUnorderedAccessViewUint(d.keysTarget.get(), zero);
+     const UINT pixels = static_cast<UINT>(d.width * d.height);
+-    Dispatch(1, { nullptr, d.outputView.get() }, { nullptr, d.keysTarget.get() }, (pixels + 255) / 256, 1);
+-    Dispatch(2, {}, { nullptr, d.keysTarget.get(), d.stateTarget.get() }, 1, 1);
+-    Dispatch(3, { d.frameView.get(), d.outputView.get(), d.stateView.get(), d.guideView.get() }, { nullptr, nullptr, nullptr, d.textureTarget.get() },
+-             (d.sourceWidth + 15) / 16, (d.sourceHeight + 15) / 16);
++    Dispatch(Peak, { nullptr, d.outputView.get() }, { nullptr, d.keysTarget.get() }, (pixels + 255) / 256, 1);
++    Dispatch(Smooth, {}, { nullptr, d.keysTarget.get(), d.stateTarget.get() }, 1, 1);
++    FindMotion(d.asked);
++    SetStep(0, d.hasDepth ? kKeep : 0);
++    Dispatch(Settle, { nullptr, d.outputView.get(), nullptr, d.guide.view.get(), d.asked.view.get(), d.motion[kFinest][0].view.get(), d.held.view.get() },
++             { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, d.next.target.get() }, Groups(d.width, 16), Groups(d.height, 16));
++    std::swap(d.held, d.next);
++    std::swap(d.guide, d.asked);
++    d.hasDepth = true;
++    d.lastShown.reset();
++}
++
++// Moves the depth in use to where things are in the frame shown now, and writes it to DEPTH.
++void Follow()
++{
++    FindMotion(d.now);
++    Dispatch(Upsample, { d.frameView.get(), nullptr, d.stateView.get(), d.guide.view.get(), nullptr, d.motion[kFinest][0].view.get(), d.held.view.get() },
++             { nullptr, nullptr, nullptr, d.textureTarget.get() }, Groups(std::max(d.sourceWidth / 2, 1u), 16), Groups(std::max(d.sourceHeight / 2, 1u), 16));
++}
++
++// Asks the worker for depth when it is free, or makes what is missing for that first.
++void AskForDepth(int64_t frameTimestamp)
++{
++    if (d.busy || (d.lastInput && *d.lastInput == frameTimestamp))
++        return;
++    g.context->CopyResource(d.asked.texture.get(), d.now.texture.get());
++    Dispatch(Preprocess, { nullptr, nullptr, nullptr, nullptr, d.now.view.get() }, { d.inputTarget.get() }, Groups(d.width, 16), Groups(d.height, 16));
++    d.fenceValue += 2;
++    winrt::check_hresult(g.context.as<ID3D11DeviceContext4>()->Signal(d.fence.get(), d.fenceValue - 1));
++    Request(d.fenceValue - 1);
++    d.lastInput = frameTimestamp;
+ }
+ } // namespace
+ 
+@@ -783,16 +1097,15 @@ void UpdateDepth(ID3D11Texture2D* frame, int64_t frameTimestamp)
+ 
+     try
+     {
+-        if (d.busy)
++        bool running = d.busy;
++        if (running)
+         {
+             if (!d.slowRequestLogged && FrameStatistics::Clock::now() - d.requestedAt >= std::chrono::seconds(2))
+             {
+                 d.slowRequestLogged = true;
+                 LogDepthDiagnostics();
+             }
+-            if (!d.done)
+-                return;
+-            if (d.failed)
++            if (d.done && d.failed)
+             {
+                 // Clear these first, because Stop sends the worker another request.
+                 d.done = false;
+@@ -802,52 +1115,68 @@ void UpdateDepth(ID3D11Texture2D* frame, int64_t frameTimestamp)
+                 return;
+             }
+             // GetCompletedValue returns UINT64_MAX on a removed device.
+-            if (d.inputValue && d.d3d12Fence->GetCompletedValue() < d.inputValue + 1)
+-                return;
+-            d.done = false;
+-            d.busy = false;
+-            // Nothing is left to publish to after either device was lost.
+-            if (d.inputValue && d.texture && !D3D12Removed())
++            if (d.done && (!d.inputValue || d.d3d12Fence->GetCompletedValue() >= d.inputValue + 1))
+             {
+-                Publish();
+-                g.frameStatistics.RecordDepth(std::chrono::duration<double, std::milli>(FrameStatistics::Clock::now() - d.requestedAt).count(),
+-                                              d.workerMs.load());
++                d.done = false;
++                d.busy = false;
++                running = false;
++                // Nothing is left to publish to after either device was lost.
++                if (d.inputValue && d.texture && !D3D12Removed())
++                {
++                    Publish();
++                    g.frameStatistics.RecordDepth(std::chrono::duration<double, std::milli>(FrameStatistics::Clock::now() - d.requestedAt).count(),
++                                                  d.workerMs.load());
++                }
              }
          }
  
+-        // The shared textures and fence belong to the removed device. Asking for the model again makes the worker create a
+-        // new device first. CreateShared opens its fence after that.
+-        if (D3D12Removed())
+-        {
+-            ReleaseShared();
+-            d.fence = nullptr;
+-            d.modelWidth = d.modelHeight = 0;
+-        }
 +        if (!ReShadeUsesDepth())
 +            return;
+ 
+-        if (!d.shaders[0])
+-            CreateShaders();
+         D3D11_TEXTURE2D_DESC desc{};
+         frame->GetDesc(&desc);
+-        if (desc.Width != d.sourceWidth || desc.Height != d.sourceHeight || d.size != DepthSize())
+-            Resize(desc);
+-        // Publish above even for repeated captures, then avoid another inference on unchanged input.
+-        if (d.lastInput && *d.lastInput == frameTimestamp)
+-            return;
+-        // The worker builds the model for each size, which tells what types it takes.
+-        if (d.modelWidth != d.width || d.modelHeight != d.height)
++        const bool resized = desc.Width != d.sourceWidth || desc.Height != d.sourceHeight || d.size != DepthSize();
++        // The worker is using what would be made again below. The depth in use still follows the picture meanwhile.
++        if (running)
+         {
+-            Request(0);
+-            return;
++            if (resized || !d.texture || !d.inputValue || !d.shaders[0])
++                return;
++        }
++        else
++        {
++            // The shared textures and fence belong to the removed device. Asking for the model again makes the worker create a
++            // new device first. CreateShared opens its fence after that.
++            if (D3D12Removed())
++            {
++                ReleaseShared();
++                d.fence = nullptr;
++                d.modelWidth = d.modelHeight = 0;
++            }
 +
-         // The shared textures and fence belong to the removed device. Asking for the model again makes the worker create a
-         // new device first. CreateShared opens its fence after that.
-         if (D3D12Removed())
++            if (!d.shaders[0])
++                CreateShaders();
++            if (resized)
++                Resize(desc);
++            // The worker builds the model for each size, which tells what types it takes.
++            if (d.modelWidth != d.width || d.modelHeight != d.height)
++            {
++                Request(0);
++                return;
++            }
++            if (!d.texture)
++                CreateShared();
+         }
+-        if (!d.texture)
+-            CreateShared();
+ 
++        // Nothing to do for the same picture and the same depth.
++        if (d.lastShown && *d.lastShown == frameTimestamp && (running || (d.lastInput && *d.lastInput == frameTimestamp)))
++            return;
+         g.context->CopyResource(d.frameCopy.get(), frame);
+-        Dispatch(0, { d.frameView.get() }, { d.inputTarget.get(), nullptr, nullptr, nullptr, d.guideTarget.get() }, (d.width + 15) / 16, (d.height + 15) / 16);
+-        d.fenceValue += 2;
+-        winrt::check_hresult(g.context.as<ID3D11DeviceContext4>()->Signal(d.fence.get(), d.fenceValue - 1));
+-        Request(d.fenceValue - 1);
+-        d.lastInput = frameTimestamp;
++        Dispatch(Shrink, { d.frameView.get() }, { nullptr, nullptr, nullptr, nullptr, d.now.target.get() }, Groups(d.width, 16), Groups(d.height, 16));
++        g.context->GenerateMips(d.now.view.get());
++        if (d.hasDepth)
++            Follow();
++        AskForDepth(frameTimestamp);
++        d.lastShown = frameTimestamp;
+     }
+     catch (const winrt::hresult_error& e)
+     {
 diff --git a/src/launcher.cpp b/src/launcher.cpp
 index 0e246b1..f00b35a 100644
 --- a/src/launcher.cpp
@@ -360,10 +1038,41 @@ index ad0e17a..b969735 100644
  
  void RequestScreenshot(bool beforeAfter)
 diff --git a/src/overlay.cpp b/src/overlay.cpp
-index cea4784..da9b930 100644
+index cea4784..1d48e19 100644
 --- a/src/overlay.cpp
 +++ b/src/overlay.cpp
-@@ -153,14 +153,34 @@ void ToggleOverlay()
+@@ -42,6 +42,30 @@ void PlaceAboveGame(const RECT& bounds)
+                  bounds.bottom - bounds.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+ }
+ 
++// The taskbar that shares the game's monitor, when it is shown above other windows. The overlay goes under it, or a game
++// that is as large as the screen without being fullscreen would lose the taskbar behind its effects.
++HWND TaskbarAbove(const RECT& bounds)
++{
++    const auto covers = [&](HWND bar) {
++        RECT area{}, shared{};
++        return bar && IsWindowVisible(bar) && IsTopmost(bar) && !IsCloaked(bar) && GetWindowRect(bar, &area) && IntersectRect(&shared, &area, &bounds);
++    };
++    if (const HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr); covers(bar))
++        return bar;
++    for (HWND bar = nullptr; (bar = FindWindowExW(nullptr, bar, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr;)
++        if (covers(bar))
++            return bar;
++    return nullptr;
++}
++
++bool IsAbove(HWND window, HWND other)
++{
++    for (HWND next = GetWindow(other, GW_HWNDPREV); next; next = GetWindow(next, GW_HWNDPREV))
++        if (next == window)
++            return true;
++    return false;
++}
++
+ void OpenMenu()
+ {
+     if (g.editMode || !g.captureEnabled || !g.target || IsIconic(g.target))
+@@ -153,14 +177,34 @@ void ToggleOverlay()
      Log(LogLevel::Info, g.captureEnabled ? L"Overlay on." : L"Overlay off. Frame capture stopped.");
  }
  
@@ -400,6 +1109,27 @@ index cea4784..da9b930 100644
  
      if (!visible)
      {
+@@ -190,11 +234,16 @@ void UpdateOverlay()
+         return;
+     }
+ 
+-    if (!g.overlayVisible || aboveGameOnly || !EqualRect(&bounds, &g.overlayRect))
++    // Windows moves the taskbar out of the topmost group while something is fullscreen, and back after.
++    const HWND taskbar = TaskbarAbove(bounds);
++    if (!g.overlayVisible || aboveGameOnly || !EqualRect(&bounds, &g.overlayRect) || (taskbar && IsAbove(g.overlay, taskbar)))
+     {
+-        Log(LogLevel::Info, L"Overlay placed in front: bounds=%ld,%ld %ldx%ld.", bounds.left, bounds.top,
+-            bounds.right - bounds.left, bounds.bottom - bounds.top);
+-        SetWindowPos(g.overlay, HWND_TOPMOST, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
++        Log(LogLevel::Info, L"Overlay placed in front: bounds=%ld,%ld %ldx%ld, under_taskbar=%d.", bounds.left, bounds.top,
++            bounds.right - bounds.left, bounds.bottom - bounds.top, taskbar != nullptr);
++        // Joins the topmost group first: going under a topmost window does not.
++        if (!IsTopmost(g.overlay))
++            SetWindowPos(g.overlay, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
++        SetWindowPos(g.overlay, taskbar ? taskbar : HWND_TOPMOST, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
+         aboveGameOnly = false;
+         g.overlayRect = bounds;
 diff --git a/src/overlay.h b/src/overlay.h
 index ab90a1f..360237b 100644
 --- a/src/overlay.h

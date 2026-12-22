@@ -25,6 +25,8 @@ texture HeightTex { Width = 256; Height = 256; Format = R32F; MipLevels = 9; };
 sampler Height { Texture = HeightTex; };
 texture FloorHeightTex { Width = 1; Height = 1; Format = R32F; };
 sampler FloorHeight { Texture = FloorHeightTex; MinFilter = POINT; MagFilter = POINT; };
+texture FloorHeightOldTex { Width = 1; Height = 1; Format = R32F; };
+sampler FloorHeightOld { Texture = FloorHeightOldTex; MinFilter = POINT; MagFilter = POINT; };
 texture FloorTex { Width = 1; Height = 1; Format = RGBA16F; };
 sampler Floor { Texture = FloorTex; MinFilter = POINT; MagFilter = POINT; };
 texture FloorOldTex { Width = 1; Height = 1; Format = RGBA16F; };
@@ -34,10 +36,21 @@ texture MaskTex { Width = W4; Height = H4; Format = RG8; };
 sampler Mask { Texture = MaskTex; };
 texture MaskSoftTex { Width = W4; Height = H4; Format = RG8; };
 sampler MaskSoft { Texture = MaskSoftTex; };
+// Distances for the reflected rays to hit
+texture SolidHalfTex { Width = W4; Height = H4; Format = RG32F; };
+sampler SolidHalf { Texture = SolidHalfTex; };
+texture SolidTex { Width = W4; Height = H4; Format = R32F; };
+sampler Solid { Texture = SolidTex; };
 texture HitTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = RGBA16F; MipLevels = 7; };
 texture ShineTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = RGBA16F; };
 sampler Shine { Texture = ShineTex; };
 sampler Hit { Texture = HitTex; };
+// x how far the reflection travels, counted in distances from the camera, y how sure that is
+texture TravelTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = RG16F; };
+sampler Travel { Texture = TravelTex; };
+texture SureOldTex { Width = BUFFER_WIDTH / 2; Height = BUFFER_HEIGHT / 2; Format = R8; };
+sampler SureOld { Texture = SureOldTex; };
+sampler TravelExact { Texture = TravelTex; MinFilter = POINT; MagFilter = POINT; };
 texture RoomTex { Width = 256; Height = 128; Format = RGBA16F; MipLevels = 7; };
 sampler Room { Texture = RoomTex; };
 // Text and buttons of the game stay where they are while the camera moves. They are found that way, and not reflected
@@ -103,8 +116,13 @@ float HeightPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 // How far the floor is below the camera, so tables, heads and shelves can be told from it
 float FloorHeightPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
-	return tex2Dlod(Height, float4(0.5, 0.5, 0, 8)).x / max(tex2Dlod(Normal, float4(0.5, 0.5, 0, 8)).w, 1e-4);
+	float votes = tex2Dlod(Normal, float4(0.5, 0.5, 0, 8)).w, old = tex2Dfetch(FloorHeightOld, int2(0, 0)).x;
+	float now = tex2Dlod(Height, float4(0.5, 0.5, 0, 8)).x / max(votes, 1e-4);
+	if (old >= -1e-6) return now;
+	// a step up or down is taken at once, small changes are mostly the guess being unsure
+	return lerp(old, now, smoothstep(0.002, 0.02, votes) * lerp(0.12, 0.6, smoothstep(0.1, 0.4, abs(now / old - 1.0))));
 }
+float FloorHeightOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dfetch(FloorHeight, int2(0, 0)).x; }
 
 float4 FloorPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
@@ -188,6 +206,27 @@ float World(float2 uv)
 	return lerp(guess, smoothstep(0.7, 0.4, still), smoothstep(0.85, 0.97, tex2Dlod(Still, float4(uv, 0, 0)).y));
 }
 
+// Lamps and other thin things have holes and ragged edges in the guess, and their reflection would come out in shreds. Here the nearest
+// distance around counts most, so they are one piece. The floor stays out of it, or it would climb up the walls.
+float2 SolidHalfPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+	float2 sum = 0.0;
+	[loop] for (int x = -7; x <= 7; x++)
+	{
+		float4 at = float4(uv + float2(x / float(W4), 0.0), 0, 0);
+		float w = exp(-x * x * 0.045) * (1.001 - tex2Dlod(MaskSoft, at).x);
+		sum += float2(pow(0.01 / max(tex2Dlod(DepthSoft, at).x, 0.002), 8.0), 1.0) * w;
+	}
+	return sum;
+}
+float SolidPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+{
+	float2 sum = 0.0;
+	[loop] for (int y = -7; y <= 7; y++) sum += tex2Dlod(SolidHalf, float4(uv + float2(0.0, y / float(H4)), 0, 0)).xy * exp(-y * y * 0.045);
+	float z = tex2Dlod(DepthSoft, float4(uv, 0, 0)).x;
+	return lerp(0.01 / pow(max(sum.x / max(sum.y, 1e-9), 1e-20), 0.125), z, tex2Dlod(MaskSoft, float4(uv, 0, 0)).x);
+}
+
 // The picture, small and soft, for reflections of things that are not in the picture
 float4 RoomPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
@@ -201,52 +240,72 @@ float4 RoomPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	return sum / 16.0;
 }
 
+// The point of the floor seen at uv. The guess has bumps that would bend the reflection, and they change all the time, so the floor counts
+// as perfectly flat. Only what is clearly higher or lower, like a step, keeps its own distance.
+float3 FloorPoint(float2 uv, float3 up)
+{
+	float z = tex2Dlod(DepthSoft, float4(uv, 0, 0)).x;
+	float3 way = Position(uv, 1.0);
+	float flat_ = tex2Dfetch(FloorHeight, int2(0, 0)).x / min(dot(way, up), -1e-4);
+	return way * lerp(flat_, z, smoothstep(0.2, 0.4, abs(log(max(flat_, 1e-6) / z))));
+}
+
 // rgb: what the floor shows there. a: how far away it is, 0 to 1, so near things are sharper
-float4 HitPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
+void HitPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 shown : SV_Target0, out float2 travel : SV_Target1)
 {
 	float3 up = normalize(tex2Dfetch(Floor, int2(0, 0)).xyz);
-	float z = tex2Dlod(DepthSoft, float4(uv, 0, 0)).x;
-	float3 from = Position(uv, z), view = normalize(from), ray = reflect(view, up);
+	float3 from = FloorPoint(uv, up), ray = reflect(normalize(from), up);
+	float z = from.z;
 	// where the reflection would be if everything was far away. It changes smoothly, so there are no patches
 	float2 away = Screen(float3(ray.xy, max(ray.z, 0.25)));
 	float4 around = tex2Dlod(Room, float4(clamp(away, 0.08, 0.92), 0, 4));
 	float3 room = around.rgb / around.a * 0.65; // softer and darker, or it looks like fog
-	if (tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return float4(room, 1.0);
-	float t = z * 0.04, last = 0.0;
-	[loop] for (int i = 0; i < 36; i++)
+	shown = float4(room, 1.0); travel = 0.0;
+	if (tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return;
+
+	// Even steps on the screen, so nothing is stepped over. 1/z is straight there
+	float reach = ray.z < 0.0 ? min(z * 12.0, z * 0.9 / -ray.z) : z * 12.0;
+	float3 to = from + ray * reach;
+	float2 a = uv, b = Screen(to);
+	float za = 1.0 / z, zb = 1.0 / to.z;
+	float2 leave = ((b > a ? 1.0 : 0.0) - a) / (abs(b - a) < 1e-5 ? 1e-5 : b - a);
+	float end = saturate(min(leave.x, leave.y)), last = 0.0;
+	[loop] for (int i = 1; i <= 44; i++)
 	{
-		float3 p = from + ray * t;
-		float2 at = Screen(p);
-		if (p.z <= 0.0 || any(at < 0.0) || any(at > 1.0)) break;
-		float there = tex2Dlod(DepthSoft, float4(at, 0, 0)).x;
-		if (p.z > there)
+		float s = end * pow(i / 44.0, 1.25);
+		float ours = 1.0 / lerp(za, zb, s), there = tex2Dlod(Solid, float4(lerp(a, b, s), 0, 0)).x;
+		if (ours > there * 1.01)
 		{
 			// far behind the thing in front: the ray passed it, so there is nothing to show here
-			if (p.z - there > there * 0.25 + (t - last) * 1.5) { last = t; t *= 1.17; continue; }
-			float a = last, b = t;
-			[loop] for (int k = 0; k < 5; k++)
+			if (ours - there > there * 0.45 + abs(ours - 1.0 / lerp(za, zb, last)) * 1.5) { last = s; continue; }
+			float low = last, high = s;
+			[loop] for (int k = 0; k < 6; k++)
 			{
-				float m = (a + b) * 0.5;
-				float3 q = from + ray * m;
-				if (q.z > tex2Dlod(DepthSoft, float4(Screen(q), 0, 0)).x) b = m; else a = m;
+				float m = (low + high) * 0.5;
+				if (1.0 / lerp(za, zb, m) > tex2Dlod(Solid, float4(lerp(a, b, m), 0, 0)).x * 1.01) high = m; else low = m;
 			}
-			at = Screen(from + ray * b);
+			float2 at = lerp(a, b, high);
 			float2 edge = smoothstep(0.0, 0.12, at) * smoothstep(0.0, 0.12, 1.0 - at);
 			// a floor does not reflect itself; what looks like that is a bump in the guess
-			float self = 1.0 - tex2Dlod(MaskSoft, float4(at, 0, 0)).x;
-			float sure = edge.x * edge.y * self * World(at);
-			return float4(lerp(room, tex2Dlod(Color, float4(at, 0, 0)).rgb, sure), lerp(1.0, saturate(b / (z * 1.5)), sure));
+			float far_ = high * zb / lerp(za, zb, high) * reach / z;
+			float sure = edge.x * edge.y * (1.0 - tex2Dlod(MaskSoft, float4(at, 0, 0)).x) * World(at);
+			// what hangs from the ceiling above the camera is guessed differently every time, so it only gives its light, and nothing pops up at once
+			sure *= smoothstep(2.4, 1.3, far_);
+			sure = min(sure, tex2Dlod(SureOld, float4(uv, 0, 0)).x + 0.12);
+			shown = float4(lerp(room, tex2Dlod(Color, float4(at, 0, 0)).rgb, sure), lerp(1.0, saturate(far_ / 1.5), sure));
+			travel = float2(far_, sure);
+			return;
 		}
-		last = t;
-		t *= 1.17;
+		last = s;
 	}
-	return float4(room, 1.0);
 }
+
+float SureOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { return tex2Dlod(Travel, float4(uv, 0, 0)).y; }
 
 // Sharp near the thing that is reflected, soft further away
 float4 ShinePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
-	if (tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return tex2Dlod(Hit, float4(uv, 0, 0));
+	if (tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return float4(tex2Dlod(Hit, float4(uv, 0, 0)).rgb, 9.0);
 	float soft = max(Blur * lerp(0.45, 1.5, tex2Dlod(Hit, float4(uv, 0, 2)).a), 0.0), weight = 0.0;
 	float2 step = exp2(soft) * BUFFER_RCP_HEIGHT * float2(1.0 / BUFFER_ASPECT_RATIO, 1.0);
 	float3 sum = 0.0;
@@ -257,7 +316,7 @@ float4 ShinePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 		sum += tex2Dlod(Hit, float4(uv + way * sqrt(far_) * 5.0 * step, 0, soft)).rgb * w;
 		weight += w;
 	}
-	return float4(sum / weight, 1.0);
+	return float4(sum / weight, soft);
 }
 
 float3 MixPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
@@ -277,9 +336,28 @@ float3 MixPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	float2 px = float2(BUFFER_RCP_WIDTH, BUFFER_RCP_HEIGHT) * 1.5;
 	float2 bump = float2(dot(tex2Dlod(Color, float4(uv + float2(px.x, 0), 0, 0)).rgb - tex2Dlod(Color, float4(uv - float2(px.x, 0), 0, 0)).rgb, grey),
 		dot(tex2Dlod(Color, float4(uv + float2(0, px.y), 0, 0)).rgb - tex2Dlod(Color, float4(uv - float2(0, px.y), 0, 0)).rgb, grey)) / (here + 0.02);
-	float3 shown = tex2Dlod(Shine, float4(uv + clamp(bump, -1.0, 1.0) * Bumps * float2(0.006, 0.012), 0, 0)).rgb;
+	bump = clamp(bump, -1.0, 1.0) * Bumps * float2(0.006, 0.012);
+	float4 soft = tex2Dlod(Shine, float4(uv + bump, 0, 0));
+	float3 shown = soft.rgb, up = normalize(tex2Dfetch(Floor, int2(0, 0)).xyz);
 
-	float3 up = normalize(tex2Dfetch(Floor, int2(0, 0)).xyz);
+	// Sharp parts are taken from the picture itself: the distance is known, so each pixel can look up its own reflection
+	float2 travel = tex2Dlod(Travel, float4(uv, 0, 0)).xy, exact_ = tex2Dlod(TravelExact, float4(uv, 0, 0)).xy;
+	travel.x = abs(travel.x - exact_.x) < 0.06 * exact_.x ? travel.x : exact_.x;
+	float sharp = smoothstep(1.7, 0.5, soft.a) * smoothstep(0.0, 0.5, exact_.y);
+	if (sharp > 0.0)
+	{
+		float3 from = FloorPoint(uv, up);
+		float2 at = Screen(from + reflect(normalize(from), up) * travel.x * from.z) + bump * 0.5;
+		float2 size = max(exp2(soft.a) - 0.6, 0.0) * 1.6 * float2(BUFFER_RCP_WIDTH, BUFFER_RCP_HEIGHT);
+		float3 sum = tex2Dlod(Color, float4(at, 0, 0)).rgb;
+		[loop] for (int i = 0; i < 8; i++)
+		{
+			float2 way; sincos(i * 2.4, way.y, way.x);
+			sum += tex2Dlod(Color, float4(at + way * sqrt((i + 1.0) / 8.0) * size, 0, 0)).rgb;
+		}
+		shown = lerp(shown, sum / 9.0, sharp * travel.y);
+	}
+
 	float facing = saturate(dot(-normalize(Position(uv, 1.0)), up));
 	float amount = Amount * lerp(0.35, 1.0, pow(1.0 - facing, 2.0)) * mask.x * hud;
 	return color * (1.0 - amount * 0.55) + shown * amount;
@@ -292,16 +370,20 @@ technique BlimpFloor < ui_label = "Floor reflections (Blimpstrap)"; ui_tooltip =
 	pass { VertexShader = PostProcessVS; PixelShader = NormalPS; RenderTarget = NormalTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = HeightPS; RenderTarget = HeightTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = FloorHeightPS; RenderTarget = FloorHeightTex; }
+	pass { VertexShader = PostProcessVS; PixelShader = FloorHeightOldPS; RenderTarget = FloorHeightOldTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = FloorPS; RenderTarget = FloorTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = FloorOldPS; RenderTarget = FloorOldTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = MaskPS; RenderTarget = MaskTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = MaskSoftPS; RenderTarget = MaskSoftTex; }
+	pass { VertexShader = PostProcessVS; PixelShader = SolidHalfPS; RenderTarget = SolidHalfTex; }
+	pass { VertexShader = PostProcessVS; PixelShader = SolidPS; RenderTarget = SolidTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = ChangePS; RenderTarget = ChangeTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = StillPS; RenderTarget = StillTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = StillOldPS; RenderTarget = StillOldTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = SeenPS; RenderTarget = SeenTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = RoomPS; RenderTarget = RoomTex; }
-	pass { VertexShader = PostProcessVS; PixelShader = HitPS; RenderTarget = HitTex; }
+	pass { VertexShader = PostProcessVS; PixelShader = HitPS; RenderTarget0 = HitTex; RenderTarget1 = TravelTex; }
+	pass { VertexShader = PostProcessVS; PixelShader = SureOldPS; RenderTarget = SureOldTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = ShinePS; RenderTarget = ShineTex; }
 	pass { VertexShader = PostProcessVS; PixelShader = MixPS; SRGBWriteEnable = true; }
 }

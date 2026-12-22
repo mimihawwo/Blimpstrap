@@ -109,7 +109,8 @@ public static class Shaders
         ["RoShade Glossy.ini"] = ["b591e9db101ccd8be83ea87af6034f8ca9b332990bc725bd0087860b35f5203a", "a57a889f831b1a118e1b661e5e431d4b77e0a89587a60c60fdce4140e14a08b9"],
         ["RoShade Very Glossy.ini"] = ["f1c5a51fd4c0b76fd8a3bfb3c08c445f5deb12e7b3a89a147e71d000128741aa", "350f122bf6e1002527912845143c5e0552e8877c127a999facb93cb1d98a119c"],
         ["RoShade Reflections (depth).ini"] = ["f68f8154acd647679787f2879f03e8241aca5004437f38df8fd2a7c52a9138a7"],
-        ["RoShade Cinematic (depth).ini"] = ["63051be692865e28726ebf004402ba95d013319b8f03be72fbf0ccbb7e79e596"],
+        ["RoShade Cinematic (depth).ini"] = ["63051be692865e28726ebf004402ba95d013319b8f03be72fbf0ccbb7e79e596", "22e11643d37607173eace1f01d35276358a942d549a02fb5914c7af51e5affcf"],
+        ["RoShade Snow.ini"] = ["aaf2d0c5eb5517be4d408573d647279310d130b40de4891d3cd396c93b4b229b"],
     };
 
     public static bool IsOldPreset(string name, byte[] data) => OldPresets.TryGetValue(name, out var hashes)
@@ -164,7 +165,7 @@ public static class Shaders
         _ => (0, 100, 392),
     };
 
-    private static int ScreenRate()
+    public static int ScreenRate()
     {
         var screen = GetDC(0);
         try { return GetDeviceCaps(screen, 116 /* VREFRESH */); }

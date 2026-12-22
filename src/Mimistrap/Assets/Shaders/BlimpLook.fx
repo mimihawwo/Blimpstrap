@@ -9,6 +9,7 @@ uniform float Depth < ui_type = "slider"; ui_min = 0.0; ui_max = 1.0; ui_label =
 uniform float Colour < ui_type = "slider"; ui_min = -1.0; ui_max = 1.0; ui_label = "Colour"; > = 0.35;
 uniform float Sharpness < ui_type = "slider"; ui_min = 0.0; ui_max = 1.0; ui_label = "Sharpness"; > = 0.5;
 uniform float Brightness < ui_type = "slider"; ui_min = 0.7; ui_max = 1.4; ui_label = "Brightness"; > = 1.0;
+uniform float Warmth < ui_type = "slider"; ui_min = -1.0; ui_max = 1.0; ui_label = "Cold or warm"; > = 0.0;
 
 namespace BlimpLook
 {
@@ -74,6 +75,8 @@ float3 LookPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	light = dot(c, Grey);
 	float most = max(c.r, max(c.g, c.b)), strong = (most - min(c.r, min(c.g, c.b))) / max(most, 1e-4);
 	c = max(lerp(light.xxx, c, 1.0 + Colour * (1.0 - 0.5 * strong)), 0.0);
+
+	c *= 1.0 + Warmth * float3(0.10, 0.01, -0.12);
 
 	// light on light: it gets closer to white, never past it
 	c = c * c;

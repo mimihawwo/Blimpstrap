@@ -40,6 +40,40 @@ public sealed class RobloxWindow : IDisposable
         SetWindowPos(_hwnd, IntPtr.Zero, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top + 1, 0x0020 | 0x0040 /* frame changed, show */);
     }
 
+    /// <summary>
+    /// Roblox remembers the size of its window, also one that is taller than the space above the taskbar. The bottom of the game,
+    /// with its buttons, is then hidden. Such a window is made to fit.
+    /// </summary>
+    public async Task KeepAboveTaskbarAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            await Task.Delay(1000, ct);
+            if (Attach()) Fit(_hwnd);
+        }
+    }
+
+    public static bool Fit(IntPtr h)
+    {
+        const int style = -16, caption = 0x00C00000, leftButton = 1;
+        if (!IsWindowVisible(h) || IsZoomed(h) || IsIconic(h) || (GetWindowLong(h, style) & caption) != caption || GetAsyncKeyState(leftButton) < 0) return false;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(h, 2 /* nearest */), ref info) || !GetWindowRect(h, out var all)
+            || DwmGetWindowAttribute(h, 9 /* what is visible of it */, out var seen, Marshal.SizeOf<Rect>()) != 0) return false;
+        if (!TooTall((seen.Left, seen.Top, seen.Right, seen.Bottom), (info.Screen.Left, info.Screen.Top, info.Screen.Right, info.Screen.Bottom), info.Work.Bottom - info.Work.Top)) return false;
+        // the invisible border around the window stays outside
+        int left = Math.Max(seen.Left, info.Work.Left), right = Math.Max(Math.Min(seen.Right, info.Work.Right), left + 200);
+        SetWindowPos(h, IntPtr.Zero, left - (seen.Left - all.Left), info.Work.Top - (seen.Top - all.Top),
+            right - left + (seen.Left - all.Left) + (all.Right - seen.Right),
+            info.Work.Bottom - info.Work.Top + (seen.Top - all.Top) + (all.Bottom - seen.Bottom), 0x0004 | 0x0010 /* keep the order, don't activate */);
+        return true;
+    }
+
+    /// <summary>True for a window that cannot fit above the taskbar. One that covers the whole screen is fullscreen and meant to.</summary>
+    public static bool TooTall((int Left, int Top, int Right, int Bottom) window, (int Left, int Top, int Right, int Bottom) screen, int space) =>
+        window.Bottom - window.Top > space
+        && !(window.Left <= screen.Left && window.Top <= screen.Top && window.Right >= screen.Right && window.Bottom >= screen.Bottom);
+
     public void SetTitle(string title)
     {
         if (!Attach()) return;
@@ -131,6 +165,11 @@ public sealed class RobloxWindow : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr h, int flags);
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out Rect rect);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out Rect value, int size);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr icon);
 }

@@ -155,6 +155,11 @@ public sealed class ExtrasTests : IDisposable
     }
 
     [Theory]
+    [InlineData(8, 0, 1912, 1072, true), InlineData(100, 100, 900, 700, false), InlineData(100, 700, 900, 1300, false), InlineData(0, 0, 1920, 1080, false), InlineData(0, 0, 1920, 1032, false)]
+    public void Only_a_window_too_tall_for_the_screen_is_made_smaller(int left, int top, int right, int bottom, bool tooTall) =>
+        Assert.Equal(tooTall, RobloxWindow.TooTall((left, top, right, bottom), (0, 0, 1920, 1080), 1032));
+
+    [Theory]
     [InlineData(60, 60), InlineData(75, 75), InlineData(120, 60), InlineData(144, 72), InlineData(165, 82), InlineData(239, 80), InlineData(240, 80), InlineData(360, 90), InlineData(1, 60)]
     public void The_frame_limit_fits_the_screen(int screen, int limit) => Assert.Equal(limit, ShaderFrameLimit.ForScreen(screen));
 

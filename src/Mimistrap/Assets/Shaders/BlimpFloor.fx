@@ -261,7 +261,7 @@ void HitPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 shown : SV
 	float4 around = tex2Dlod(Room, float4(clamp(away, 0.08, 0.92), 0, 4));
 	float3 room = around.rgb / around.a * 0.65; // softer and darker, or it looks like fog
 	shown = float4(room, 1.0); travel = 0.0;
-	if (tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return;
+	if (Amount <= 0.0 || tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return;
 
 	// Even steps on the screen, so nothing is stepped over. 1/z is straight there
 	float reach = ray.z < 0.0 ? min(z * 12.0, z * 0.9 / -ray.z) : z * 12.0;
@@ -285,7 +285,8 @@ void HitPS(float4 pos : SV_Position, float2 uv : TEXCOORD, out float4 shown : SV
 				if (1.0 / lerp(za, zb, m) > tex2Dlod(Solid, float4(lerp(a, b, m), 0, 0)).x * 1.01) high = m; else low = m;
 			}
 			float2 at = lerp(a, b, high);
-			float2 edge = smoothstep(0.0, 0.12, at) * smoothstep(0.0, 0.12, 1.0 - at);
+			// lamps at the top leave the picture first, so that side fades over a longer way or their light ends in a hard line
+			float2 edge = smoothstep(0.0, float2(0.12, 0.30), at) * smoothstep(0.0, 0.12, 1.0 - at);
 			// a floor does not reflect itself; what looks like that is a bump in the guess
 			float far_ = high * zb / lerp(za, zb, high) * reach / z;
 			float sure = edge.x * edge.y * (1.0 - tex2Dlod(MaskSoft, float4(at, 0, 0)).x) * World(at);
@@ -305,7 +306,7 @@ float SureOldPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target { re
 // Sharp near the thing that is reflected, soft further away
 float4 ShinePS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 {
-	if (tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return float4(tex2Dlod(Hit, float4(uv, 0, 0)).rgb, 9.0);
+	if (Amount <= 0.0 || tex2Dlod(MaskSoft, float4(uv, 0, 0)).x < 0.01) return float4(tex2Dlod(Hit, float4(uv, 0, 0)).rgb, 9.0);
 	float soft = max(Blur * lerp(0.45, 1.5, tex2Dlod(Hit, float4(uv, 0, 2)).a), 0.0), weight = 0.0;
 	float2 step = exp2(soft) * BUFFER_RCP_HEIGHT * float2(1.0 / BUFFER_ASPECT_RATIO, 1.0);
 	float3 sum = 0.0;
@@ -330,7 +331,7 @@ float3 MixPS(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target
 	float here = dot(color, grey);
 	// lamps and white text stay bright in a corner
 	color *= lerp(1.0, mask.y, Shadows * hud * (1.0 - smoothstep(0.25, 0.7, here)));
-	if (mask.x < 0.01) return color;
+	if (Amount <= 0.0 || mask.x < 0.01) return color;
 
 	// light and dark lines of the surface act as small bumps
 	float2 px = float2(BUFFER_RCP_WIDTH, BUFFER_RCP_HEIGHT) * 1.5;

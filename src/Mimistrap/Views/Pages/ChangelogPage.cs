@@ -18,11 +18,12 @@ public class ChangelogPage : SettingsPage
             "Shaders only cover the game. The title bar, its buttons and the Windows taskbar stay as they are.",
             "The picture was 8 pixels too low, and cut off at the bottom, after Roblox was maximized while the shaders were on. Fixed.",
             "Glossy and Very Glossy look much better: the whole floor reflects, with its own texture in the shine, and corners get soft shadows. Glossy is the one a new installation starts with.",
+            "The bottom of the game no longer hides behind the taskbar when the Roblox window is too tall for the screen.",
             "Reflections stay in place when you turn the camera. They used to jump, because the depth they need is slower than the game; now it moves along with the picture. They are also much sharper.",
             "No more stutter with shaders: Roblox gets a frame rate limit that fits your screen while they are on, and your own limit comes back afterwards. You can change it on the ReShade page.",
             "The RoShade presets are up to twice as fast, because one light effect does what five heavy ones did. Presets you changed yourself stay as they are.",
             "The shader menu looks exactly like the old RoShade menu: its real blue, dark panels, round corners and font.",
-            "Cinematic is new and runs much smoother: soft background, warm light, and no more flash when you pick it. Text of the game stays sharp.",
+            "Cinematic is new and runs much smoother: warm light, soft shadows, and only what is far away gets a little soft. No more flash when you pick it.",
         ]),
         ("0.10.3",
         [

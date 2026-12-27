@@ -4,6 +4,11 @@
              ThemeMode="System"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="Views/SliderStyle.xaml"/>
+        </ResourceDictionary.MergedDictionaries>
+        <Style TargetType="Slider" BasedOn="{StaticResource BlimpSlider}"/>
         <!-- Switch: a CheckBox with this style, about 40x20 like the reference launchers -->
         <Style x:Key="Switch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand"/>
@@ -95,5 +100,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
+      </ResourceDictionary>
     </Application.Resources>
 </Application>

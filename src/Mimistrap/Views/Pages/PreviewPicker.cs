@@ -29,21 +29,23 @@ public class PreviewChoice(string? value, string label, Func<ImageSource?>? pict
 public class PreviewPicker : Button
 {
     private const double Inside = 480, Gap = 8;
-    private static readonly Style Tile = (Style)XamlReader.Parse("""
-        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="ListBoxItem">
+    /// <summary>The look of one tile, for a list item or a radio button.</summary>
+    internal static Style TileStyle(string control, string chosen) => (Style)XamlReader.Parse($$"""
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="{{control}}">
           <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}"/>
           <Setter Property="Cursor" Value="Hand"/>
-          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{{control}}">
             <Border x:Name="Edge" CornerRadius="9" BorderThickness="2" Padding="4" Background="Transparent" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
               <ContentPresenter/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="Background" Value="{DynamicResource NavHoverBrush}"/></Trigger>
-              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/></Trigger>
+              <Trigger Property="{{chosen}}" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate></Setter.Value></Setter>
         </Style>
         """);
+    private static readonly Style Tile = TileStyle("ListBoxItem", "IsSelected");
     private static readonly ItemsPanelTemplate Wrap = (ItemsPanelTemplate)XamlReader.Parse(
         """<ItemsPanelTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><WrapPanel /></ItemsPanelTemplate>""");
 
@@ -122,14 +124,14 @@ public class PreviewPicker : Button
         Click += (_, _) => { if (Environment.TickCount64 - _closedAt > 200) Open(); }; // the click that closed it should not open it again
     }
 
-    private static Border Frame(double width, double corner)
+    internal static Border Frame(double width, double corner)
     {
         var b = new Border { Width = width, Height = Math.Round(width * 9 / 16), CornerRadius = new CornerRadius(corner) };
         RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality);
         return b;
     }
 
-    private static void Paint(Border frame, ImageSource? picture)
+    internal static void Paint(Border frame, ImageSource? picture)
     {
         // a background follows the round corners, an Image would not
         if (picture is null) frame.SetResourceReference(Border.BackgroundProperty, "NavHoverBrush");
@@ -212,6 +214,45 @@ public class PreviewPicker : Button
         var choice = index >= 0 && index < _choices.Count ? _choices[index] : null;
         Paint(_large, choice?.Picture);
         _largeName.Text = choice?.Picture is null ? choice?.Label ?? _label.Text : "";
+    }
+}
+
+/// <summary>All choices next to each other as tiles that are always visible. For the one choice on a page that matters most.</summary>
+public class PreviewTiles : UniformGrid
+{
+    private static readonly Style Tile = PreviewPicker.TileStyle("RadioButton", "IsChecked");
+
+    /// <summary>Raised with the value of the tile the user picked, not when it was already the current one.</summary>
+    public event Action<string?>? Chosen;
+    public string? Value { get; private set; }
+
+    public PreviewTiles(string title, IEnumerable<PreviewChoice> choices)
+    {
+        Margin = new Thickness(-3, 12, -3, 0);
+        AutomationProperties.SetName(this, title);
+        var group = Guid.NewGuid().ToString();
+        foreach (var choice in choices)
+        {
+            var frame = PreviewPicker.Frame(100, 6);
+            frame.Width = double.NaN;
+            frame.SizeChanged += (_, e) => { if (e.WidthChanged) frame.Height = Math.Round(e.NewSize.Width * 9 / 16); };
+            PreviewPicker.Paint(frame, choice.Picture);
+            var name = Ui.Text(choice.Label, 13);
+            (name.TextAlignment, name.TextTrimming, name.TextWrapping, name.Margin) = (TextAlignment.Center, TextTrimming.CharacterEllipsis, TextWrapping.NoWrap, new Thickness(0, 6, 0, 4));
+            var tile = new RadioButton { Style = Tile, GroupName = group, Tag = choice.Value, Margin = new Thickness(3), Content = new StackPanel { Children = { frame, name } } };
+            AutomationProperties.SetName(tile, choice.Label);
+            tile.Click += (_, _) => { if (choice.Value != Value) { Value = choice.Value; Chosen?.Invoke(Value); } };
+            Children.Add(tile);
+        }
+        Columns = Children.Count;
+        SizeChanged += (_, e) => Columns = e.NewSize.Width < 110 * Children.Count ? 3 : Children.Count; // a narrow window gets two rows
+    }
+
+    /// <param name="value">Something that is not in the list marks no tile.</param>
+    public void Show(string? value)
+    {
+        Value = value;
+        foreach (RadioButton tile in Children) tile.IsChecked = Equals(tile.Tag, value);
     }
 }
 

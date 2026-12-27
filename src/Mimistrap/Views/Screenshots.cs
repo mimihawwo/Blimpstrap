@@ -35,8 +35,34 @@ public static class Screenshots
             // the whole page, also what is below the fold
             if (main.CurrentBody is { } body) Save(body, Path.Combine(folder, $"full-{name}.png"), theme);
             foreach (var row in main.RowsOf(name))
-                if (row.Control is Pages.PreviewPicker picker && (row.Title is "Colours" or "Mouse cursor" or "Emoji")) Save(picker.Laid(), Path.Combine(folder, $"pick-{row.Title}.png"), theme);
+                if (row.Control is Pages.PreviewPicker picker && (row.Title is "Colours" or "Mouse cursor" or "Emoji" || row.Section == "Old menus")) Save(picker.Laid(), Path.Combine(folder, $"pick-{row.Title}.png"), theme);
         }
+        // the search, and the folded row it leads to
+        main.SearchBox.Text = "leaderboard";
+        await Settle(300);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "search.png"), theme);
+        var folded = main.RowsOf("Mods").First(r => r.Title == "Leaderboard");
+        main.GoTo(folded);
+        await Settle(600);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-Mods-open.png"), theme);
+        Save(main.CurrentBody!, Path.Combine(folder, "full-Mods-open.png"), theme);
+        // one era, for somebody who has Fleasion on
+        var (flags, presets) = (sample.FastFlags.DeepClone().AsObject(), new Dictionary<string, string>(sample.Mods.Presets));
+        (sample.FleasionMode, sample.FleasionAccepted) = ("Auto", true);
+        OldMenus.Apply(sample, OldMenus.Eras.First(e => e.Id == "2018"));
+        folded.Page.OnShown();
+        main.GoTo(folded.Page.Rows.First(r => r.Section == "Old menus"));
+        await Settle(1800);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-Mods-era.png"), theme);
+        Save(main.CurrentBody!, Path.Combine(folder, "full-Mods-era.png"), theme);
+        (sample.FastFlags, sample.Mods.Presets, sample.FleasionMode, sample.FleasionAccepted) = (flags, presets, "Off", false);
+        folded.Page.OnShown();
+        (main.Width, main.Height) = (main.MinWidth, 770);
+        folded.Page.ScrollTo(folded.Page.Rows.First(r => r.Section == "Old menus"));
+        await Settle(600);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-Mods-narrow.png"), theme);
+        (main.Width, main.Height) = (1080, 770);
+        foreach (var scale in new[] { 1, 1.25, 1.5 }) Sliders(Path.Combine(folder, $"sliders-{scale * 100}.png"), scale);
         main.GoToPage("Settings");
         main.ShowUpdate(new ToolRelease("v9.9.9", "", "", 0));
         main.ShowLinks(@"C:\Games\Oldstrap.exe");
@@ -172,6 +198,29 @@ public static class Screenshots
         bar.Children.Add(new System.Windows.Controls.Border { Child = GameOverlay.TopBarDrawing(), Height = 90, VerticalAlignment = VerticalAlignment.Top });
         await Shoot(bar, 560, 315, "topbar-2015");
         static ImageSource? Pictures(string name) => Pages.Pictures.Embedded(name);
+    }
+
+    /// <summary>The slider at several values, laid out like on a screen with this scaling.</summary>
+    private static void Sliders(string file, double scale)
+    {
+        var column = new System.Windows.Controls.StackPanel { Width = 400, UseLayoutRounding = true };
+        column.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty, "SkyBrush");
+        foreach (var value in new[] { 0, 1, 2, 7, 10, 15, 20, 21 })
+        {
+            var line = Ui.Across(Ui.SliderValue(value == 0 ? "Chosen in Roblox" : $"{value}"), new System.Windows.Controls.Slider { Width = 200, Maximum = 21, Value = value });
+            line.Margin = new Thickness(16, 5, 16, 5);
+            column.Children.Add(line);
+        }
+        VisualTreeHelper.SetRootDpi(column, new DpiScale(scale, scale));
+        column.Measure(new Size(400, double.PositiveInfinity));
+        column.Arrange(new Rect(column.DesiredSize));
+        column.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(column.ActualWidth * scale), (int)Math.Ceiling(column.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(column);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
     }
 
     /// <summary>Far outside every screen and not in the taskbar, so nobody at the PC is disturbed.</summary>

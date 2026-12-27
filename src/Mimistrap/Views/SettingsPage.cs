@@ -65,17 +65,18 @@ public abstract class SettingsPage : UserControl
     }
 
     /// <summary>A closed card that opens to show the rows added by <paramref name="fill"/>. For things few people need.</summary>
-    protected Expander Fold(string title, string description, Action fill)
+    /// <param name="section">What the search shows as the place of the rows. Null = the title.</param>
+    protected Expander Fold(string title, string description, Action fill, string? section = null)
     {
         var words = new StackPanel { Margin = new Thickness(4, 4, 0, 5), Children = { Ui.Text(title) } };
         if (description.Length > 0) words.Children.Add(Ui.Muted(description));
         var inside = new StackPanel();
         var fold = new Expander { Header = words, Content = inside, Margin = new Thickness(0, 0, 0, 7) };
         AutomationProperties.SetName(fold, title);
-        var (outer, section) = (_into, _section);
+        var (outer, before) = (_into, _section);
         outer.Children.Add(fold);
-        (_into, _section) = (inside, title);
-        try { fill(); } finally { (_into, _section) = (outer, section); }
+        (_into, _section) = (inside, section ?? title);
+        try { fill(); } finally { (_into, _section) = (outer, before); }
         return fold;
     }
 
@@ -145,21 +146,20 @@ public abstract class SettingsPage : UserControl
     /// <summary>Slider with its value next to it. Reports each step while it moves.</summary>
     protected SettingRow Slide(string title, string description, double min, double max, double step, Func<double> get, Action<double> set, Func<double, string> show, string keywords = "")
     {
-        var text = Ui.Muted(show(get()));
-        text.Width = 84;
-        text.TextAlignment = TextAlignment.Right;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        var slider = new Slider { Width = 200, Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step, Value = get(), VerticalAlignment = VerticalAlignment.Center };
+        var text = Ui.SliderValue(show(get()));
+        var slider = new Slider { Width = 200, Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step, Value = get() };
         AutomationProperties.SetName(slider, title);
         slider.ValueChanged += (_, e) => { text.Text = show(e.NewValue); set(e.NewValue); };
-        return Row(title, description, Ui.Across(slider, text), keywords);
+        return Row(title, description, Ui.Across(text, slider), keywords);
     }
 
     public void ScrollTo(SettingRow row)
     {
         for (DependencyObject? up = row; up is not null; up = LogicalTreeHelper.GetParent(up)) if (up is Expander fold) fold.IsExpanded = true;
         UpdateLayout();
-        row.BringIntoView();
+        // not BringIntoView: a fold that has just opened slides its rows in, and that would lead to the wrong place
+        double y = row.TranslatePoint(default, _scroll).Y, room = _scroll.ViewportHeight - row.ActualHeight;
+        if (y < 0 || y > room) _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + y - Math.Max(0, room / 3));
         row.Flash();
     }
 }
@@ -204,6 +204,15 @@ public class SettingRow : Border
     {
         get => _description.Text;
         set { _description.Text = value; _description.Visibility = value.Length == 0 ? Visibility.Collapsed : Visibility.Visible; }
+    }
+
+    /// <summary>Puts something under the texts, at the full width of the card.</summary>
+    public SettingRow Below(FrameworkElement element)
+    {
+        var top = (FrameworkElement)Child;
+        Child = null;
+        Child = new StackPanel { Children = { top, element } };
+        return this;
     }
 
     /// <summary>Hides or shows the row. Hidden rows are not found by the search either.</summary>
@@ -260,6 +269,17 @@ public static class Ui
     {
         var t = Text(text, size);
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        return t;
+    }
+
+    /// <summary>The value of a slider. It goes on the left of it and ends right before it, so the slider lines up with the other controls.</summary>
+    public static TextBlock SliderValue(string text = "")
+    {
+        var t = Text(text);
+        t.Width = 120;
+        t.TextAlignment = TextAlignment.Right;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        t.Margin = new Thickness(0, 0, 4, 0);
         return t;
     }
 

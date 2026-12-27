@@ -78,9 +78,9 @@ public static class EnginePresets
 
         new("fullscreen-title", "Screen", "Disable full-screen title bar", "Stops it from showing when the mouse touches the top of the screen.", "alt enter titlebar no",
             [Default("Off"), On(("FIntFullscreenTitleBarTriggerDelayMillis", "3600000"))]),
-        new("hide-gui", "Screen", "Enable ability to hide GUIs", "Hides game and Roblox menus with keyboard shortcuts.", "coregui hud clean allow hiding menus",
+        new("hide-gui", "Screen", "Enable ability to hide GUIs", "Hides game and Roblox menus with Ctrl+Shift+G, B, C or N. Your account must be in the Roblox group Corestrap, or nothing happens.", "coregui hud clean allow hiding menus",
             [Default("Off"), On(("DFIntCanHideGuiGroupId", "32380007"))])
-            { Help = "Ctrl+Shift+G, B, C and N each hide a different part. It only works if your account is in the Roblox group 32380007." },
+            { Help = "G, B, C and N each hide a different part. Roblox only allows this to members of one group, and this setting names a group everybody can join: Corestrap, roblox.com/communities/32380007. Join it with the account you play with, then start Roblox again." },
 
         // The client has its own title bar in a test (FFlagCustomTitleBarM1Enabled9, server settings of 21 December 2026).
         new("title-bar", "Window", "Title bar", "Roblox is testing a title bar of its own. Pick the one you like better.", "native windows nav bar navigation titlebar border frame caption",

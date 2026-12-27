@@ -168,8 +168,42 @@ public static class Screenshots
             }
             await Shoot(screen, w, h, $"joining-{style}-{w}");
         }
+        // real screenshots in the folder, with the drawings where they would be in the game
+        foreach (var name in new[] { "real-menu", "real-question" })
+        {
+            if (!File.Exists(Path.Combine(folder, name + ".png"))) continue;
+            var picture = new FormatConvertedBitmap((BitmapSource)Read(Path.Combine(folder, name + ".png")), PixelFormats.Bgr32, null, 0);
+            int w = picture.PixelWidth, h = picture.PixelHeight, left = (w - 540) / 2, top = (h - 392) / 2;
+            var pixels = new int[w * h];
+            picture.CopyPixels(pixels, w * 4, 0);
+            ScreenPicture Cut(int x, int y, int cw, int ch) => new(cw, ch, Enumerable.Range(0, cw * ch).Select(i => pixels[(y + i / cw) * w + x + i % cw] & 0xFFFFFF).ToArray());
+            var scene = new System.Windows.Controls.Grid { Background = new ImageBrush(picture) };
+            if (RobloxMenu.Find(w, h, 1, Cut) is { } spot) Cover(scene, spot, w, h, RobloxMenu.CanReset(spot, 1, Cut));
+            else if (ClosingQuestion.IsThere(Cut(left, top, 540, 392), 1))
+            {
+                var buttons = ClosingQuestion.Buttons();
+                (buttons.Width, buttons.Height, buttons.Margin) = (540, ClosingQuestion.Height, new Thickness(left, top + ClosingQuestion.Top, 0, 0));
+                (buttons.HorizontalAlignment, buttons.VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
+                scene.Children.Add(buttons);
+            }
+            else Logger.Write($"[WARN] {name}: nothing was found");
+            await Shoot(scene, w, h, name + "-drawn");
+        }
+        static void Cover(System.Windows.Controls.Grid scene, MenuSpot spot, int w, int h, bool canReset)
+        {
+            var at = spot.Pixels;
+            var skin = new EscapeMenuSkin(GameOverlay.Icon) { Width = at.Width, Height = at.Height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(at.Left, at.Top, 0, 0) };
+            skin.Show(spot.Height, spot.Tab, spot.Tabs, canReset);
+            scene.Children.Add(new System.Windows.Shapes.Path
+            {
+                Fill = Look.Solid(EscapeMenuSkin.ShadeColour), Opacity = EscapeMenuSkin.ShadeAlpha,
+                Data = Geometry.Combine(new RectangleGeometry(new Rect(0, 0, w, h)), new RectangleGeometry(new Rect(at.Left, at.Top, at.Width, at.Height)), GeometryCombineMode.Exclude, null),
+            });
+            scene.Children.Add(skin);
+        }
         var bar = new System.Windows.Controls.Grid { Background = new ImageBrush(Pictures("sky-ft")) { Stretch = Stretch.UniformToFill } };
-        bar.Children.Add(new System.Windows.Controls.Border { Child = GameOverlay.TopBarDrawing(), Height = 90, VerticalAlignment = VerticalAlignment.Top });
+        // two and a half times as large as in a game
+        bar.Children.Add(new System.Windows.Controls.Viewbox { Child = new System.Windows.Controls.Grid { Width = 224, Height = 36, Children = { WideTopBar.Strip(224, true), OldButtons() } }, Height = 90, VerticalAlignment = VerticalAlignment.Top });
         await Shoot(bar, 560, 315, "topbar-2015");
 
         // the old menu, placed by the same code that finds today's menu in a game. "background.png" in the folder can be a screenshot
@@ -188,17 +222,8 @@ public static class Screenshots
             picture.CopyPixels(pixels, w * 4, 0);
             var found = RobloxMenu.Find(w, h, 1, (x, y, cw, ch) => new(cw, ch, Enumerable.Range(0, cw * ch).Select(i => pixels[(y + i / cw) * w + x + i % cw] & 0xFFFFFF).ToArray()));
             if (found is not { } spot) { Logger.Write($"[WARN] {name}: the menu was not found"); continue; }
-            (int Left, int Top, int Width, int Height) at = spot.Pixels;
-            spot = spot with { Left = at.Left, Top = at.Top, Width = at.Width, Height = at.Height };
-            var skin = new EscapeMenuSkin(GameOverlay.Icon) { Width = spot.Width, Height = spot.Height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(spot.Left, spot.Top, 0, 0) };
-            skin.Show(spot.Height, spot.Tab, spot.Tabs);
             var scene = Scene();
-            scene.Children.Add(new System.Windows.Shapes.Path
-            {
-                Fill = Look.Solid(EscapeMenuSkin.ShadeColour), Opacity = EscapeMenuSkin.ShadeAlpha,
-                Data = Geometry.Combine(new RectangleGeometry(new Rect(0, 0, w, h)), new RectangleGeometry(new Rect(spot.Left, spot.Top, spot.Width, spot.Height)), GeometryCombineMode.Exclude, null),
-            });
-            scene.Children.Add(skin);
+            Cover(scene, spot, w, h, canReset: true);
             if (page == 400) // for the Mods page
             {
                 (scene.Width, scene.Height) = (w, h);
@@ -207,6 +232,21 @@ public static class Screenshots
             else await Shoot(scene, w, h, name + "-2015");
         }
         static ImageSource? Pictures(string name) => Pages.Pictures.Embedded(name);
+    }
+
+    /// <summary>What Roblox draws in its bar of 2020 once the logo is replaced. Only for pictures.</summary>
+    private static FrameworkElement OldButtons()
+    {
+        var c = new System.Windows.Controls.Canvas();
+        if (ModPresets.RobloxFile(@"content\textures\ui\Menu\Hamburger@2x.png") is { } file)
+        {
+            var lines = new System.Windows.Controls.Image { Width = 24, Height = 24, Source = BitmapFrame.Create(new MemoryStream(WideTopBar.LinesInsteadOfLogo(File.ReadAllBytes(file), 3))) };
+            System.Windows.Controls.Canvas.SetLeft(lines, 20);
+            System.Windows.Controls.Canvas.SetTop(lines, 8);
+            c.Children.Add(lines);
+        }
+        c.Children.Add(new System.Windows.Shapes.Path { Fill = Brushes.White, Data = Geometry.Parse("F0 M66.5,10 H86.5 L88,11.5 V24.5 L86.5,26 H82 L76.5,31 L71,26 H66.5 L65,24.5 V11.5 Z M72,16 H81 V18 H72 Z M73.5,19 H79 V20.7 H73.5 Z") });
+        return c;
     }
 
     /// <summary>Roblox's centre menu as its scripts lay it out, see <see cref="RobloxMenu"/>. Only for pictures.</summary>

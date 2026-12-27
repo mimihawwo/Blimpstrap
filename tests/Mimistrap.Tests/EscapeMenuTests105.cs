@@ -110,6 +110,11 @@ public class EscapeMenuTests105
             Assert.NotEqual(normal, Button(1));
             skin.Point(420, 400);
             Assert.Equal(normal, Button(1));
+            skin.Show(734, 0, 5, canReset: false);
+            skin.Point(420, 690);
+            Assert.Equal(normal, Button(1));
+            Assert.True(skin.Hides(420, 30) && skin.Hides(420, 690) && skin.Hides(-5, 300)); // where the pointer is drawn again
+            Assert.False(skin.Hides(420, 300));
         });
     }
 
@@ -173,14 +178,65 @@ public class EscapeMenuTests105
     [Fact]
     public void A_recorded_join_is_covered_until_the_game_is_there()
     {
-        var file = new FormatConvertedBitmap(BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "join-recording.png"))), PixelFormats.Bgr32, null, 0);
-        var pixels = new int[file.PixelWidth * file.PixelHeight];
-        file.CopyPixels(pixels, file.PixelWidth * 4, 0);
-        var frames = pixels.Select(p => p & 0xFFFFFF).Chunk(48 * 27).Select(p => new ScreenPicture(48, 27, p)).ToList();
+        var frames = Read("join-recording.png").Pixels.Chunk(48 * 27).Select(p => new ScreenPicture(48, 27, p)).ToList();
         Assert.Equal(29, frames.Count);
         Assert.Equal(17, frames.TakeWhile(LoadingEnd.IsLoadingScreen).Count());
         Assert.DoesNotContain(frames.Skip(17), LoadingEnd.IsLoadingScreen);
         Assert.InRange(Ends(t => LoadingEnd.IsLoadingScreen(frames[Math.Clamp((int)((t - 1.2) / 0.05), 0, 28)])), 2.05, 2.25);
+    }
+
+    private static ScreenPicture Read(string name)
+    {
+        var file = new FormatConvertedBitmap(BitmapFrame.Create(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, name))), PixelFormats.Bgr32, null, 0);
+        var pixels = new int[file.PixelWidth * file.PixelHeight];
+        file.CopyPixels(pixels, file.PixelWidth * 4, 0);
+        return new(file.PixelWidth, file.PixelHeight, pixels.Select(p => p & 0xFFFFFF).ToArray());
+    }
+
+    /// <summary>From a screenshot of client 0.751 at 1920 x 1080. The panel really was at 540, 183 and 840 x 734 large. Another window lies over its right part.</summary>
+    [Fact]
+    public void The_menu_is_found_in_a_real_screenshot()
+    {
+        var spot = Assert.NotNull(RobloxMenu.Find(1920, 1080, 1, (x, y, w, h) => { Assert.Equal((540, 220, 840, 28), (x, y, w, h)); return Read("real-menu-tabs.png"); }));
+        Assert.Equal((540, 183, 840, 734), spot.Pixels);
+        Assert.Equal((1, 5), (spot.Tab, spot.Tabs));
+    }
+
+    [Fact]
+    public void Reset_looks_turned_off_when_the_game_turned_it_off()
+    {
+        static ScreenPicture Button(int letters) => new(100, 24, Enumerable.Range(0, 2400).Select(i => i % 9 == 0 ? letters : 0x302E31).ToArray());
+        var spot = new MenuSpot(540, 183, 840, 734, 0, 5);
+        Assert.True(RobloxMenu.CanReset(spot, 1, (_, _, _, _) => Button(0xF7F7F8)));
+        Assert.False(RobloxMenu.CanReset(spot, 1, (_, _, _, _) => Button(0x8F8E90)));
+        Assert.True(RobloxMenu.CanReset(spot, 1, (_, _, _, _) => null));
+        RobloxMenu.CanReset(spot, 1, (x, y, w, h) => { Assert.True(x > 829 && x + w < 1091 && y >= 849 && y + h <= 897); return null; });
+    }
+
+    /// <summary>From a screenshot of the broken question. Its upper part, a picture with games, is left out.</summary>
+    private static ScreenPicture Question(Action<int[]>? change = null)
+    {
+        var lower = Read("real-question.png");
+        var pixels = new int[540 * 200].Concat(lower.Pixels).ToArray();
+        change?.Invoke(pixels);
+        return new(540, 392, pixels);
+    }
+
+    [Fact]
+    public void The_closing_question_gets_names_only_while_they_are_broken()
+    {
+        static void Letters(int[] p, int x, int colour) { for (int y = 342; y < 356; y++) for (int i = 0; i < 90; i += 3) p[y * 540 + x + i] = colour; }
+        Assert.True(ClosingQuestion.IsThere(Question(), 1));
+        Assert.False(ClosingQuestion.IsThere(Question(p => { Letters(p, 100, 0xF7F7F8); Letters(p, 350, 0x272930); }), 1)); // once Roblox has fixed it
+        Assert.False(ClosingQuestion.IsThere(Question(p => Letters(p, 350, 0x272930)), 1));
+        Assert.False(ClosingQuestion.IsThere(Question(p => Array.Fill(p, 0x272930)), 1)); // a panel without buttons
+        Assert.False(ClosingQuestion.IsThere(Question(p => Array.Fill(p, 0xF7F7F8)), 1));
+        Assert.False(ClosingQuestion.IsThere(new(100, 100, new int[10000]), 1));
+        var s = new Settings();
+        EnginePresets.All.Single(p => p.Id == "old-menu").Set(s.FastFlags, 1);
+        Assert.True(GameOverlay.IsNeeded(s)); // only with the side menu
+        EnginePresets.All.Single(p => p.Id == "old-menu").Set(s.FastFlags, 2);
+        Assert.False(GameOverlay.IsNeeded(s));
     }
 
     private static void OnUiThread(Action test)

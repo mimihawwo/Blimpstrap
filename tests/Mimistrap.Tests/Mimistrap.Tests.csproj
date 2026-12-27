@@ -13,6 +13,6 @@
     <ProjectReference Include="..\..\src\Mimistrap\Mimistrap.csproj" />
     <Using Include="Xunit" />
     <None Include="..\..\src\Mimistrap\Assets\logo.png" Link="logo.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="join-recording.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="join-recording.png;real-menu-tabs.png;real-question.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

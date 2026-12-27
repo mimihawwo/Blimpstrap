@@ -342,6 +342,32 @@ public sealed class ModTests : IDisposable
         Assert.Equal("roblox", Get(@"content\sounds\oof.ogg"));
     }
 
+    [Fact]
+    public void Another_file_of_roblox_can_take_the_place_of_one()
+    {
+        Put(A, @"content\sounds\ouch.ogg", "ouch");
+        ModPresets.Set(_settings.Mods, ModPresets.DeathSound, "ouch");
+        Apply();
+        Assert.Equal("ouch", Get(@"content\sounds\oof.ogg"));
+
+        const string logo = @"content\textures\ui\TopBar\coloredlogo.png", square = @"content\textures\ui\TopBar\iconBase.png", lines = @"content\textures\ui\Menu\Hamburger@2x.png";
+        foreach (var f in new[] { logo, square, lines }) Put(A, f, "roblox");
+        File.WriteAllBytes(Path.Combine(RobloxDeployment.VersionDirectory(A), lines), WideTopBarTests105.Hamburger());
+        ModPresets.Set(_settings.Mods, ModPresets.TopBar, "2015");
+        EnginePresets.All.Single(p => p.Id == "old-topbar").Set(_settings.FastFlags, 1);
+        Apply();
+        Assert.Contains("PNG", Get(logo));
+        var fromLines = Get(logo);
+        Assert.NotEqual("roblox", Get(square));
+        ModPresets.Set(_settings.Mods, ModPresets.TopBar, null); // the bar of 2020 has the logo of 2021
+        Apply();
+        Assert.NotEqual(fromLines, Get(logo));
+        Assert.Equal("roblox", Get(square));
+        _settings.FastFlags.Clear();
+        Apply();
+        Assert.Equal("roblox", Get(logo));
+    }
+
     private string Source(string name, string content) { var f = Path.Combine(_dir, name); File.WriteAllText(f, content); return f; }
 
     // --- sky ---

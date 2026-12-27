@@ -13,7 +13,7 @@ public static class ModPresets
 {
     public const string Cursor = "cursor", DeathSound = "death-sound", CharacterSounds = "character-sounds",
         Font = "font", MenuFont = "menu-font", Emoji = "emoji", AvatarBackground = "avatar-background";
-    /// <summary>These are no files: <see cref="Views.GameOverlay"/> draws them over the game.</summary>
+    /// <summary><see cref="Views.GameOverlay"/> draws these over the game. The top bar also changes two pictures.</summary>
     public const string Joining = "joining-screen", TopBar = "top-bar", EscapeMenu = "escape-menu";
     public static readonly string[] JoiningStyles = ["2017", "2018", "2022"];
 
@@ -28,6 +28,7 @@ public static class ModPresets
     /// <summary>Drawn over today's centre menu, so it goes together with option 2 of "old-menu".</summary>
     public static bool HasOldEscapeMenu(Settings s) => s.Mods.Presets.GetValueOrDefault(EscapeMenu) == "2015";
 
+    /// <summary>The bar of 2020 (preset "old-topbar") with other pictures and a dark strip behind it.</summary>
     public static bool HasWideTopBar(Settings s) => s.Mods.Presets.GetValueOrDefault(TopBar) == "2015";
 
     public const string FontFamilies = @"content\fonts\families";
@@ -93,6 +94,15 @@ public static class ModPresets
             files[menus] = () => UseFaces(original(menus), faces);
         }
 
+        if (mods.Presets.GetValueOrDefault(TopBar) == "2015")
+            for (int i = 1; i <= 3; i++)
+            {
+                int times = i;
+                var size = times == 1 ? "" : $"@{times}x";
+                files[$@"content\textures\ui\TopBar\coloredlogo{size}.png"] = () => Views.WideTopBar.LinesInsteadOfLogo(original(@"content\textures\ui\Menu\Hamburger@2x.png"), times);
+                files[$@"content\textures\ui\TopBar\iconBase{size}.png"] = () => Views.WideTopBar.Nothing(times);
+            }
+
         Own(Emoji, @"content\fonts\TwemojiMozilla.ttf");
         if (mods.Presets.GetValueOrDefault(AvatarBackground) == "old") BuiltIn(@"ExtraContent\places\Mobile.rbxl", "avatar-background.rbxl");
         foreach (var side in SkySides) Own(Sky(side), $@"PlatformContent\pc\textures\sky\sky512_{side}.tex");
@@ -123,12 +133,13 @@ public static class ModPresets
     }
 
     /// <summary>Where Roblox's own version of a file is in the installed client, also when a mod has replaced it. Null when there is none.</summary>
-    public static string? RobloxFile(string file)
+    /// <param name="asInGame">The one that a mod has put in its place, if there is one.</param>
+    public static string? RobloxFile(string file, bool asInGame = false)
     {
         if (!Directory.Exists(Paths.Versions)) return null;
         return new DirectoryInfo(Paths.Versions).GetDirectories("version-*").Where(d => File.Exists(Path.Combine(d.FullName, "RobloxPlayerBeta.exe")))
             .OrderByDescending(d => d.CreationTimeUtc)
-            .SelectMany(d => new[] { Path.Combine(d.FullName, ".mimistrap", "originals", file), Path.Combine(d.FullName, file) }) // see Modifications
+            .SelectMany(d => new[] { asInGame ? "" : Path.Combine(d.FullName, ".mimistrap", "originals", file), Path.Combine(d.FullName, file) }) // see Modifications
             .FirstOrDefault(File.Exists);
     }
 

@@ -56,6 +56,15 @@ public static class RobloxMenu
         return null;
     }
 
+    /// <summary>Reset Character. Games can turn it off, and its letters are then only half as bright.</summary>
+    /// <param name="take">Takes a picture of a part of the game's window.</param>
+    public static bool CanReset(MenuSpot spot, double scale, Func<int, int, int, int, ScreenPicture?> take)
+    {
+        double button = (Inner - 16) / 3;
+        return take((int)(spot.Left + (Side + button + 8 + 60) * scale), (int)(spot.Top + spot.Height - (Below + Row / 2 + 12) * scale), (int)((button - 120) * scale), (int)(24 * scale)) is not { } p
+            || p.Pixels.Any(c => ScreenPicture.Split(c) is var (r, g, b) && Math.Min(r, Math.Min(g, b)) >= 205);
+    }
+
     /// <summary>White under exactly one tab and nowhere else in this row of pixels.</summary>
     private static (int Tab, int Tabs)? OpenTab(ScreenPicture p, int y, double scale)
     {
@@ -114,7 +123,7 @@ public sealed class EscapeMenuSkin : Viewbox
     private readonly Border[] _buttons = new Border[Buttons.Length];
     private readonly Func<string, ImageSource?> _icon;
     private readonly Dictionary<string, ImageSource?> _icons = [];
-    private (double Height, int Tab, int Tabs) _shown;
+    private (double Height, int Tab, int Tabs, bool Reset) _shown;
     private int _pointed = -1;
 
     /// <param name="icon">Reads a picture from Roblox's textures\ui folder.</param>
@@ -126,17 +135,18 @@ public sealed class EscapeMenuSkin : Viewbox
     }
 
     /// <param name="height">In Roblox's units, like <see cref="RobloxMenu.PanelWidth"/>.</param>
-    public void Show(double height, int tab, int tabs)
+    public void Show(double height, int tab, int tabs, bool canReset = true)
     {
-        if (_shown == (height, tab, tabs)) return;
-        _shown = (height, tab, tabs);
+        if (_shown == (height, tab, tabs, canReset)) return;
+        _shown = (height, tab, tabs, canReset);
         _pointed = -1;
         _drawing.Children.Clear();
         _drawing.Height = height;
         var all = new RectangleGeometry(new Rect(0, 0, RobloxMenu.PanelWidth, height));
         // today's panel is black. This makes it as grey as the layer around it, and hides its round corners
-        Add(new System.Windows.Shapes.Path { Fill = Colour(0xCDCDCD, 0.16), Data = all }, 0, 0);
-        Add(new System.Windows.Shapes.Path { Fill = Colour(ShadeColour, ShadeAlpha), Data = Geometry.Combine(all, new RectangleGeometry(all.Rect, 10, 10), GeometryCombineMode.Exclude, null) }, 0, 0);
+        var panel = new RectangleGeometry(all.Rect, 10, 10);
+        Add(new System.Windows.Shapes.Path { Fill = Colour(0xCDCDCD, 0.16), Data = panel }, 0, 0);
+        Add(new System.Windows.Shapes.Path { Fill = Colour(ShadeColour, ShadeAlpha), Data = Geometry.Combine(all, panel, GeometryCombineMode.Exclude, null) }, 0, 0);
 
         Add(new Border { Width = RobloxMenu.Inner, Height = RobloxMenu.Row, CornerRadius = new(4), Background = Look.Solid(Slate) }, RobloxMenu.Side, 0);
         var names = tabs == 5 ? new[] { Players, Options, Record, Report, Help } : [Players, Options, Report, Help];
@@ -159,9 +169,10 @@ public sealed class EscapeMenuSkin : Viewbox
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 2, Direction = 270, Opacity = 0.5 },
             };
             Add(_buttons[i], left, top);
-            var key = Picture(@"Settings\Help\" + Buttons[i].Icon, 48, 48, 1);
-            Add(key.Source is not null ? key : new Border { Width = 48, Height = 48, CornerRadius = new(3), BorderThickness = new(3), BorderBrush = Brushes.White, Child = Text(Buttons[i].Key, 42, TextAlignment.Center, 1, 6) }, left + 9, top + 6);
-            Add(Text(Buttons[i].Name, ButtonWidth - 64, TextAlignment.Center, 1), left + 62, top + 15);
+            double seen = i == 1 && !canReset ? 0.5 : 1;
+            var key = Picture(@"Settings\Help\" + Buttons[i].Icon, 48, 48, seen);
+            Add(key.Source is not null ? key : new Border { Width = 48, Height = 48, CornerRadius = new(3), BorderThickness = new(3), BorderBrush = Brushes.White, Child = Text(Buttons[i].Key, 42, TextAlignment.Center, seen, 6) }, left + 9, top + 6);
+            Add(Text(Buttons[i].Name, ButtonWidth - 64, TextAlignment.Center, seen), left + 62, top + 15);
         }
     }
 
@@ -170,11 +181,15 @@ public sealed class EscapeMenuSkin : Viewbox
     {
         double inside = x - RobloxMenu.Side, top = _shown.Height - RobloxMenu.Below - RobloxMenu.Row;
         int at = y >= top && y < top + RobloxMenu.Row && inside >= 0 && inside < RobloxMenu.Inner && inside % (ButtonWidth + Gap) < ButtonWidth ? (int)(inside / (ButtonWidth + Gap)) : -1;
+        if (at == 1 && !_shown.Reset) at = -1;
         if (at == _pointed) return;
         if (_pointed >= 0) _buttons[_pointed].Background = Look.Solid(Slate);
         if (at >= 0) _buttons[at].Background = Look.Solid(Blue);
         _pointed = at;
     }
+
+    /// <summary>Roblox's own mouse pointer is part of the game's picture, so it can only be seen through the page.</summary>
+    public bool Hides(double x, double y) => x < 0 || x > RobloxMenu.PanelWidth || y < RobloxMenu.Row || y > _shown.Height - RobloxMenu.Below - RobloxMenu.Row;
 
     private void Add(FrameworkElement e, double x, double y)
     {

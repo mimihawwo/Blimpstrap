@@ -20,7 +20,7 @@ public class Settings
     public JsonObject FastFlags { get; set; } = new();
     /// <summary>Which flags the old menus are made of. See <see cref="EnginePresets.Complete"/>.</summary>
     public int MenuFlags { get; set; } = CurrentMenuFlags;
-    private const int CurrentMenuFlags = 3;
+    private const int CurrentMenuFlags = 4;
     /// <summary>Off keeps the flags in the settings, but Roblox starts without them.</summary>
     public bool ManageFastFlags { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -160,7 +160,8 @@ public class Settings
         s.FastFlags = new JsonObject();
         if (root.TryGetProperty("FastFlags", out var flags) && flags.ValueKind == JsonValueKind.Object)
             FlagImport.Read(flags.GetRawText(), s.FastFlags).ApplyTo(s.FastFlags);
-        if (!root.TryGetProperty(nameof(MenuFlags), out _) || s.MenuFlags < CurrentMenuFlags) EnginePresets.Complete(s.FastFlags);
+        int menuFlags = root.TryGetProperty(nameof(MenuFlags), out _) ? s.MenuFlags : 0;
+        if (menuFlags < 3) EnginePresets.Complete(s.FastFlags);
         s.MenuFlags = CurrentMenuFlags;
 
         var d = new Settings();
@@ -187,6 +188,8 @@ public class Settings
         s.FlagProfiles = (s.FlagProfiles ?? new()).Where(p => !string.IsNullOrWhiteSpace(p?.Name) && p.Flags is not null).ToList();
         s.Mods ??= d.Mods;
         s.Mods.Repair();
+        // the first builds of 0.10.5 drew the wide top bar over today's, now it is the one from 2020 with other pictures
+        if (menuFlags < 4 && ModPresets.HasWideTopBar(s)) EnginePresets.All.First(p => p.Id == "old-topbar").Set(s.FastFlags, 1);
         if (!double.IsFinite(s.LoaderSoundVolume)) s.LoaderSoundVolume = d.LoaderSoundVolume;
 
         if (!root.TryGetProperty("DiscordMode", out _)) // written by v0.1

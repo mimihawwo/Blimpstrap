@@ -55,6 +55,8 @@ public class OverlayTests105
         Assert.Equal("2018", ModPresets.JoiningStyle(s));
         Assert.True(ModPresets.HasWideTopBar(s));
         Assert.True(SessionWatcher.IsNeeded(s));
+        Assert.All(ModPresets.Files(s.Mods, [], _ => []).Keys, f => Assert.StartsWith(@"content\textures\ui\TopBar\", f)); // the bar's two pictures
+        ModPresets.Set(s.Mods, ModPresets.TopBar, null);
         Assert.Empty(ModPresets.Files(s.Mods, [], _ => []));
         s.Mods.Presets[ModPresets.Joining] = "1999"; // from a newer or damaged file
         Assert.Null(ModPresets.JoiningStyle(s));

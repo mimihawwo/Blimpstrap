@@ -10,7 +10,8 @@ using Mimistrap.Core;
 namespace Mimistrap.Views;
 
 /// <summary>
-/// Old parts of Roblox that are no longer in it, drawn in ordinary windows on top of the game: the joining screens, the wide top bar and the menu of 2015.
+/// Old parts of Roblox that are no longer in it, drawn in ordinary windows on top of the game: the joining screens, the wide top bar,
+/// the menu of 2015, and the two broken buttons of a question Roblox asks with the menu of 2020.
 /// Clicks go through to Roblox. Nothing in Roblox is changed or read, except its log, the place of its window and what the screen shows there.
 /// </summary>
 public sealed class GameOverlay : IDisposable
@@ -21,19 +22,21 @@ public sealed class GameOverlay : IDisposable
 
     private readonly Func<IntPtr> _roblox;
     private readonly string? _style;
-    private readonly bool _topBar, _oldMenu, _unscaled;
+    private readonly bool _topBar, _oldMenu, _sideMenu, _unscaled;
     private readonly DispatcherTimer _timer;
     private OverlayWindow? _joining;
     private JoiningScreen? _screen;
-    private OverlayWindow? _bar, _patch;
-    private IntPtr _thumbnail, _thumbnailOf;
+    private OverlayWindow? _bar;
     private DateTime _hideAt;
     private LoadingEnd _loading = new();
     private bool _canLook;
     private bool _inGame;
     private int _generation;
 
-    public static bool IsNeeded(Settings s) => ModPresets.JoiningStyle(s) is not null || ModPresets.HasWideTopBar(s) || ModPresets.HasOldEscapeMenu(s);
+    public static bool IsNeeded(Settings s) => ModPresets.JoiningStyle(s) is not null || ModPresets.HasWideTopBar(s) || ModPresets.HasOldEscapeMenu(s) || HasSideMenu(s);
+
+    /// <summary>The menu of 2020, option 1 of "old-menu".</summary>
+    private static bool HasSideMenu(Settings s) => EnginePresets.All.First(p => p.Id == "old-menu").Current(s.ActiveFastFlags) == 1;
 
     /// <param name="roblox">The game's window, or zero while there is none.</param>
     public GameOverlay(Settings settings, Func<IntPtr> roblox)
@@ -42,9 +45,11 @@ public sealed class GameOverlay : IDisposable
         _style = ModPresets.JoiningStyle(settings);
         _topBar = ModPresets.HasWideTopBar(settings);
         _oldMenu = ModPresets.HasOldEscapeMenu(settings);
+        _sideMenu = HasSideMenu(settings);
         _unscaled = Flags.Is(settings.ActiveFastFlags, "DFFlagDisableDPIScale", "True");
         _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
         _timer.Tick += (_, _) => Step();
+        _pointerTimer.Tick += (_, _) => StepPointer();
     }
 
     /// <summary>A game was started. The place is not always known yet.</summary>
@@ -52,6 +57,8 @@ public sealed class GameOverlay : IDisposable
     {
         _inGame = false;
         CloseMenu();
+        CloseQuestion();
+        BarAway();
         if (_style is null) return;
         CloseJoining();
         _loading = new();
@@ -92,6 +99,8 @@ public sealed class GameOverlay : IDisposable
         CloseJoining();
         CloseBar();
         CloseMenu();
+        CloseQuestion();
+        ClosePointer();
         _timer.Stop();
     }
 
@@ -120,9 +129,9 @@ public sealed class GameOverlay : IDisposable
         if (roblox == IntPtr.Zero || !IsWindowVisible(roblox) || IsIconic(roblox) || !GetClientRect(roblox, out var size) || size.Right < 200 || size.Bottom < 150)
         {
             _joining?.Away();
-            _bar?.Away();
-            _patch?.Away();
+            BarAway();
             MenuAway();
+            QuestionAway();
             return;
         }
         var corner = new Point();
@@ -132,8 +141,8 @@ public sealed class GameOverlay : IDisposable
         if (_joining is not null && _loading.IsOver(now, () => !_canLook ? false : GetForegroundWindow() != roblox ? null : LoadingEnd.Look(corner.X, corner.Y, size.Right, size.Bottom))
             && now + Fade < _hideAt) _hideAt = now + Fade;
         StepMenu(roblox, corner, size, now);
-        if (_topBar && _inGame && _joining is null) StepBar(roblox, corner, size.Right);
-        else if (_bar is not null) { _bar.Away(); _patch!.Away(); }
+        StepQuestion(roblox, corner, size, now);
+        StepBar(roblox, corner, size, now);
         _timer.Interval = TimeSpan.FromMilliseconds(_joining is not null ? 33 : _menuOpen ? 50 : 100);
     }
 
@@ -147,84 +156,58 @@ public sealed class GameOverlay : IDisposable
 
     // --- the wide top bar ---
 
-    /// <summary>Today's buttons, in Roblox's own pixels: a round one and a pill, from 12 to 56 below the top.</summary>
-    private const int BarHeight = 36, ButtonsLeft = 12, ButtonsRight = 168, ButtonsBottom = 59;
+    private int _barSeen;
+    private (int Width, bool Chat)? _barShape;
+    private DateTime _nextBarLook;
 
-    private void StepBar(IntPtr roblox, Point corner, int width)
+    /// <summary>
+    /// Only while Roblox's own bar is there, which is looked at a few times a second. Two looks in a row must see it before the strip
+    /// appears, and one that doesn't takes it away. While another window is in front it is gone.
+    /// </summary>
+    private void StepBar(IntPtr roblox, Point corner, Rect size, DateTime now)
     {
-        if (_bar is null)
-        {
-            _patch = new OverlayWindow(new Border { Background = Look.Solid(EscapeMenuSkin.ShadeColour) }, seeThrough: false);
-            _bar = new OverlayWindow(TopBarDrawing(), seeThrough: true);
-        }
+        if (!_topBar || !_inGame || _joining is not null || _menuOpen || GetForegroundWindow() != roblox) { BarAway(); return; }
+        if (now < _nextBarLook) return;
+        _nextBarLook = now + TimeSpan.FromMilliseconds(_barSeen > 0 ? 90 : 180);
         double scale = Scale(roblox);
         int Px(double v) => (int)Math.Round(v * scale);
-        // The strip right below today's buttons covers them, so it looks as if they weren't there. Windows draws it live, like a taskbar preview.
-        _patch!.Follow(roblox, corner.X + Px(ButtonsLeft), corner.Y, Px(ButtonsRight - ButtonsLeft), Px(ButtonsBottom));
-        if (_thumbnailOf != roblox)
-        {
-            if (_thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(_thumbnail);
-            _thumbnail = IntPtr.Zero;
-            _thumbnailOf = roblox;
-            if (DwmRegisterThumbnail(_patch.Handle, roblox, out _thumbnail) != 0) { _thumbnail = IntPtr.Zero; Logger.Write("[WARN] The top bar can't cover today's buttons"); }
-        }
-        if (_thumbnail == IntPtr.Zero) _patch.Away();
-        else
-        {
-            var p = new Thumbnail
-            {
-                Flags = 1 | 2 | 4 | 8 | 16, Opacity = (byte)(_menuOpen ? 255 * (1 - EscapeMenuSkin.ShadeAlpha) : 255), // as dark as the rest behind the menu
-                Visible = true, ClientOnly = true,
-                To = new Rect { Right = Px(ButtonsRight - ButtonsLeft), Bottom = Px(ButtonsBottom) },
-                From = new Rect { Left = Px(ButtonsLeft), Top = Px(ButtonsBottom), Right = Px(ButtonsRight), Bottom = Px(ButtonsBottom * 2) },
-            };
-            DwmUpdateThumbnailProperties(_thumbnail, ref p);
-        }
-        _bar.Follow(roblox, corner.X, corner.Y, width, Px(BarHeight));
+        if (ScreenPicture.Take(corner.X + Px(WideTopBar.LookX), corner.Y + Px(WideTopBar.LookY), Px(WideTopBar.LookWidth), Px(WideTopBar.LookHeight)) is not { } p
+            || !WideTopBar.IsThere(p, scale)) { BarAway(); return; }
+        if (++_barSeen < 2) return;
+
+        _bar ??= new OverlayWindow(new Border(), seeThrough: true);
+        var shape = (size.Right, WideTopBar.HasChat(p, scale));
+        if (_barShape != shape) _bar.Content = WideTopBar.Strip(size.Right / scale, shape.Item2);
+        _barShape = shape;
+        _bar.Follow(roblox, corner.X, corner.Y, size.Right, Px(WideTopBar.Height));
+        _bar.KeepOutOfPictures();
+    }
+
+    private void BarAway()
+    {
+        _barSeen = 0;
+        _bar?.Away();
+    }
+
+    private void CloseBar()
+    {
+        _barSeen = 0;
+        _barShape = null;
+        _bar?.Close();
+        _bar = null;
     }
 
     /// <summary>How many pixels one of Roblox's is.</summary>
     private double Scale(IntPtr roblox) => _unscaled ? 1 : GetDpiForWindow(roblox) / 96.0;
-
-    private void CloseBar()
-    {
-        if (_thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(_thumbnail);
-        _thumbnail = _thumbnailOf = IntPtr.Zero;
-        _bar?.Close();
-        _patch?.Close();
-        _bar = _patch = null;
-    }
-
-    /// <summary>
-    /// The bar of 2015 to 2019. The old pictures still come with Roblox. Each one is above the button of today that does the same,
-    /// because the clicks go through: the menu, the list with the backpack in it, and the chat.
-    /// </summary>
-    public static FrameworkElement TopBarDrawing()
-    {
-        var icons = new Canvas { Width = 200, Height = BarHeight, HorizontalAlignment = HorizontalAlignment.Left };
-        foreach (var (file, middle, width, height) in new[] { (@"Menu\Hamburger", 38, 28, 22), (@"Backpack\Backpack", 94, 20, 25), (@"Chat\Chat", 138, 25, 24) })
-        {
-            if (Icon(file) is not { } source) continue;
-            var image = new Image { Source = source, Width = width, Height = height, Stretch = Stretch.Uniform };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            Canvas.SetLeft(image, middle - width / 2.0);
-            Canvas.SetTop(image, (BarHeight - height) / 2.0);
-            icons.Children.Add(image);
-        }
-        // always 36 high inside, however large the window is in pixels
-        return new Border
-        {
-            Background = new SolidColorBrush(Color.FromArgb(102, 0, 0, 0)),
-            Child = new Viewbox { Child = icons, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left },
-        };
-    }
 
     // --- the menu of 2015 ---
 
     private OverlayWindow? _shade, _menu;
     private EscapeMenuSkin? _skin;
     private DateTime _nextLook;
-    private bool _menuOpen, _blind;
+    private DateTime _nextResetLook;
+    private (double X, double Y, double Scale) _menuAt;
+    private bool _menuOpen, _blind, _canReset = true;
 
     /// <summary>
     /// Looks at a narrow strip of the game, five times a second, and only while the player is in a game that is in front.
@@ -244,18 +227,19 @@ public sealed class GameOverlay : IDisposable
             _shade = new OverlayWindow(new Border { Background = Look.Solid(EscapeMenuSkin.ShadeColour) }, seeThrough: false) { Alpha = EscapeMenuSkin.ShadeAlpha };
             _menu = new OverlayWindow(_skin = new EscapeMenuSkin(Icon), seeThrough: true);
         }
-        _skin!.Show(spot.Height / scale, spot.Tab, spot.Tabs);
-        GetCursorPos(out var mouse);
-        _skin.Point((mouse.X - corner.X - spot.Left) / scale, (mouse.Y - corner.Y - spot.Top) / scale);
+        if (now >= _nextResetLook)
+        {
+            _nextResetLook = now + TimeSpan.FromSeconds(0.5);
+            _canReset = RobloxMenu.CanReset(spot, scale, (x, y, w, h) => ScreenPicture.Take(corner.X + x, corner.Y + y, w, h));
+        }
+        _skin!.Show(spot.Height / scale, spot.Tab, spot.Tabs, _canReset);
+        _menuAt = (corner.X + spot.Left, corner.Y + spot.Top, scale);
         var (left, top, width, height) = spot.Pixels;
-        // under the top bar, which stays as it is
-        var above = _topBar ? _patch : null;
-        _menu.Follow(roblox, corner.X + left, corner.Y + top, width, height, above);
-        var holes = new List<(int, int, int, int)> { (left, top, width, height) };
-        if (above is not null) holes.Add(((int)Math.Round(ButtonsLeft * scale), 0, (int)Math.Round((ButtonsRight - ButtonsLeft) * scale), (int)Math.Round(ButtonsBottom * scale)));
-        _shade!.Follow(roblox, corner.X, corner.Y, size.Right, size.Bottom, above);
-        _shade.Leave(size.Right, size.Bottom, holes);
+        _menu.Follow(roblox, corner.X + left, corner.Y + top, width, height);
+        _shade!.Follow(roblox, corner.X, corner.Y, size.Right, size.Bottom);
+        _shade.Leave(size.Right, size.Bottom, (left, top, width, height));
         _menuOpen = true;
+        ShowPointer();
         if (_menu.KeepOutOfPictures() && _shade.KeepOutOfPictures()) return;
         // it would only see itself and stay for ever
         _blind = true;
@@ -266,6 +250,7 @@ public sealed class GameOverlay : IDisposable
     private void MenuAway()
     {
         _menuOpen = false;
+        _nextResetLook = default;
         _menu?.Away();
         _shade?.Away();
     }
@@ -276,6 +261,93 @@ public sealed class GameOverlay : IDisposable
         _menu?.Close();
         _shade?.Close();
         (_menu, _shade, _skin) = (null, null, null);
+    }
+
+    // --- the broken buttons of the closing question ---
+
+    private OverlayWindow? _question;
+    private DateTime _nextQuestionLook;
+    private bool _asking;
+    private (int X, int Y, int W, int H) _questionAt;
+
+    private void StepQuestion(IntPtr roblox, Point corner, Rect size, DateTime now)
+    {
+        if (!_sideMenu || _blind) return;
+        if (!_inGame || _joining is not null || GetForegroundWindow() != roblox) { QuestionAway(); return; }
+        if (now < _nextQuestionLook) return;
+        _nextQuestionLook = now + TimeSpan.FromMilliseconds(_asking ? 90 : 280);
+        double scale = Scale(roblox);
+        int Px(double v) => (int)Math.Round(v * scale);
+        int left = (size.Right - Px(ClosingQuestion.PanelWidth)) / 2, top = (size.Bottom - Px(ClosingQuestion.PanelHeight)) / 2;
+        if (left < 0 || top < 0 || ScreenPicture.Take(corner.X + left, corner.Y + top, Px(ClosingQuestion.PanelWidth), Px(ClosingQuestion.PanelHeight)) is not { } p
+            || !ClosingQuestion.IsThere(p, scale)) { QuestionAway(); return; }
+        _question ??= new OverlayWindow(ClosingQuestion.Buttons(), seeThrough: false);
+        _questionAt = (corner.X + left, corner.Y + top + Px(ClosingQuestion.Top), Px(ClosingQuestion.PanelWidth), Px(ClosingQuestion.Height));
+        _question.Follow(roblox, _questionAt.X, _questionAt.Y, _questionAt.W, _questionAt.H);
+        _asking = true;
+        ShowPointer();
+        if (_question.KeepOutOfPictures()) return;
+        _blind = true; // it would hide what it looks for, and flash
+        CloseQuestion();
+    }
+
+    private void QuestionAway()
+    {
+        _asking = false;
+        _question?.Away();
+    }
+
+    private void CloseQuestion()
+    {
+        _asking = false;
+        _question?.Close();
+        _question = null;
+    }
+
+    // --- the mouse pointer ---
+
+    /// <summary>Roblox draws its pointer into the game, so it disappears behind our solid parts. There, and only there, it is drawn again.</summary>
+    private const int PointerSize = 64;
+    private readonly DispatcherTimer _pointerTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(12) };
+    private OverlayWindow? _pointer;
+
+    private void ShowPointer() { if (!_pointerTimer.IsEnabled) _pointerTimer.Start(); }
+
+    private void StepPointer()
+    {
+        var roblox = _roblox();
+        if (!_menuOpen && !_asking || roblox == IntPtr.Zero || GetForegroundWindow() != roblox || !GetCursorPos(out var mouse)) { _pointer?.Away(); _pointerTimer.Stop(); return; }
+        double scale = Scale(roblox);
+        bool hidden = _asking && mouse.X >= _questionAt.X && mouse.X < _questionAt.X + _questionAt.W && mouse.Y >= _questionAt.Y && mouse.Y < _questionAt.Y + _questionAt.H;
+        if (_menuOpen)
+        {
+            double x = (mouse.X - _menuAt.X) / _menuAt.Scale, y = (mouse.Y - _menuAt.Y) / _menuAt.Scale;
+            _skin!.Point(x, y);
+            hidden = _skin.Hides(x, y);
+        }
+        GetClientRect(roblox, out var size);
+        var corner = new Point();
+        ClientToScreen(roblox, ref corner);
+        hidden &= mouse.X >= corner.X && mouse.Y >= corner.Y && mouse.X < corner.X + size.Right && mouse.Y < corner.Y + size.Bottom; // Windows shows its own outside
+        if (!hidden) { _pointer?.Away(); return; }
+        if (_pointer is null)
+        {
+            ImageSource? arrow = null;
+            if (ModPresets.RobloxFile(@"content\textures\Cursors\KeyboardMouse\ArrowCursor.png", asInGame: true) is { } file)
+                try { arrow = BitmapFrame.Create(new MemoryStream(File.ReadAllBytes(file)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); }
+                catch (Exception ex) { Logger.Write(ex, "The mouse pointer could not be read"); }
+            _pointer = new OverlayWindow(new Image { Source = arrow, Stretch = Stretch.Uniform }, seeThrough: true);
+        }
+        int full = (int)Math.Round(PointerSize * scale); // its middle is the point that clicks
+        _pointer.Follow(roblox, mouse.X - full / 2, mouse.Y - full / 2, full, full);
+        _pointer.KeepOutOfPictures();
+    }
+
+    private void ClosePointer()
+    {
+        _pointerTimer.Stop();
+        _pointer?.Close();
+        _pointer = null;
     }
 
     /// <summary>A picture from Roblox's textures\ui folder. Many old ones still come with it.</summary>
@@ -290,12 +362,6 @@ public sealed class GameOverlay : IDisposable
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] private struct Thumbnail
-    {
-        public int Flags; public Rect To, From; public byte Opacity;
-        [MarshalAs(UnmanagedType.Bool)] public bool Visible;
-        [MarshalAs(UnmanagedType.Bool)] public bool ClientOnly;
-    }
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr h, out Rect rect);
@@ -303,9 +369,6 @@ public sealed class GameOverlay : IDisposable
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr h, ref Point point);
     [DllImport("user32.dll")] private static extern int GetDpiForWindow(IntPtr h);
-    [DllImport("dwmapi.dll")] private static extern int DwmRegisterThumbnail(IntPtr to, IntPtr from, out IntPtr thumbnail);
-    [DllImport("dwmapi.dll")] private static extern int DwmUnregisterThumbnail(IntPtr thumbnail);
-    [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(IntPtr thumbnail, ref Thumbnail properties);
 }
 
 /// <summary>A window without frame that never takes the focus or a click, and stays right on top of another one.</summary>
@@ -381,34 +444,29 @@ internal sealed class OverlayWindow : Window
     }
     private bool _keptOut;
 
-    /// <summary>Leaves these parts of the window out, from its corner.</summary>
-    public void Leave(int w, int h, List<(int X, int Y, int W, int H)> holes)
+    /// <summary>Leaves this part of the window out, from its corner.</summary>
+    public void Leave(int w, int h, (int X, int Y, int W, int H) part)
     {
-        var key = $"{w} {h} {string.Join(' ', holes)}";
-        if (key == _holes) return;
-        _holes = key;
+        if (_left == (w, h, part)) return;
+        _left = (w, h, part);
         var region = CreateRectRgn(0, 0, w, h);
-        foreach (var o in holes)
-        {
-            var hole = CreateRectRgn(o.X, o.Y, o.X + o.W, o.Y + o.H);
-            CombineRgn(region, region, hole, 4 /* the first without the second */);
-            DeleteObject(hole);
-        }
+        var hole = CreateRectRgn(part.X, part.Y, part.X + part.W, part.Y + part.H);
+        CombineRgn(region, region, hole, 4 /* the first without the second */);
+        DeleteObject(hole);
         if (SetWindowRgn(Handle, region, true) == 0) DeleteObject(region); // otherwise it belongs to the window now
     }
-    private string? _holes;
+    private (int, int, (int, int, int, int)) _left;
 
     /// <summary>Above everything while the other window is in front, and otherwise only just above that window.</summary>
-    /// <param name="under">Goes right below this one instead of on top.</param>
-    public void Follow(IntPtr other, int x, int y, int w, int h, OverlayWindow? under = null)
+    public void Follow(IntPtr other, int x, int y, int w, int h)
     {
         if (Handle == IntPtr.Zero) { Show(); ApplyAlpha(); }
         const int noActivate = 0x10, show = 0x40, noMove = 2, noSize = 1;
         bool front = GetForegroundWindow() == other;
         var at = (x, y, w, h, front);
         int flags = noActivate | show | (_shown && (_at.X, _at.Y, _at.W, _at.H) == (x, y, w, h) ? noMove | noSize : 0);
-        if (front && under is { _shown: true }) SetWindowPos(Handle, under.Handle, x, y, w, h, flags);
-        else if (front) SetWindowPos(Handle, -1 /* topmost */, x, y, w, h, flags);
+        if (_shown && _at == at && front) return; // asking for the top again and again makes it flash
+        if (front) SetWindowPos(Handle, -1 /* topmost */, x, y, w, h, flags);
         else if (!_shown || _at != at || !IsAbove(other))
         {
             SetWindowPos(Handle, -2 /* not topmost */, x, y, w, h, flags);

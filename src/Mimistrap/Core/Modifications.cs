@@ -40,7 +40,8 @@ public static class Modifications
 
         var families = ModPacks.FilesIn(Target(ModPresets.FontFamilies))
             .Where(f => changed.GetValueOrDefault(Path.Combine(ModPresets.FontFamilies, f), true)).ToList();
-        var wanted = Wanted(settings, families, f => File.ReadAllBytes(Original(f)));
+        // only a file that was replaced has a copy there
+        var wanted = Wanted(settings, families, f => File.ReadAllBytes(File.Exists(Original(f)) ? Original(f) : Target(f)));
 
         if (changed.Count > 0 || wanted.Count > 0)
         {
@@ -85,7 +86,7 @@ public static class Modifications
         }
         foreach (var pack in settings.Mods.Packs.Where(p => p.Enabled)) AddFolder(ModPacks.Folder(pack), ModPacks.Files(pack));
         foreach (var (file, read) in ModPresets.Files(settings.Mods, families, original)) wanted[file] = read;
-        if (EnginePresets.All.First(p => p.Id == "old-topbar").Current(settings.ActiveFastFlags) == 1) // only that bar still uses this picture
+        if (!ModPresets.HasWideTopBar(settings) && EnginePresets.All.First(p => p.Id == "old-topbar").Current(settings.ActiveFastFlags) == 1) // only that bar still uses this picture
             foreach (var size in new[] { "", "@2x", "@3x" }) wanted[$@"content\textures\ui\TopBar\coloredlogo{size}.png"] = () => ModPresets.Asset($"logo-2021{size}.png");
         if (settings.ApplyModifications) AddFolder(Paths.Modifications, ModPacks.FilesIn(Paths.Modifications).Where(LooseAllowed));
         return wanted;

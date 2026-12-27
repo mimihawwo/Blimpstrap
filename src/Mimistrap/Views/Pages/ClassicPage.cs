@@ -148,21 +148,22 @@ public class ClassicPage : PresetPage
         void Fill() => picker.Show(
             [new(null, Own, () => Pictures.Embedded("topbar-new")),
              new("2020", "2020 to 2023" + (FleasionReady ? "" : " (needs Fleasion)"), () => Pictures.Embedded("topbar-old")),
-             new("2015", "2015 to 2020", () => Pictures.Embedded("topbar-2015"))],
+             new("2015", "2015 to 2020" + (FleasionReady ? "" : " (needs Fleasion)"), () => Pictures.Embedded("topbar-2015"))],
             ModPresets.HasWideTopBar(Settings) ? "2015" : preset.Current(Settings.FastFlags) switch { 0 => null, 1 => "2020", _ => "custom" });
         picker.Chosen += choice =>
         {
-            if (choice == "2020" && !FleasionReady)
+            int flags = choice is null ? 0 : 1; // the one from 2015 is the one from 2020 with other pictures
+            if (flags == 1 && !FleasionReady)
             {
                 SetUpFleasion();
                 if (!FleasionReady) { Fill(); return; }
             }
-            if (preset.Current(Settings.FastFlags) != (choice == "2020" ? 1 : 0)) { Editor.Remember(); preset.Set(Settings.FastFlags, choice == "2020" ? 1 : 0); }
+            if (preset.Current(Settings.FastFlags) != flags) { Editor.Remember(); preset.Set(Settings.FastFlags, flags); }
             ModPresets.Set(Settings.Mods, ModPresets.TopBar, choice == "2015" ? "2015" : null);
             Fill();
         };
         Row("Top bar", "The buttons at the top of a game.", picker, "old wide full width topbar unibar chrome hamburger 2015 2016 2017 2018 2019 2020 " + preset.Keywords)
-            .Help("The one from 2015 is drawn over the game and covers today's buttons. They still work through it: the three lines open the menu, the backpack opens the list with your inventory, and the bubble opens the chat. " + preset.Description + " That one needs Fleasion.");
+            .Help(preset.Description + " The one from 2015 has the three lines instead of the logo, and Blimpstrap draws the dark strip behind the buttons. The strip shows whenever Roblox's bar does, but not in screenshots or recordings. Both need Fleasion.");
         Fill();
         return Fill;
     }
@@ -187,7 +188,7 @@ public class ClassicPage : PresetPage
             p.Set(Settings.FastFlags, option == "2015" ? 2 : int.Parse(option!));
             // today's buttons would still open today's menu
             var bar = EnginePresets.All.First(b => b.Id == "old-topbar");
-            if (p.Id == "old-menu" && option == "1" && !ModPresets.HasWideTopBar(Settings) && bar.Current(Settings.FastFlags) == 0) { bar.Set(Settings.FastFlags, 1); Refresh?.Invoke(); }
+            if (p.Id == "old-menu" && option == "1" && bar.Current(Settings.FastFlags) == 0) { bar.Set(Settings.FastFlags, 1); Refresh?.Invoke(); }
             Fill();
         };
         Row(title, "", picker, $"{p.Title} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}")

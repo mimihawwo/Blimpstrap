@@ -158,11 +158,12 @@ public sealed class ModsTests060 : IDisposable
     [Fact]
     public void Every_old_menu_has_a_name_and_a_picture_for_each_option()
     {
-        foreach (var p in EnginePresets.All.Where(p => p.Section == "Classic menus"))
+        foreach (var p in OldMenus.Presets)
         {
-            var options = ClassicPage.Menus[p.Id].Options;
-            Assert.Equal(p.Options.Length, options.Length);
-            Assert.All(options.Where(o => o.Picture is not ("backpack-new" or "home-new" or "")), o => Assert.NotNull(Pictures.Embedded(o.Picture))); // no clean picture of that one exists yet
+            var (_, line, options) = ClassicPage.Menus[p.Id];
+            Assert.NotEmpty(line);
+            Assert.Equal(p.IsSwitch && options.Length == 0 ? 0 : p.Options.Length, options.Length); // none = a plain switch
+            Assert.All(options, o => Assert.NotNull(Pictures.Embedded(o.Picture)));
         }
         foreach (var size in new[] { "", "@2x", "@3x" }) Assert.NotEmpty(ModPresets.Asset($"logo-2021{size}.png")); // goes with the old top bar
         // the names belong to these flags

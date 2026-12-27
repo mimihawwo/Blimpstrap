@@ -91,9 +91,10 @@ public sealed class FleasionTests105 : IDisposable
     [Fact]
     public void The_side_menu_hides_the_top_bar_that_would_take_its_clicks()
     {
-        var s = Settings.Parse("""{"MenuFlags":2,"FastFlags":{"FIntNewInGameMenuPercentRollout3":"100"}}"""); // from the first build of 0.10.5
+        var s = Settings.Parse("""{"MenuFlags":3,"FastFlags":{"FIntNewInGameMenuPercentRollout3":"100","FIntEducationalPopupDisplayMaxCount":"0"}}"""); // from the first build of 0.10.5
         Assert.Equal("False", (string?)s.FastFlags["FFlagTopBarSignalizeMenuOpen"]);
-        Assert.Equal("0", (string?)s.FastFlags["FIntEducationalPopupDisplayMaxCount"]);
+        Assert.Equal("False", (string?)s.FastFlags["FFlagCoreUiMigrateUIBloxToFoundation3"]);
+        Assert.False(s.FastFlags.ContainsKey("FIntEducationalPopupDisplayMaxCount")); // the question before closing is wanted
         Assert.Equal(1, Menu("old-menu").Current(s.FastFlags));
         Menu("old-menu").Set(s.FastFlags, 0);
         Assert.Empty(s.FastFlags);

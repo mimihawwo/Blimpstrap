@@ -35,8 +35,34 @@ public static class Screenshots
             // the whole page, also what is below the fold
             if (main.CurrentBody is { } body) Save(body, Path.Combine(folder, $"full-{name}.png"), theme);
             foreach (var row in main.RowsOf(name))
-                if (row.Control is Pages.PreviewPicker picker && (row.Title is "Colours" or "Mouse cursor" or "Emoji")) Save(picker.Laid(), Path.Combine(folder, $"pick-{row.Title}.png"), theme);
+                if (row.Control is Pages.PreviewPicker picker && (row.Title is "Colours" or "Mouse cursor" or "Emoji" || row.Section == "Old menus")) Save(picker.Laid(), Path.Combine(folder, $"pick-{row.Title}.png"), theme);
         }
+        // the search, and the folded row it leads to
+        main.SearchBox.Text = "leaderboard";
+        await Settle(300);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "search.png"), theme);
+        var folded = main.RowsOf("Mods").First(r => r.Title == "Leaderboard");
+        main.GoTo(folded);
+        await Settle(600);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-Mods-open.png"), theme);
+        Save(main.CurrentBody!, Path.Combine(folder, "full-Mods-open.png"), theme);
+        // one era, for somebody who has Fleasion on
+        var (flags, presets) = (sample.FastFlags.DeepClone().AsObject(), new Dictionary<string, string>(sample.Mods.Presets));
+        (sample.FleasionMode, sample.FleasionAccepted) = ("Auto", true);
+        OldMenus.Apply(sample, OldMenus.Eras.First(e => e.Id == "2018"));
+        folded.Page.OnShown();
+        main.GoTo(folded.Page.Rows.First(r => r.Section == "Old menus"));
+        await Settle(1800);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-Mods-era.png"), theme);
+        Save(main.CurrentBody!, Path.Combine(folder, "full-Mods-era.png"), theme);
+        (sample.FastFlags, sample.Mods.Presets, sample.FleasionMode, sample.FleasionAccepted) = (flags, presets, "Off", false);
+        folded.Page.OnShown();
+        (main.Width, main.Height) = (main.MinWidth, 770);
+        folded.Page.ScrollTo(folded.Page.Rows.First(r => r.Section == "Old menus"));
+        await Settle(600);
+        Save((FrameworkElement)main.Content, Path.Combine(folder, "page-Mods-narrow.png"), theme);
+        (main.Width, main.Height) = (1080, 770);
+        foreach (var scale in new[] { 1, 1.25, 1.5 }) Sliders(Path.Combine(folder, $"sliders-{scale * 100}.png"), scale);
         main.GoToPage("Settings");
         main.ShowUpdate(new ToolRelease("v9.9.9", "", "", 0));
         main.ShowLinks(@"C:\Games\Oldstrap.exe");
@@ -208,14 +234,14 @@ public static class Screenshots
 
         // the old menu, placed by the same code that finds today's menu in a game. "background.png" in the folder can be a screenshot
         var behind = Path.Combine(folder, "background.png");
-        foreach (var (w, h, tab, tabs, page) in new[] { (1280, 720, 1, 5, 400.0), (1920, 1080, 1, 5, 600.0), (1920, 1080, 0, 4, 600.0), (1280, 720, 0, 5, RobloxMenu.HeightIn(720, 58) - 134) })
+        foreach (var (w, h, tab, tabs, page) in new[] { (1920, 1080, 1, 5, 600.0), (1920, 1080, 0, 4, 600.0), (1280, 720, 0, 5, RobloxMenu.HeightIn(720, 58) - 134) })
         {
             System.Windows.Controls.Grid Scene() => new()
             {
-                Background = new ImageBrush(File.Exists(behind) && page != 400 ? Read(behind) : Pictures("sky-ft")) { Stretch = Stretch.UniformToFill },
+                Background = new ImageBrush(File.Exists(behind) ? Read(behind) : Pictures("sky-ft")) { Stretch = Stretch.UniformToFill },
                 Children = { TodaysMenu(page, tab, tabs) },
             };
-            var name = page == 400 ? "esc-2015" : $"escape-{w}-{tab}";
+            var name = $"escape-{w}-{tab}";
             await Shoot(Scene(), w, h, name + "-today");
             var picture = new FormatConvertedBitmap((BitmapSource)Read(Path.Combine(folder, name + "-today.png")), PixelFormats.Bgr32, null, 0);
             var pixels = new int[w * h];
@@ -224,12 +250,7 @@ public static class Screenshots
             if (found is not { } spot) { Logger.Write($"[WARN] {name}: the menu was not found"); continue; }
             var scene = Scene();
             Cover(scene, spot, w, h, canReset: true);
-            if (page == 400) // for the Mods page
-            {
-                (scene.Width, scene.Height) = (w, h);
-                await Shoot(new System.Windows.Controls.Viewbox { Child = scene }, 560, 315, name);
-            }
-            else await Shoot(scene, w, h, name + "-2015");
+            await Shoot(scene, w, h, name + "-2015");
         }
         static ImageSource? Pictures(string name) => Pages.Pictures.Embedded(name);
     }
@@ -269,6 +290,29 @@ public static class Screenshots
         for (int i = 0; i < 3; i++)
             Add(new System.Windows.Controls.Border { Width = 784 / 3.0, Height = 48, CornerRadius = new(8), Background = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)), Child = new System.Windows.Controls.Grid { Children = { Text(keys[i], 17) }, HorizontalAlignment = HorizontalAlignment.Center } }, 20 + i * (784 / 3.0 + 8), page + 66);
         return new System.Windows.Controls.Border { Background = new SolidColorBrush(Color.FromArgb(179, 0, 0, 0)), CornerRadius = new(10), Child = c, Margin = new Thickness(0, 20, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    /// <summary>The slider at several values, laid out like on a screen with this scaling.</summary>
+    private static void Sliders(string file, double scale)
+    {
+        var column = new System.Windows.Controls.StackPanel { Width = 400, UseLayoutRounding = true };
+        column.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty, "SkyBrush");
+        foreach (var value in new[] { 0, 1, 2, 7, 10, 15, 20, 21 })
+        {
+            var line = Ui.Across(Ui.SliderValue(value == 0 ? "Chosen in Roblox" : $"{value}"), new System.Windows.Controls.Slider { Width = 200, Maximum = 21, Value = value });
+            line.Margin = new Thickness(16, 5, 16, 5);
+            column.Children.Add(line);
+        }
+        VisualTreeHelper.SetRootDpi(column, new DpiScale(scale, scale));
+        column.Measure(new Size(400, double.PositiveInfinity));
+        column.Arrange(new Rect(column.DesiredSize));
+        column.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(column.ActualWidth * scale), (int)Math.Ceiling(column.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(column);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
     }
 
     /// <summary>Far outside every screen and not in the taskbar, so nobody at the PC is disturbed.</summary>

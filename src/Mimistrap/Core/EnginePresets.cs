@@ -47,14 +47,17 @@ public static class EnginePresets
 
     private static PresetOption On(params (string, string)[] flags) => Opt("On", flags);
     private static PresetOption Opt(string label, params (string Name, string Value)[] flags) => new(label, flags.ToDictionary(f => f.Name, f => f.Value));
+    private static PresetOption Texture(string label, int level) => Opt(label, ("DFFlagTextureQualityOverrideEnabled", "True"), ("DFIntTextureQualityOverride", $"{level}"));
     private static PresetOption Default(string label = "Default") => new(label, None);
     private static PresetOption With(this PresetOption option, params (string Name, string Value)[] flags) => option with { With = flags.ToDictionary(f => f.Name, f => f.Value) };
 
     public static readonly EnginePreset[] All =
     {
-        new("quality", "Graphics", "Graphics quality", "Keeps one level, whatever the slider in Roblox says.", "textures level frm render distance performance lighting voxel shadow map future post processing bloom 21",
+        new("quality", "Graphics", "Graphics quality", "Keeps one level. The quality slider inside Roblox then changes nothing, and still shows its own number from 1 to 10.", "textures level frm render distance performance lighting voxel shadow map future post processing bloom 21",
             [Default("Chosen in Roblox"), .. Enumerable.Range(1, 21).Select(n => Opt($"{n}", ("DFIntDebugFRMQualityLevelOverride", $"{n}")))])
             { IsSlider = true, Help = "Roblox has 21 levels, but its own menu only has 10 steps. 1 is the fastest and 21 looks best. Roblox removed the flags for lighting, shadows and effects, but a low level still turns most of that off." },
+        new("textures", "Graphics", "Texture quality", "How sharp the surfaces are. The graphics quality above does not control this.", "blurry sharp low high resolution level",
+            [Default("Automatic"), Texture("Lowest", 0), Texture("Low", 1), Texture("Medium", 2), Texture("High", 3)]),
         new("msaa", "Graphics", "Anti-aliasing quality (MSAA)", "Smooths the edges of things. More costs more graphics power.", "edge smoothing anti aliasing antialiasing",
             [Default("Automatic"), Opt("Off (1x)", ("FIntDebugForceMSAASamples", "1")), Opt("2x", ("FIntDebugForceMSAASamples", "2")), Opt("4x", ("FIntDebugForceMSAASamples", "4"))]),
         new("terrain", "Graphics", "Disable terrain textures", "Flat colours instead of terrain detail.", "performance low end no",
@@ -75,9 +78,9 @@ public static class EnginePresets
 
         new("fullscreen-title", "Screen", "Disable full-screen title bar", "Stops it from showing when the mouse touches the top of the screen.", "alt enter titlebar no",
             [Default("Off"), On(("FIntFullscreenTitleBarTriggerDelayMillis", "3600000"))]),
-        new("hide-gui", "Screen", "Enable ability to hide GUIs", "Hides game and Roblox menus with keyboard shortcuts.", "coregui hud clean allow hiding menus",
-            [Default("Off"), On(("DFIntCanHideGuiGroupId", "32380007"))])
-            { Help = "Ctrl+Shift+G, B, C and N each hide a different part. It only works if your account is in the Roblox group 32380007." },
+        new("hide-gui", "Screen", "Enable ability to hide GUIs", "Hides game and Roblox menus with Ctrl+Shift+G, B, C or N. Your account must be in the Roblox group Corestrap, or nothing happens.", "coregui hud clean allow hiding menus",
+            [Default("Off"), On(("DFIntCanHideGuiGroupId", "32380007")).With(("FFlagUserShowGuiHideToggles", "True"), ("FFlagUserShowGuiHideToggles2", "True"))])
+            { Help = "G, B, C and N each hide a different part. Roblox only allows this to members of one group, and this setting names a group everybody can join: Corestrap, roblox.com/communities/32380007. Join it with the account you play with, then start Roblox again." },
 
         // The client has its own title bar in a test (FFlagCustomTitleBarM1Enabled9, server settings of 21 December 2026).
         new("title-bar", "Window", "Title bar", "Roblox is testing a title bar of its own. Pick the one you like better.", "native windows nav bar navigation titlebar border frame caption",
@@ -85,10 +88,13 @@ public static class EnginePresets
 
         // Names checked in client 0.751. Older eras have no flag left.
         // With TopBarSignalizeMenuOpen the top bar only notices today's menu. It then stays on top of the side menu, and its logo
-        // takes the clicks meant for the one underneath. The count of 0 leaves out a broken "New to the Roblox App" window on closing.
+        // takes the clicks meant for the one underneath. Roblox also swaps parts of the old menu for its new design system
+        // (CoreUiMigrateUIBloxToFoundation3), which leaves grey boxes behind icons; without it the menu uses the parts it was made with. The three dots next to Leave open
+        // nothing in today's Roblox. With the last two flags they only show in games that have a Reset button to put in there.
         new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
             new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")).With(("FFlagTopBarRefactor2", "False"), ("FFlagEnableSideSheet10", "False"),
-                    ("FFlagTopBarSignalizeMenuOpen", "False"), ("FIntEducationalPopupDisplayMaxCount", "0")),
+                    ("FFlagTopBarSignalizeMenuOpen", "False"), ("FFlagCoreUiMigrateUIBloxToFoundation3", "False"),
+                    ("FFlagLuaMenuPerfImprovements", "True"), ("FFlagShowContextMenuWhenButtonsArePresent", "True"), ("FFlagTakeAScreenshotOfThis", "False")),
                 Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")).With(("FFlagEnableSideSheet10", "False")) }),
         new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023. It also brings the shiny logo from 2021 and the thin health bar.", "topbar chrome unibar",
             new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False")).With(("FFlagExperienceMenuGamepadExposureEnabled684", "False"), ("FFlagEnableSideSheet10", "False"), ("FFlagAddTopBarScrim", "False")) }),
@@ -145,7 +151,7 @@ public static class EnginePresets
     public static void Complete(JsonObject flags)
     {
         var before = flags.Select(f => f.Key).ToHashSet();
-        foreach (var n in new[] { "FFlagExpChatNewInputBarDictation", "FFlagLuaAppMoveProfileIntoTopBar", "FFlagLuaAppMoveProfileIntoTopBarIXP", "FFlagTopBarRefactor2" }) flags.Remove(n);
+        foreach (var n in new[] { "FFlagExpChatNewInputBarDictation", "FFlagLuaAppMoveProfileIntoTopBar", "FFlagLuaAppMoveProfileIntoTopBarIXP", "FFlagTopBarRefactor2", "FIntEducationalPopupDisplayMaxCount" }) flags.Remove(n);
         foreach (var (k, v) in Along(flags)) flags.TryAdd(k, v);
         if (!before.SetEquals(flags.Select(f => f.Key))) Logger.Write("The flags of the old menus were completed");
     }

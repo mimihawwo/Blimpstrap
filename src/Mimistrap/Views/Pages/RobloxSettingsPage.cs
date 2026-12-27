@@ -104,18 +104,15 @@ public class RobloxSettingsPage : SettingsPage
 
     private SettingRow Slide(RobloxSetting s, string title, string description, double min, double max, double step, Func<double, string> show, string keywords)
     {
-        var slider = new Slider { Width = 180, Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step * 2, VerticalAlignment = VerticalAlignment.Center };
+        var slider = new Slider { Width = 200, Minimum = min, Maximum = max, TickFrequency = step, IsSnapToTickEnabled = true, SmallChange = step, LargeChange = step * 2 };
         AutomationProperties.SetName(slider, title);
-        var text = Ui.Muted("");
-        text.Width = 66;
-        text.TextAlignment = TextAlignment.Right;
-        text.VerticalAlignment = VerticalAlignment.Center;
+        var text = Ui.SliderValue();
         // the file is written once the slider rests, not at every step on the way
         var rest = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         rest.Tick += (_, _) => { rest.Stop(); Change(() => Set(s, slider.Value)); };
         slider.ValueChanged += (_, e) => { text.Text = show(e.NewValue); if (!_filling) { rest.Stop(); rest.Start(); } };
         _fill.Add(now => { if (rest.IsEnabled) return; slider.Value = now.Number(s); text.Text = show(now.Number(s)); });
-        return Row(title, description, Ui.Across(slider, text), keywords);
+        return Row(title, description, Ui.Across(text, slider), keywords);
     }
 
     private void Change(Action write)

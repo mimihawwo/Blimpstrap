@@ -202,7 +202,8 @@ public partial class MainWindow : Window
         PageHost.Content = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
-    private void GoTo(SettingRow row)
+    /// <summary>What a click on a search result does.</summary>
+    internal void GoTo(SettingRow row)
     {
         SearchBox.Text = "";
         Select(row.Page);

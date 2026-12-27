@@ -113,10 +113,10 @@ public class LoaderPage : SettingsPage
     private void SoundRow()
     {
         var name = new TextBox { Width = 170, IsReadOnly = true, Text = Path.GetFileName(Settings.LoaderSoundPath) ?? "" };
-        var volume = new Slider { Width = 90, Minimum = 0, Maximum = 1, Value = Settings.LoaderSoundVolume, VerticalAlignment = System.Windows.VerticalAlignment.Center };
+        var volume = new Slider { Width = 90, Minimum = 0, Maximum = 1, Value = Settings.LoaderSoundVolume, ToolTip = "Volume" };
         System.Windows.Automation.AutomationProperties.SetName(volume, "Launch sound volume");
         volume.ValueChanged += (_, e) => Settings.LoaderSoundVolume = Math.Round(e.NewValue, 2);
-        Row("Launch sound", "Off unless you pick a file.", Ui.Across(name, volume,
+        Row("Launch sound", "Off unless you pick a file.", Ui.Across(name, Ui.Glyph("\uE767", 15), volume,
             Ui.Button("Browse", () =>
             {
                 var dlg = new OpenFileDialog { Title = "Choose a sound", Filter = "Sounds (*.mp3;*.wav;*.wma;*.m4a)|*.mp3;*.wav;*.wma;*.m4a" };

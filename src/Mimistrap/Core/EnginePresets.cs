@@ -84,8 +84,11 @@ public static class EnginePresets
             [Default("Roblox decides"), Opt("The one from Windows", ("FFlagCustomTitleBarM1Enabled9", "False")), Opt("Roblox's own", ("FFlagCustomTitleBarM1Enabled9", "True"))]),
 
         // Names checked in client 0.751. Older eras have no flag left.
+        // With TopBarSignalizeMenuOpen the top bar only notices today's menu. It then stays on top of the side menu, and its logo
+        // takes the clicks meant for the one underneath. The count of 0 leaves out a broken "New to the Roblox App" window on closing.
         new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
-            new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")).With(("FFlagTopBarRefactor2", "False"), ("FFlagEnableSideSheet10", "False")),
+            new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")).With(("FFlagTopBarRefactor2", "False"), ("FFlagEnableSideSheet10", "False"),
+                    ("FFlagTopBarSignalizeMenuOpen", "False"), ("FIntEducationalPopupDisplayMaxCount", "0")),
                 Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")).With(("FFlagEnableSideSheet10", "False")) }),
         new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023. It also brings the shiny logo from 2021 and the thin health bar.", "topbar chrome unibar",
             new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False")).With(("FFlagExperienceMenuGamepadExposureEnabled684", "False"), ("FFlagEnableSideSheet10", "False"), ("FFlagAddTopBarScrim", "False")) }),

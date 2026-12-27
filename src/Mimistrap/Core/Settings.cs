@@ -19,7 +19,8 @@ public class Settings
     /// <summary>Raw FastFlags written to ClientSettings/ClientAppSettings.json (Player only).</summary>
     public JsonObject FastFlags { get; set; } = new();
     /// <summary>Which flags the old menus are made of. See <see cref="EnginePresets.Complete"/>.</summary>
-    public int MenuFlags { get; set; } = 2;
+    public int MenuFlags { get; set; } = CurrentMenuFlags;
+    private const int CurrentMenuFlags = 3;
     /// <summary>Off keeps the flags in the settings, but Roblox starts without them.</summary>
     public bool ManageFastFlags { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -159,8 +160,8 @@ public class Settings
         s.FastFlags = new JsonObject();
         if (root.TryGetProperty("FastFlags", out var flags) && flags.ValueKind == JsonValueKind.Object)
             FlagImport.Read(flags.GetRawText(), s.FastFlags).ApplyTo(s.FastFlags);
-        if (!root.TryGetProperty(nameof(MenuFlags), out _)) EnginePresets.Complete(s.FastFlags);
-        s.MenuFlags = 2;
+        if (!root.TryGetProperty(nameof(MenuFlags), out _) || s.MenuFlags < CurrentMenuFlags) EnginePresets.Complete(s.FastFlags);
+        s.MenuFlags = CurrentMenuFlags;
 
         var d = new Settings();
         s.Theme ??= d.Theme;

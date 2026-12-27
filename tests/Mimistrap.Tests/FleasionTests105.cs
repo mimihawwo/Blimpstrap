@@ -88,6 +88,17 @@ public sealed class FleasionTests105 : IDisposable
         Assert.False(Settings.Parse(s.ToJson()).FastFlags.ContainsKey("FFlagExpChatDictation3"));
     }
 
+    [Fact]
+    public void The_side_menu_hides_the_top_bar_that_would_take_its_clicks()
+    {
+        var s = Settings.Parse("""{"MenuFlags":2,"FastFlags":{"FIntNewInGameMenuPercentRollout3":"100"}}"""); // from the first build of 0.10.5
+        Assert.Equal("False", (string?)s.FastFlags["FFlagTopBarSignalizeMenuOpen"]);
+        Assert.Equal("0", (string?)s.FastFlags["FIntEducationalPopupDisplayMaxCount"]);
+        Assert.Equal(1, Menu("old-menu").Current(s.FastFlags));
+        Menu("old-menu").Set(s.FastFlags, 0);
+        Assert.Empty(s.FastFlags);
+    }
+
     [Theory] // lines from Fleasion 2.5.1
     [InlineData("[TLS] Live TLS splice transport ready; awaiting routed application traffic to verify decryption\n[TLS] Live TLS splice decrypted application traffic for clientsettingscdn.roblox.com; HTTP interception is active", true)]
     [InlineData("[TLS] Live TLS splice transport ready; awaiting routed application traffic to verify decryption\n[TLS] Live TLS splice decrypted application traffic for assetdelivery.roblox.com; HTTP interception is active", false)]

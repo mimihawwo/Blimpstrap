@@ -77,6 +77,7 @@ public abstract class PresetPage : SettingsPage
     private void Set(EnginePreset p, int option, bool remember = true)
     {
         if (_refreshing) return;
+        if (option > 0 && !p.Supported && !Fleasion.IsOn(Settings) && !FleasionWarning.TurnOn(Settings, Window.GetWindow(this))) { OnShown(); return; }
         if (remember) Editor.Remember();
         p.Set(Settings.FastFlags, option);
     }

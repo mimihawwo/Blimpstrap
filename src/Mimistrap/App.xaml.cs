@@ -20,7 +20,7 @@ public partial class App : Application
         };
 
         var settings = Settings.Load();
-        if (e.Args.FirstOrDefault() != "--screenshots") Installation.Locate(); // taking pictures must not touch the installation
+        if (e.Args.FirstOrDefault() is not ("--screenshots" or "--game-pictures")) Installation.Locate(); // taking pictures must not touch the installation
         FocusOutline.Use();
         Ui.ApplyTheme(settings.Theme, settings.AppColours);
         History.Load(); // also deletes games older than five days
@@ -37,6 +37,12 @@ public partial class App : Application
             _ = LaunchAsync(settings, null, e.Args.ElementAtOrDefault(1) != SelfUpdate.SkipArgument);
         else if (arg == "--screenshots" && e.Args.Length > 1)
             _ = ScreenshotsAsync(e.Args[1], e.Args.ElementAtOrDefault(2) ?? "Dark");
+        else if (arg == "--game-pictures" && e.Args.Length > 1)
+            _ = Views.Screenshots.GamePicturesAsync(e.Args[1], e.Args[2..]).ContinueWith(t =>
+            {
+                if (t.Exception is { } x) Logger.Write(x, "Pictures failed");
+                Dispatcher.Invoke(Shutdown);
+            });
         else if (arg == "--uninstall")
         {
             Ui.InFront(new UninstallWindow()).ShowDialog();

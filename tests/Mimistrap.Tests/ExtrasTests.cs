@@ -74,6 +74,18 @@ public sealed class ExtrasTests : IDisposable
     }
 
     [Fact]
+    public void An_account_test_cannot_bring_the_new_menu_back()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Fleasion.SettingsFile)!);
+        var written = Fleasion.SyncFlags(Obj("""{"FFlagPlayerListReskin4":"False","FFlagDisablePostFx":"True"}"""), Array.Empty<string>());
+        Assert.Equal("False", (string?)Saved()["custom_fflags"]!["FFlagPlayerListReskin4_IXP"]);
+        Assert.Equal(3, Saved()["custom_fflags"]!.AsObject().Count); // the other flag has no test
+
+        Fleasion.SyncFlags(Obj("{}"), written);
+        Assert.Empty(Saved()["custom_fflags"]!.AsObject());
+    }
+
+    [Fact]
     public void Fleasion_settings_are_not_created_or_replaced_without_need()
     {
         Assert.Empty(Fleasion.SyncFlags(Obj("""{"FFlagDebugSkyGray":"True"}"""), Array.Empty<string>()));
@@ -83,6 +95,64 @@ public sealed class ExtrasTests : IDisposable
         File.WriteAllText(Fleasion.SettingsFile, "{ damaged");
         Assert.ThrowsAny<Exception>(() => Fleasion.SyncFlags(Obj("""{"FFlagX":"1"}"""), Array.Empty<string>()));
         Assert.Equal("{ damaged", File.ReadAllText(Fleasion.SettingsFile));
+    }
+
+    private void FleasionHas(string json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Fleasion.SettingsFile)!);
+        File.WriteAllText(Fleasion.SettingsFile, json);
+    }
+
+    [Theory]
+    [InlineData("""{"FFlagX":true}""", "", true)] // new
+    [InlineData("""{"FFlagOurs":false}""", "FFlagOurs", true)] // other value
+    [InlineData("{}", "FFlagOurs", true)] // taken out
+    [InlineData("""{"FFlagOurs":true}""", "FFlagOurs", false)]
+    [InlineData("""{"FFlagOurs":true}""", "FFlagOurs,FFlagGone", false)] // someone already took the other one out in Fleasion
+    [InlineData("{}", "FFlagGone", false)]
+    [InlineData("""{"FFlagDebugSkyGray":"True"}""", "", false)] // Roblox accepts this one itself
+    public void Fleasion_settings_are_only_written_when_a_flag_changed(string flags, string previous, bool expected)
+    {
+        const string before = """{"theme":"Dark","custom_fflags_enabled":true,"custom_fflags":{"FFlagTheirs":"1","FFlagOurs":"True"}}""";
+        FleasionHas(before);
+        Fleasion.SyncFlags(Obj(flags), previous.Split(',', StringSplitOptions.RemoveEmptyEntries), out var changed);
+        Assert.Equal(expected, changed);
+        Assert.Equal(expected, File.ReadAllText(Fleasion.SettingsFile) != before);
+        Assert.Equal("1", (string?)Saved()["custom_fflags"]!["FFlagTheirs"]);
+    }
+
+    [Fact]
+    public void Turning_fleasions_flags_back_on_counts_as_a_change()
+    {
+        FleasionHas("""{"custom_fflags_enabled":false,"custom_fflags":{"FFlagX":"1"}}""");
+        Fleasion.SyncFlags(Obj("""{"FFlagX":"1"}"""), new[] { "FFlagX" }, out var changed);
+        Assert.True(changed);
+        Assert.True((bool)Saved()["custom_fflags_enabled"]!);
+    }
+
+    [Fact]
+    public void Open_fleasion_gets_changed_flags_and_asks_for_a_restart_once()
+    {
+        FleasionHas("""{"custom_fflags_enabled":true,"custom_fflags":{"FFlagOld":"1"}}""");
+        var state = new State { FleasionFlags = { "FFlagOld" } };
+        var settings = new Settings { FastFlags = Obj("""{"FFlagNew":true}""") };
+
+        Assert.True(Fleasion.UpdateRunning(settings, state));
+        Assert.Equal(new[] { "FFlagNew" }, state.FleasionFlags);
+        Assert.Equal("""{"FFlagNew":"True"}""", Saved()["custom_fflags"]!.ToJsonString());
+
+        Assert.False(Fleasion.UpdateRunning(settings, state));
+        Assert.Equal(new[] { "FFlagNew" }, state.FleasionFlags);
+    }
+
+    [Fact]
+    public void Open_fleasion_with_unreadable_settings_does_not_stop_the_launch()
+    {
+        FleasionHas("{ damaged");
+        var state = new State { FleasionFlags = { "FFlagOld" } };
+        Assert.False(Fleasion.UpdateRunning(new Settings { FastFlags = Obj("""{"FFlagNew":true}""") }, state));
+        Assert.Equal("{ damaged", File.ReadAllText(Fleasion.SettingsFile));
+        Assert.Equal(new[] { "FFlagOld" }, state.FleasionFlags); // so the next launch still knows what to take out
     }
 
     [Fact]
@@ -118,7 +188,7 @@ public sealed class ExtrasTests : IDisposable
 
     [Fact]
     public void Unknown_fleasion_mode_falls_back() =>
-        Assert.Equal("Auto", Settings.Parse("""{"DiscordMode":"Off","FleasionMode":"x"}""").FleasionMode);
+        Assert.Equal("Off", Settings.Parse("""{"DiscordMode":"Off","FleasionMode":"x"}""").FleasionMode);
 
     [Fact]
     public void Shaders_load_only_used_effects_unless_the_user_chose_otherwise()

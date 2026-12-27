@@ -11,28 +11,44 @@ public class SessionWatcher
     private readonly Settings _settings;
     private readonly Process _roblox;
     private readonly LaunchResult _launch;
-    private readonly ActivityWatcher _watcher = new();
+    private readonly ActivityWatcher _watcher;
     private readonly CancellationTokenSource _cts = new();
     private readonly List<Task> _work = new();
     private GameSession? _current;
     private GameInfo? _info;
     private DiscordPresence? _presence;
 
+    /// <summary>Roblox's protection ended a game. Raised once.</summary>
+    public event Action? Kicked;
+    private bool _wasKicked;
+
     public SessionWatcher(Settings settings, LaunchResult launch)
     {
         _settings = settings; _launch = launch; _roblox = launch.Process;
+        _watcher = new() { Pace = TimeSpan.FromMilliseconds(Views.GameOverlay.IsNeeded(settings) ? 60 : 500) };
     }
 
     private static bool DiscordWanted(Settings s) => s.DiscordMode != "Off";
 
     public static bool IsNeeded(Settings s) =>
         DiscordWanted(s) || s.GameNameInTitle || s.GameIconOnWindow || s.Borderless || s.KeepHistory || s.ExitOnLeave
-        || s.MultiInstance || s.ShadersEnabled || s.Programs.Any(p => p.CloseAfter); // all last as long as the window does
+        || s.MultiInstance || s.ShadersEnabled || Views.GameOverlay.IsNeeded(s) || s.Programs.Any(p => p.CloseAfter)
+        || Fleasion.IsOn(s); // all last as long as the window does
 
     public async Task RunAsync()
     {
         if (!IsNeeded(_settings)) return;
         using var window = new RobloxWindow(_roblox);
+        using var overlay = Views.GameOverlay.IsNeeded(_settings) ? new Views.GameOverlay(_settings, () => window.Handle) : null;
+        if (overlay is not null)
+        {
+            var place = _launch.Place; // only the first game comes from the link
+            _watcher.JoinStarted += () => { overlay.Start(place); place = null; };
+            _watcher.JoinFound += overlay.Joining;
+            _watcher.JoinLoaded += overlay.Loaded;
+            _watcher.JoinEnded += overlay.Stop;
+        }
+        _watcher.Kicked += () => { if (_wasKicked) return; _wasKicked = true; Logger.Write("Roblox kicked the player (268)"); Kicked?.Invoke(); };
         _watcher.GameJoined += s => _work.Add(Guard(OnJoinedAsync(s, window)));
         _watcher.GameLeft += () => _work.Add(Guard(OnLeftAsync(window)));
         _work.Add(Guard(_watcher.WatchAsync(_launch.LogsBefore, _cts.Token)));

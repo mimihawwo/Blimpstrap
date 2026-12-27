@@ -2,7 +2,12 @@ using System.Diagnostics;
 
 namespace Mimistrap.Core;
 
-public record LaunchResult(Process Process, HashSet<string> LogsBefore, bool OnlyClient, bool WithFleasion);
+public record LaunchResult(Process Process, HashSet<string> LogsBefore, bool OnlyClient)
+{
+    /// <summary>The game in the link that started Roblox.</summary>
+    public long? Place { get; init; }
+    public FleasionStart Fleasion { get; init; } = new(false);
+}
 
 /// <summary>Update check, install, mods/flags, then start Roblox. Runs off the UI thread.</summary>
 public class Launcher
@@ -79,9 +84,9 @@ public class Launcher
         var versionGuid = await PrepareAsync(ct);
         ct.ThrowIfCancellationRequested();
 
-        // Fleasion clears Roblox's cache while it starts and closes open windows for that, so never start it next to one
-        var fleasion = (LaunchController.RunningClients() == 0 || Fleasion.Running())
-                       && await Fleasion.PrepareAsync(_settings, _state, s => Status?.Invoke(s), ct);
+        var fleasion = await Fleasion.PrepareAsync(_settings, _state, versionGuid, s => Status?.Invoke(s), ct);
+        // it has a page for the same file and may have put its own version there while it closed or started
+        if (fleasion.InUse) Modifications.WriteFastFlags(versionGuid, _settings.ActiveFastFlags);
         _state.Save();
         ct.ThrowIfCancellationRequested();
 
@@ -98,6 +103,6 @@ public class Launcher
         if (onlyClient) ShaderFrameLimit.Apply(_settings);
         var logs = ActivityWatcher.ExistingLogs();
         var process = Process.Start(start) ?? throw new InvalidOperationException("Failed to start Roblox");
-        return new LaunchResult(process, logs, onlyClient, fleasion);
+        return new LaunchResult(process, logs, onlyClient) { Fleasion = fleasion };
     }
 }

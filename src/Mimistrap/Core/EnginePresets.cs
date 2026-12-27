@@ -2,7 +2,14 @@ using System.Text.Json.Nodes;
 
 namespace Mimistrap.Core;
 
-public record PresetOption(string Label, IReadOnlyDictionary<string, string> Flags);
+public record PresetOption(string Label, IReadOnlyDictionary<string, string> Flags)
+{
+    /// <summary>
+    /// Flags that are set along with it, because some accounts would otherwise still get the new look. Several presets can
+    /// share one, so it never says which option is chosen.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> With { get; init; } = new Dictionary<string, string>();
+}
 
 /// <summary>A named setting that is stored as one or more FastFlags. First option is always "leave it to Roblox".</summary>
 public record EnginePreset(string Id, string Section, string Title, string Description, string Keywords, PresetOption[] Options)
@@ -29,6 +36,8 @@ public record EnginePreset(string Id, string Section, string Title, string Descr
     {
         foreach (var n in FlagNames.ToList()) flags.Remove(n);
         foreach (var (k, v) in Options[option].Flags) flags[k] = v;
+        foreach (var n in Options.SelectMany(o => o.With.Keys).Distinct().Where(n => !EnginePresets.Along(flags).ContainsKey(n))) flags.Remove(n);
+        foreach (var (k, v) in Options[option].With) flags[k] = v;
     }
 }
 
@@ -39,6 +48,7 @@ public static class EnginePresets
     private static PresetOption On(params (string, string)[] flags) => Opt("On", flags);
     private static PresetOption Opt(string label, params (string Name, string Value)[] flags) => new(label, flags.ToDictionary(f => f.Name, f => f.Value));
     private static PresetOption Default(string label = "Default") => new(label, None);
+    private static PresetOption With(this PresetOption option, params (string Name, string Value)[] flags) => option with { With = flags.ToDictionary(f => f.Name, f => f.Value) };
 
     public static readonly EnginePreset[] All =
     {
@@ -75,26 +85,65 @@ public static class EnginePresets
 
         // Names checked in client 0.751. Older eras have no flag left.
         new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
-            new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")),
-                Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")) }),
+            new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")).With(("FFlagTopBarRefactor2", "False"), ("FFlagEnableSideSheet10", "False")),
+                Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")).With(("FFlagEnableSideSheet10", "False")) }),
         new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023. It also brings the shiny logo from 2021 and the thin health bar.", "topbar chrome unibar",
-            new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False"), ("FFlagTopBarRefactor2", "False")) }),
+            new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False")).With(("FFlagExperienceMenuGamepadExposureEnabled684", "False"), ("FFlagEnableSideSheet10", "False"), ("FFlagAddTopBarScrim", "False")) }),
         new("old-leaderboard", "Classic menus", "Old leaderboard", "The player list from before the 2026 redesign.", "playerlist players",
-            new[] { Default("Off"), On(("FFlagPlayerListReskin4", "False")) }),
+            new[] { Default("Off"), On(("FFlagPlayerListReskin4", "False")).With(("FFlagPlayerListTwoTabsOnLegacy", "False"), ("FFlagPlayerListFoundationSubscriptionIcon", "False")) }),
         new("old-chatbar", "Classic menus", "Old chat box", "The place where you type, from before its redesign.", "chat input bar",
-            new[] { Default("Off"), On(("FFlagExpChatNewInputBar4", "False"), ("FFlagExpChatNewInputBarDictation", "False")) }),
-        new("old-loading", "Classic menus", "Old joining screen", "The screen from before the tilted picture of 2026.", "loading join tilt",
-            new[] { Default("Off"), On(("FFlagEnableTiltLoadingScreen5", "False")) }),
+            new[] { Default("Off"), On(("FFlagExpChatNewInputBar4", "False")).With(("FFlagExpChatDictation3", "False"), ("FFlagExpChatContinuousDictation", "False"), ("FFlagExpChatPresetButtonOldInputBarV2", "False")) }),
+        new("old-chat-tabs", "Classic menus", "Chat tabs", "Only the chat of the game, like before 2025. This also takes away the chat with other servers.", "global universe chat tab",
+            new[] { Default("Off"), On(("FFlagTextChatEnableUniverseChatTabs11", "False")) }),
         new("old-backpack", "Classic menus", "Old tool bar", "The numbered boxes from before the 2026 test. If your account isn't in that test, you already have them.", "backpack hotbar inventory tools gear",
             new[] { Default("Off"), On(("FFlagEnableNewBackpackV5", "False")) }),
+        new("old-hurt", "Classic menus", "Red flash when hurt", "The red edges that grow when your character takes damage, from before the new effect.", "damage health overlay vignette",
+            new[] { Default("Off"), On(("FFlagUseNewHurtOverlayImage", "False"), ("FFlagUseNewHurtOverlayAnimation", "False")) }),
+        new("old-inspect", "Classic menus", "Inspect window", "The window that shows what another player is wearing, from 2019 to 2025.", "avatar outfit inspect buy",
+            new[] { Default("Off"), On(("FFlagEnableInspectAndBuyV2RootFlag2", "False")) }),
+        new("old-shop", "Classic menus", "Shop button", "The little shop building instead of the basket.", "store icon basket",
+            new[] { Default("Off"), On(("FFlagExperienceShopNewIconography", "False")) }),
+        new("old-green", "Classic menus", "Play buttons", "Green play buttons in the Roblox app. They only show while you use Roblox's own Classic theme, which you pick in Roblox's settings.", "green classic theme app colour",
+            new[] { Default("Off"), On(("FFlagAppClassicThemeGreenButtonColors", "True")) }),
         // Names read from UniversalApp.rbxm of client 0.751. The Classic app theme has no switch left in it.
         new("old-home", "Classic menus", "Old Home screen", "The Home code from before the 2026 rebuild, without the new side panel and with your name on the page itself. Roblox still fills it with today's games and tiles, so it is close to the pictures, not the same.", "home page app start side bar more navigation",
-            new[] { Default("Off"), On(("FFlagLuaAppEnableSduiHomePage3", "False"), ("FFlagEnableFlyoutSidePanel15", "False"), ("FFlagLuaAppMoveProfileIntoTopBar", "False"), ("FFlagLuaAppMoveProfileIntoTopBarIXP", "False")) }),
+            new[] { Default("Off"), On(("FFlagLuaAppEnableSduiHomePage3", "False"), ("FFlagEnableFlyoutSidePanel15", "False"))
+                .With(("FIntFlyoutTestVariantRollout12", "0"), ("FIntFlyoutAmpGatedVariant", "0"), ("FFlagRemoveMobileHomeProfileHeader_v2", "False"), ("FFlagLuaAppGenreRatingFooter", "False")) }),
     };
+
+    /// <summary>
+    /// Flags Roblox also tests on some accounts. For those the server sends a second entry, name_IXP, that puts the account's
+    /// test group over the plain value. Read from the server settings of 27 December 2026.
+    /// </summary>
+    private static readonly HashSet<string> Tested = new()
+    {
+        "FFlagAppClassicThemeGreenButtonColors", "FFlagCustomTitleBarM1Enabled9", "FFlagEnableInspectAndBuyV2RootFlag2", "FFlagEnableNewBackpackV5",
+        "FFlagEnableSideSheet10", "FFlagExpChatContinuousDictation", "FFlagExpChatDictation3", "FFlagExpChatNewInputBar4",
+        "FFlagExperienceMenuGamepadExposureEnabled684", "FFlagPlayerListReskin4", "FFlagPlayerListTwoTabsOnLegacy", "FFlagRefactorHelpPage5",
+        "FFlagRefactorPeoplePage9", "FFlagRemoveMobileHomeProfileHeader_v2", "FFlagSwitchOverToAbuseReportMenuV2", "FFlagTopBarRefactor2",
+        "FIntFlyoutTestVariantRollout12",
+    };
+
+    /// <summary>The entry that ends the test for this flag, so the account's test group can't undo the player's choice.</summary>
+    public static string? TestEntry(string name) => Tested.Contains(name) ? name + "_IXP" : null;
 
     /// <summary>The old low-end settings. Terrain only does something while Fleasion is on.</summary>
     public static readonly (string Id, int Option)[] OlderPc = { ("quality", 1), ("msaa", 1), ("grass", 1), ("terrain", 1) };
 
     /// <summary>True when a setting on the page is switched to an option that uses this flag.</summary>
-    public static bool Sets(JsonObject flags, string name) => All.Any(p => p.FlagNames.Contains(name) && p.Current(flags) > 0);
+    public static bool Sets(JsonObject flags, string name) => 
+        All.Any(p => p.FlagNames.Contains(name) && p.Current(flags) > 0) || Along(flags).ContainsKey(name);
+
+    /// <summary>The flags that belong along with what is chosen now.</summary>
+    public static Dictionary<string, string> Along(JsonObject flags) =>
+        All.Select(p => (p, now: p.Current(flags))).Where(x => x.now > 0).SelectMany(x => x.p.Options[x.now].With).DistinctBy(f => f.Key).ToDictionary();
+
+    /// <summary>Up to 0.10.4 the old menus missed some flags and set others that do nothing.</summary>
+    public static void Complete(JsonObject flags)
+    {
+        var before = flags.Select(f => f.Key).ToHashSet();
+        foreach (var n in new[] { "FFlagExpChatNewInputBarDictation", "FFlagLuaAppMoveProfileIntoTopBar", "FFlagLuaAppMoveProfileIntoTopBarIXP", "FFlagTopBarRefactor2" }) flags.Remove(n);
+        foreach (var (k, v) in Along(flags)) flags.TryAdd(k, v);
+        if (!before.SetEquals(flags.Select(f => f.Key))) Logger.Write("The flags of the old menus were completed");
+    }
 }

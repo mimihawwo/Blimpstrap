@@ -13,6 +13,20 @@ public static class ModPresets
 {
     public const string Cursor = "cursor", DeathSound = "death-sound", CharacterSounds = "character-sounds",
         Font = "font", MenuFont = "menu-font", Emoji = "emoji", AvatarBackground = "avatar-background";
+    /// <summary>These two are no files: <see cref="Views.GameOverlay"/> draws them over the game.</summary>
+    public const string Joining = "joining-screen", TopBar = "top-bar";
+    public static readonly string[] JoiningStyles = ["2017", "2018", "2022"];
+
+    /// <summary>One of <see cref="JoiningStyles"/>, or null for Roblox's own.</summary>
+    public static string? JoiningStyle(Settings s) =>
+        s.Mods.Presets.TryGetValue(Joining, out var style) ? JoiningStyles.Contains(style) ? style : null
+        : s.FastFlags[TiltFlag]?.ToString().Equals("False", StringComparison.OrdinalIgnoreCase) == true ? "2022" : null;
+
+    /// <summary>How the 2022 screen was chosen up to 0.10.4. It only worked with Fleasion.</summary>
+    public const string TiltFlag = "FFlagEnableTiltLoadingScreen5";
+
+    public static bool HasWideTopBar(Settings s) => s.Mods.Presets.GetValueOrDefault(TopBar) == "2015";
+
     public const string FontFamilies = @"content\fonts\families";
     public static readonly string[] SkySides = ["bk", "dn", "ft", "lf", "rt", "up"];
     public static string Sky(string side) => "sky-" + side;

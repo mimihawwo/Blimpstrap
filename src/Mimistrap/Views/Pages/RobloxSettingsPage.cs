@@ -131,7 +131,7 @@ public class RobloxSettingsPage : SettingsPage
         _filling = true;
         try
         {
-            bool fleasion = Core.Fleasion.IsInstalled && Settings.FleasionMode != "Off";
+            bool fleasion = Core.Fleasion.IsOn(Settings);
             _bar.IsEnabled = fleasion || Screenshots.Active;
             _bar.SelectedIndex = _barPreset.Current(Settings.FastFlags);
             _barRow.Description = _barPreset.Description + (fleasion ? "" : " Needs Fleasion.");

@@ -48,6 +48,11 @@ public static class Screenshots
         Save((FrameworkElement)terms.Content, Path.Combine(folder, "terms.png"), theme);
         File.AppendAllText(Path.Combine(folder, "frame.txt"), Chrome.Report(terms));
         terms.Hide();
+        var fleasion = FleasionWarning.Sample();
+        Away(fleasion).Show();
+        await Settle(400);
+        Save((FrameworkElement)fleasion.Content, Path.Combine(folder, "fleasion-warning.png"), theme);
+        fleasion.Hide();
         var uninstall = new UninstallWindow { ShowActivated = false };
         Away(uninstall).Show();
         await Settle(300);
@@ -133,6 +138,40 @@ public static class Screenshots
             Save((FrameworkElement)w.Content, Path.Combine(folder, $"loader-{style.Id}.png"), "Light");
             w.CloseLoader();
         }
+    }
+
+    /// <summary>"--game-pictures folder [icon wide name creator]": the drawings that go over the game. Also makes the previews for the Mods page.</summary>
+    public static async Task GamePicturesAsync(string folder, string[] game)
+    {
+        Active = true;
+        Directory.CreateDirectory(folder);
+        static ImageSource Read(string file) => BitmapFrame.Create(new Uri(Path.GetFullPath(file)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        async Task Shoot(FrameworkElement e, double w, double h, string name)
+        {
+            (e.Width, e.Height) = (w, h);
+            var ground = new System.Windows.Controls.Grid { Children = { e }, Width = w, Height = h };
+            var window = Away(new Window { Content = ground, SizeToContent = SizeToContent.WidthAndHeight, WindowStyle = WindowStyle.None });
+            window.Show();
+            await Settle(400);
+            Save(ground, Path.Combine(folder, name + ".png"), "Dark");
+            window.Close();
+        }
+        foreach (var (style, w, h) in new[] { ("2017", 1080.0, 628.0), ("2018", 1651.0, 884.0), ("2022", 1503.0, 760.0), ("2017", 1280.0, 720.0), ("2018", 1280.0, 720.0), ("2022", 1280.0, 720.0) })
+        {
+            var screen = JoiningScreen.Create(style);
+            if (game.Length == 4) screen.SetGame(game[2], game[3], Read(game[0]), Read(game[1]));
+            else
+            {
+                var sky = new Sky(768, 432, "day", 420) { Width = 768, Height = 432 };
+                await Shoot(sky, 768, 432, "sample");
+                screen.SetGame("Blimp Simulator", "Blimpstrap", new BitmapImage(new Uri("pack://application:,,,/Blimpstrap;component/Assets/logo.png")), Read(Path.Combine(folder, "sample.png")));
+            }
+            await Shoot(screen, w, h, $"joining-{style}-{w}");
+        }
+        var bar = new System.Windows.Controls.Grid { Background = new ImageBrush(Pictures("sky-ft")) { Stretch = Stretch.UniformToFill } };
+        bar.Children.Add(new System.Windows.Controls.Border { Child = GameOverlay.TopBarDrawing(), Height = 90, VerticalAlignment = VerticalAlignment.Top });
+        await Shoot(bar, 560, 315, "topbar-2015");
+        static ImageSource? Pictures(string name) => Pages.Pictures.Embedded(name);
     }
 
     /// <summary>Far outside every screen and not in the taskbar, so nobody at the PC is disturbed.</summary>

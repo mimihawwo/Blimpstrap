@@ -17,6 +17,9 @@ public sealed class RobloxWindow : IDisposable
 
     public RobloxWindow(System.Diagnostics.Process process) => _process = process;
 
+    /// <summary>Zero while Roblox has no window.</summary>
+    public IntPtr Handle => Attach() ? _hwnd : IntPtr.Zero;
+
     private bool Attach()
     {
         if (_hwnd != IntPtr.Zero && IsWindow(_hwnd)) return true;

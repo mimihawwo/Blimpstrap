@@ -189,7 +189,7 @@ public class SetupWindow : Window
             return;
         }
         (_target.Theme, _target.LoaderStyle, _target.LoaderIcon, _target.LoaderIconPath) = (_settings.Theme, _settings.LoaderStyle, _settings.LoaderIcon, _settings.LoaderIconPath);
-        (_target.MultiInstance, _target.FleasionMode) = (_settings.MultiInstance, _settings.FleasionMode);
+        (_target.MultiInstance, _target.FleasionMode, _target.FleasionAccepted) = (_settings.MultiInstance, _settings.FleasionMode, _settings.FleasionAccepted);
         (_target.DiscordMode, _target.KeepHistory, _target.ExitOnLeave, _target.SetupDone) = (_settings.DiscordMode, _settings.KeepHistory, _settings.ExitOnLeave, true);
         _target.RobloxRoot = _settings.RobloxRoot;
         if (install)
@@ -368,8 +368,13 @@ public class SetupWindow : Window
     {
         var p = Page("Extras", "Mods, old cursors and sounds, and ReShade have their own pages in the settings.");
         p.Children.Add(Line("Allow several Roblox windows", "For a second account or game.", Switch(_settings.MultiInstance, v => _settings.MultiInstance = v)));
-        p.Children.Add(Line("Use Fleasion when it works", "Swaps skins and textures, and passes on blocked FastFlags. Downloads about 75 MB once.",
-            Switch(_settings.FleasionMode != "Off", v => _settings.FleasionMode = v ? "Auto" : "Off")));
+        CheckBox fleasion = null!;
+        fleasion = Switch(Fleasion.IsOn(_settings), v =>
+        {
+            if (!v) _settings.FleasionMode = "Off";
+            else if (!FleasionWarning.TurnOn(_settings, this)) fleasion.IsChecked = false;
+        });
+        p.Children.Add(Line("Use Fleasion", "Needed for old menus and blocked Fast Flags. It can get your account banned. Downloads 75 MB once.", fleasion));
         return p;
     }
 

@@ -11,13 +11,15 @@
 - [~] Several Roblox windows
 - [~] Roblox's own settings (frame rate limit, quality, volume, mouse, text size and more), with lock and undo. Tested on files, not yet seen in Roblox
 - [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Presets with pictures: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
-- [~] Fleasion: installs, gets the flags and starts by itself. Its makers say Roblox broke it; their unreleased test build can be picked by hand
+- [~] Fleasion without setup: Blimpstrap's version is the official program started without a window or tray icon. It gets the flags, starts and closes with Roblox, and stays off until the ban warning is accepted. The official app or your own Fleasion.exe can be picked instead. Tested on files, not yet seen with a real game
+- [~] Fleasion is paused after a kick by Roblox (error 268) or when it can't reach Roblox, until Roblox or Fleasion gets an update. Recognised in recorded logs, not yet seen live
 - [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
 - [ ] Vividity's own effects (`VividityFloorSSR.fx`, `VividityDepthGuard.fx`): no licence to copy them, so `BlimpFloor.fx` replaces the reflections
 - [~] Title bar from Windows or Roblox's own (`FFlagCustomTitleBarM1Enabled9`), needs Fleasion
 - [x] Own window frame, remembered place, colour themes, background picture
-- [ ] Mimi's own Fleasion builds: needs a GitHub project (`Fleasion.MimiRepo`), until then the file is picked by hand
-- [~] Old escape menu, top bar (with the 2021 logo), leaderboard, chat box, joining screen, tool bar: from 2020 to 2025, needs Fleasion
+- [x] Old joining screens (2015 to 2025) and the wide top bar of 2015 to 2020, drawn over the game
+- [~] Old escape menu, 2020 top bar (with the 2021 logo), leaderboard, chat box, tool bar, damage flash, Inspect window, shop button: from 2020 to 2025, needs Fleasion. Both the old and new code were found in client 0.751, not yet seen in a game
+- [ ] Accounts in one of Roblox's own tests may still get the new look (`_IXP` flags). Needs a try in a game
 - [-] Menus from before 2020: no flag left in Roblox
 
 ## 2. Look and feel

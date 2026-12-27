@@ -232,8 +232,11 @@ public static class Pictures
     {
         ["now"] = ("M 1,0.9 L 13.2,11.4 Q 14.2,12.6 12.7,12.8 L 8.6,12.9 L 10.8,18.4 Q 11.1,19.9 9.8,20.4 Q 8.5,20.8 7.8,19.4 L 5.6,14.4 L 2.4,17.3 Q 1,18.2 0.9,16.6 L 0.6,1.2 Q 0.6,0.5 1,0.9 Z", 14, 21, 0xFFFFFF, 0x141414, 1.15, true),
         ["2013"] = ("M 0.5,1.1 L 16.5,15.9 L 16.5,16.5 L 8.4,16.5 L 1.4,23.5 L 0.5,23.5 Z", 17, 24, 0x202020, 0xFFFFFF, 1, false),
-        ["2006"] = ("M 2.2,2.2 L 25.4,9.9 L 17.2,14.4 L 38,30.9 L 30.3,36 L 15.4,16.4 L 8,21.6 Z", 41, 39, 0xFFFFFF, 0x000000, 2.6, false),
+        ["2006"] = ("M 6.9,7.2 L 41.2,19.2 L 29.8,27.2 L 62.9,58 L 55.2,63.2 L 25.9,30 L 14.3,37.5 Z", 71.7, 71.6, 0xFFFFFF, 0x000000, 0, false),
     };
+
+    /// <summary>The outer edge of the 2006 cursor. Its outline is not equally thick everywhere, so a pen can't draw it.</summary>
+    private const string Outline2006 = "M 0,0 L 51,19.2 L 38.2,28.7 L 71.7,58.2 L 53.4,71.6 L 26.5,37.2 L 12.7,46 Z";
 
     /// <summary>One of <see cref="Drawn"/>, sharp at every size.</summary>
     public static ImageSource KnownCursor(string id)
@@ -252,7 +255,8 @@ public static class Pictures
                     dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(9, 0, 0, 0)), i * 0.4) { LineJoin = PenLineJoin.Round }, shape);
                     dc.Pop();
                 }
-            dc.DrawGeometry(Look.Solid(c.Fill), pen, shape);
+            if (id == "2006") dc.DrawGeometry(Look.Solid(c.Edge), null, Geometry.Parse(Outline2006));
+            dc.DrawGeometry(Look.Solid(c.Fill), c.Line > 0 ? pen : null, shape);
             dc.Pop();
         });
     }

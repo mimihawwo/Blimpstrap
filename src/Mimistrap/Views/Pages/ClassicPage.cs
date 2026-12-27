@@ -23,10 +23,14 @@ public class ClassicPage : PresetPage
     {
         ["old-menu"] = ("Escape menu", [(Own, "esc-current"), ("2020 side menu", "esc-2020"), ("2023 menu", "esc-2023")]),
         ["old-topbar"] = ("Top bar", [(Own, "topbar-new"), ("2020 top bar", "topbar-old")]),
-        ["old-leaderboard"] = ("Leaderboard", [(Own, "leaderboard-new"), ("Old player list", "leaderboard-old")]),
+        ["old-leaderboard"] = ("Leaderboard", [(Own, "leaderboard-new"), ("2020 to 2025", "leaderboard-old")]),
         ["old-chatbar"] = ("Chat bar", [(Own, "chat-new"), ("2022 chat bar", "chat-old")]),
-        ["old-loading"] = ("Joining screen", [(Own, "joining-new"), ("Old (before 2026)", "joining-old")]),
         ["old-home"] = ("Home screen", [(Own, "home-new"), ("Older Home", "home-old")]),
+        ["old-chat-tabs"] = ("Chat tabs", [(Own, ""), ("No Global tab", "")]),
+        ["old-hurt"] = ("Red flash when hurt", [(Own, ""), ("Before 2026", "")]),
+        ["old-inspect"] = ("Inspect window", [(Own, ""), ("2019 to 2025", "")]),
+        ["old-shop"] = ("Shop button", [(Own, ""), ("Shop building", "")]),
+        ["old-green"] = ("Play buttons", [(Own, ""), ("Green", "")]),
         ["old-backpack"] = ("Tool bar", [(Own, "backpack-new"), ("Numbered boxes", "backpack-old")]),
     };
 
@@ -66,17 +70,18 @@ public class ClassicPage : PresetPage
             "Fonts (*.ttf)|*.ttf", "emoticon smiley type", Pictures.Emoji)
             .Help("The Windows emoji are downloaded once from GitHub when you choose them. Your own emoji font must be a TTF file.");
 
-        var menus = EnginePresets.All.Where(p => p.Section == "Classic menus").ToList();
         Section("Old menus");
-        var on = Ui.Button("", SetUpFleasion, accent: true);
-        var needs = Row("These need Fleasion", "", on, "fleasion locked");
+        Refresh += JoiningRow();
+        Refresh += TopBarRow();
+        var menus = EnginePresets.All.Where(p => p.Section == "Classic menus").ToList();
+        var on = Ui.Button("Turn on", SetUpFleasion, accent: true);
+        var needs = Row("The ones below need Fleasion", "", on, "fleasion locked");
         Refresh += () =>
         {
             needs.Shown = menus.Any(p => !p.Supported) && !FleasionReady;
-            needs.Description = Fleasion.IsInstalled ? "It is installed, but turned off." : "Install it first. Then you can pick old menus here.";
-            on.Content = Fleasion.IsInstalled ? "Turn on" : "Set up Fleasion";
+            needs.Description = "Turn it on here and pick your menus. Blimpstrap does the rest" + (Fleasion.IsInstalled ? "." : ", and downloads it once (75 MB) when Roblox starts.");
         };
-        foreach (var p in menus) AddMenu(p);
+        foreach (var p in menus.Where(p => p.Id != "old-topbar")) AddMenu(p);
 
         Section("Miscellaneous");
         Pick("Menu font", "The letters in Roblox's menus and Home.", ModPresets.MenuFont,
@@ -99,12 +104,11 @@ public class ClassicPage : PresetPage
 
     public override void OnShown() { base.OnShown(); Refresh?.Invoke(); }
 
-    private bool FleasionReady => Fleasion.IsInstalled && Settings.FleasionMode != "Off";
+    private bool FleasionReady => Fleasion.IsOn(Settings);
 
     private void SetUpFleasion()
     {
-        if (!Fleasion.IsInstalled) { (Window.GetWindow(this) as MainWindow)?.GoToPage("Fleasion"); return; }
-        Settings.FleasionMode = "Auto";
+        FleasionWarning.TurnOn(Settings, Window.GetWindow(this));
         Refresh?.Invoke();
     }
 
@@ -116,6 +120,51 @@ public class ClassicPage : PresetPage
         var build = Environment.OSVersion.Version.Build;
         return Pictures.Embedded("emoji-" + Path.GetFileNameWithoutExtension(name)) ?? Pictures.Emoji(Path.Combine(Paths.PresetFiles, name)) ?? (build >= fromBuild && build < toBuild
             ? Pictures.Emoji(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "seguiemj.ttf")) : null);
+    }
+
+    /// <summary>Drawn by <see cref="GameOverlay"/>, so these work for everyone.</summary>
+    private Action JoiningRow()
+    {
+        var picker = new PreviewPicker("Joining screen");
+        PreviewChoice[] choices = [new(null, Own, () => Pictures.Embedded("joining-new")), new("2017", "2015 to 2017", () => Pictures.Embedded("joining-2017")),
+            new("2018", "2018 to 2020", () => Pictures.Embedded("joining-2018")), new("2022", "2021 to 2025", () => Pictures.Embedded("joining-2022"))];
+        void Fill() => picker.Show(choices, ModPresets.JoiningStyle(Settings));
+        picker.Chosen += style =>
+        {
+            ModPresets.Set(Settings.Mods, ModPresets.Joining, style);
+            if (Settings.FastFlags.ContainsKey(ModPresets.TiltFlag)) { Editor.Remember(); Settings.FastFlags.Remove(ModPresets.TiltFlag); }
+            Fill();
+        };
+        Row("Joining screen", "What you see while a game loads.", picker, "old loading join 2015 2016 2017 2018 2019 2020 2021 2022 tilt " + string.Join(' ', choices.Select(c => c.Label)))
+            .Help("Blimpstrap draws the old screens over the game window, with the name and picture of the game. They work without Fleasion.");
+        Fill();
+        return Fill;
+    }
+
+    private Action TopBarRow()
+    {
+        var picker = new PreviewPicker("Top bar");
+        var preset = EnginePresets.All.First(p => p.Id == "old-topbar");
+        void Fill() => picker.Show(
+            [new(null, Own, () => Pictures.Embedded("topbar-new")),
+             new("2020", "2020 to 2023" + (FleasionReady ? "" : " (needs Fleasion)"), () => Pictures.Embedded("topbar-old")),
+             new("2015", "2015 to 2020", () => Pictures.Embedded("topbar-2015"))],
+            ModPresets.HasWideTopBar(Settings) ? "2015" : preset.Current(Settings.FastFlags) switch { 0 => null, 1 => "2020", _ => "custom" });
+        picker.Chosen += choice =>
+        {
+            if (choice == "2020" && !FleasionReady)
+            {
+                SetUpFleasion();
+                if (!FleasionReady) { Fill(); return; }
+            }
+            if (preset.Current(Settings.FastFlags) != (choice == "2020" ? 1 : 0)) { Editor.Remember(); preset.Set(Settings.FastFlags, choice == "2020" ? 1 : 0); }
+            ModPresets.Set(Settings.Mods, ModPresets.TopBar, choice == "2015" ? "2015" : null);
+            Fill();
+        };
+        Row("Top bar", "The buttons at the top of a game.", picker, "old wide full width topbar unibar chrome hamburger 2015 2016 2017 2018 2019 2020 " + preset.Keywords)
+            .Help("The one from 2015 is drawn over the game and covers today's buttons. They still work through it: the three lines open the menu, the backpack opens the list with your inventory, and the bubble opens the chat. " + preset.Description + " That one needs Fleasion.");
+        Fill();
+        return Fill;
     }
 
     private void AddMenu(EnginePreset p)
@@ -133,10 +182,13 @@ public class ClassicPage : PresetPage
         {
             Editor.Remember();
             p.Set(Settings.FastFlags, int.Parse(option!));
+            // today's buttons would still open today's menu
+            var bar = EnginePresets.All.First(b => b.Id == "old-topbar");
+            if (p.Id == "old-menu" && option == "1" && !ModPresets.HasWideTopBar(Settings) && bar.Current(Settings.FastFlags) == 0) { bar.Set(Settings.FastFlags, 1); Refresh?.Invoke(); }
             Fill();
         };
         Row(title, "", picker, $"{p.Title} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}")
-            .Help(p.Description + (p.Id == "old-menu" ? " The 2023 one is today's menu without its newest pages." : "") + (p.Supported ? "" : " Needs Fleasion."));
+            .Help(p.Description + (p.Id == "old-menu" ? " It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages." : "") + (p.Supported ? "" : " Needs Fleasion."));
         Refresh += Fill;
         Fill();
     }

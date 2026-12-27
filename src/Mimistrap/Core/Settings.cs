@@ -18,6 +18,8 @@ public class Settings
 
     /// <summary>Raw FastFlags written to ClientSettings/ClientAppSettings.json (Player only).</summary>
     public JsonObject FastFlags { get; set; } = new();
+    /// <summary>Which flags the old menus are made of. See <see cref="EnginePresets.Complete"/>.</summary>
+    public int MenuFlags { get; set; } = 2;
     /// <summary>Off keeps the flags in the settings, but Roblox starts without them.</summary>
     public bool ManageFastFlags { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -91,8 +93,12 @@ public class Settings
     public bool KeepHistory { get; set; } = true;
 
     // --- Extras ---
-    /// <summary>Off, Auto (only while its makers say it works) or Always.</summary>
-    public string FleasionMode { get; set; } = "Auto";
+    /// <summary>Off, Auto (only while it works) or Always.</summary>
+    public string FleasionMode { get; set; } = "Off";
+    /// <summary>Blimpstrap (no window or icon, starts and ends with Roblox) or Official (the app as its makers made it).</summary>
+    public string FleasionVersion { get; set; } = "Blimpstrap";
+    /// <summary>The user has read that Fleasion can get an account banned, and accepted that. Without it, Fleasion never starts.</summary>
+    public bool FleasionAccepted { get; set; } = false;
     /// <summary>Mimi (with ReShade's own menu) or Official.</summary>
     public string ShadersVersion { get; set; } = "Mimi";
     /// <summary>Start the ReShade overlay together with Roblox.</summary>
@@ -153,6 +159,8 @@ public class Settings
         s.FastFlags = new JsonObject();
         if (root.TryGetProperty("FastFlags", out var flags) && flags.ValueKind == JsonValueKind.Object)
             FlagImport.Read(flags.GetRawText(), s.FastFlags).ApplyTo(s.FastFlags);
+        if (!root.TryGetProperty(nameof(MenuFlags), out _)) EnginePresets.Complete(s.FastFlags);
+        s.MenuFlags = 2;
 
         var d = new Settings();
         s.Theme ??= d.Theme;
@@ -166,6 +174,7 @@ public class Settings
         s.DiscordMode ??= d.DiscordMode;
         s.DiscordAppId ??= d.DiscordAppId;
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
+        if (s.FleasionVersion is not ("Blimpstrap" or "Official")) s.FleasionVersion = d.FleasionVersion;
         if (s.ShadersVersion is not ("Mimi" or "Official")) s.ShadersVersion = d.ShadersVersion;
         if (s.ShadersFrameLimit is not (0 or -1) && s.ShadersFrameLimit is < 30 or > 1000) s.ShadersFrameLimit = d.ShadersFrameLimit;
         if (!Builds.IsId(s.RobloxVersion)) s.RobloxVersion = null;
@@ -205,6 +214,7 @@ public class Settings
             s.Programs = Clone().Programs;
             s.SetupDone = SetupDone;
             s.TermsAccepted = TermsAccepted;
+            s.FleasionAccepted = FleasionAccepted;
             return s;
         }
         catch (JsonException) { throw new InvalidDataException("That file is not a Blimpstrap backup."); }
@@ -269,6 +279,8 @@ public class State
     public Dictionary<string, string> PreviousLinks { get; set; } = new();
     /// <summary>Flags the launcher put into Fleasion's list, so it can take exactly those out again.</summary>
     public List<string> FleasionFlags { get; set; } = new();
+    /// <summary>Set after a kick, or when Fleasion could not reach Roblox.</summary>
+    public FleasionPause? FleasionPause { get; set; }
     /// <summary>Written up to 0.2. <see cref="Modifications"/> takes it over once.</summary>
     public List<string> AppliedModFiles { get; set; } = new();
 

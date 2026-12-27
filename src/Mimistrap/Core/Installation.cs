@@ -147,6 +147,7 @@ public static class Installation
         void Files(string pattern) => Try(pattern, () => { if (Directory.Exists(Paths.Base)) foreach (var f in Directory.GetFiles(Paths.Base, pattern)) File.Delete(f); });
 
         Try("Shaders", Shaders.Stop);
+        Try("Fleasion", () => { if (Fleasion.OursRunning() && LaunchController.RunningClients() == 0) Task.Run(() => Fleasion.CloseAsync()).Wait(TimeSpan.FromSeconds(25)); });
         Try("FastFlags in Fleasion", () =>
         {
             var state = State.Load();

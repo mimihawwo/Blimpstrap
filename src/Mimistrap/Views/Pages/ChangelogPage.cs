@@ -13,6 +13,19 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
+        ("0.10.5",
+        [
+            "Old joining screens are back, right over Roblox's own while a game loads: 2015 to 2017, 2018 to 2020 and 2021 to 2025, with the name and picture of the game. You find them on the Mods page, and they don't need Fleasion.",
+            "The wide top bar from 2015 to 2020 with the menu, backpack and chat icons. It covers today's buttons, which still work through it. No Fleasion needed.",
+            "Fleasion needs no setup anymore. Turn it on once, pick your old menus, done. Blimpstrap starts it without a window or an icon next to the clock, gives it the right flags, and closes it together with Roblox. The official app is still there as a choice.",
+            "Fleasion is off until you turn it on, and first tells you clearly that it can get your account banned. If you had it on before, you are asked once.",
+            "If Roblox kicks you while Fleasion is on (error 268), or Fleasion can't reach a new version of Roblox, Blimpstrap starts Roblox without it until one of the two gets an update.",
+            "More old looks on the Mods page: the red flash when hurt, the Inspect window, the shop button, chat without the Global tab, and green play buttons for Roblox's Classic theme.",
+            "The old Escape menu, top bar, leaderboard, chat bar and Home screen missed some flags, so some accounts would still have seen parts of the new ones. They are complete now, also if you picked them before.",
+            "Old menus did nothing when Fleasion was still open from the last game, because it never got your new choices. Fixed.",
+            "Graphics quality and other Fast Flags could get lost while Fleasion was on. They are written again after it has started.",
+            "The picture of the 2006 cursor has the right shape now. The cursor in the game was already right.",
+        ]),
         ("0.10.4",
         [
             "Opening Blimpstrap first asks what you want: launch Roblox, or open the settings. The blimp flies behind it.",

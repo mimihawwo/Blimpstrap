@@ -19,7 +19,7 @@ The pages follow Bloxstrap 2.9.1, so they feel familiar.
 - **Shortcuts:** on the desktop or in the Start menu, with own name and icon, also straight into a game.
 - **Roblox settings:** frame rate limit, quality, volume, mouse, text size and more, without starting a game.
 - **ReShade:** the RoShade presets and dark blue menu, drawn over the game through [Unishade](https://github.com/OMouta/Unishade). Keys and buttons for the menu and for on/off, and a frame rate limit for Roblox while the shaders are on, so every frame is shown. The official Unishade can be used instead of the changed one.
-- **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. In Auto mode it starts only while its makers say it works.
+- **Fleasion:** downloads and starts [Fleasion](https://github.com/fleasion/Fleasion), which passes on the Fast Flags Roblox ignores. It runs without a window and closes together with Roblox. It is off until you turn it on, because it can get your account banned.
 
 No autostart, no tray icon, no analytics. It asks GitHub for a newer Blimpstrap and updates itself before Roblox starts. Under Settings you can choose to be asked first, or turn it off.
 

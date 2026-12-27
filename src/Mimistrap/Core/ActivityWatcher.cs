@@ -17,7 +17,13 @@ public partial class ActivityWatcher
     private const string JoinedA = "[FLog::Network] serverId:";
     private const string JoinedB = "[FLog::Network] Replicator created:";
     private const string Disconnected = "[FLog::Network] Time to disconnect replication data:";
+    private const string Launching = "[FLog::SingleSurfaceApp] launchUGCGame:";
+    private const string Arrived = "[FLog::Network] Join snapshot timer:";
     private const string Leaving = "[FLog::SingleSurfaceApp] leaveUGCGameInternal";
+
+    /// <summary>What Roblox writes when its protection ends a game (error 268). A kick by the game itself names a reason of its own.</summary>
+    [GeneratedRegex(@"\[FLog::Network\] (Client has been disconnected with reason: You have been kicked by server\.|(Disconnect reason received|Sending disconnect with reason|Disconnection Notification\. Reason): 268\b)")]
+    private static partial Regex KickRegex();
 
     [GeneratedRegex(@"! Joining game '([0-9a-f\-]{36})' place ([0-9]+) at ([0-9\.]+)")]
     private static partial Regex JoiningRegex();
@@ -27,6 +33,15 @@ public partial class ActivityWatcher
 
     public event Action<GameSession>? GameJoined;
     public event Action? GameLeft;
+
+    /// <summary>For the joining screen: a game was started, its server is known, its world has arrived, it ended or failed.</summary>
+    public event Action? JoinStarted, JoinLoaded, JoinEnded;
+    public event Action<long>? JoinFound;
+    /// <summary>Roblox ended the game because something about the client looked wrong to it.</summary>
+    public event Action? Kicked;
+
+    /// <summary>How often the log is looked at. The joining screen has to be there right away.</summary>
+    public TimeSpan Pace { get; init; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>A join or teleport has started and has neither finished nor been cancelled.</summary>
     public bool JoinPending => _pending is not null || _teleporting;
@@ -43,10 +58,10 @@ public partial class ActivityWatcher
     public async Task WatchAsync(HashSet<string> before, CancellationToken ct)
     {
         string? logFile = null;
-        for (int i = 0; i < 60 && logFile is null; i++)
+        for (int i = 0; i < 30000 / Pace.TotalMilliseconds && logFile is null; i++)
         {
             logFile = ExistingLogs().Where(f => !before.Contains(f)).OrderBy(File.GetCreationTimeUtc).FirstOrDefault();
-            if (logFile is null) await Task.Delay(1000, ct);
+            if (logFile is null) await Task.Delay(Pace * 2, ct);
         }
         if (logFile is null) { Logger.Write("[WARN] No Roblox log file found, session features are off"); return; }
 
@@ -55,7 +70,7 @@ public partial class ActivityWatcher
         while (!ct.IsCancellationRequested)
         {
             var line = await reader.ReadLineAsync(ct);
-            if (line is null) { await Task.Delay(500, ct); continue; }
+            if (line is null) { await Task.Delay(Pace, ct); continue; }
             HandleLine(line);
         }
     }
@@ -63,12 +78,15 @@ public partial class ActivityWatcher
     /// <summary>Public so it can be tested with recorded lines.</summary>
     public void HandleLine(string line)
     {
-        if (line.Contains(Teleport))
+        if (KickRegex().IsMatch(line)) Kicked?.Invoke();
+        else if (line.Contains(Teleport))
         {
             var m = TeleportTypeRegex().Match(line);
             _type = m.Success && m.Groups[1].Value is "4" or "6" ? ServerType.Reserved : ServerType.Unknown;
             _teleporting = true;
         }
+        else if (line.Contains(Launching)) JoinStarted?.Invoke();
+        else if (line.Contains(Arrived)) JoinLoaded?.Invoke();
         else if (line.Contains(LoadTime))
         {
             if (line.Contains("RequestPrivateGame") || line.Contains("GameDetailPageJSHybridEvent")) _type = ServerType.Private;
@@ -76,7 +94,10 @@ public partial class ActivityWatcher
         else if (line.Contains(Joining))
         {
             var m = JoiningRegex().Match(line);
-            if (m.Success && long.TryParse(m.Groups[2].Value, out var place)) _pending = (place, m.Groups[1].Value);
+            if (m.Success && long.TryParse(m.Groups[2].Value, out var place)) {
+                _pending = (place, m.Groups[1].Value);
+                if (!_teleporting) JoinFound?.Invoke(place); // many games show a screen of their own between two places
+            }
         }
         else if ((line.Contains(JoinedA) || line.Contains(JoinedB)) && _pending is { } p)
         {
@@ -89,12 +110,14 @@ public partial class ActivityWatcher
         else if (line.Contains(Leaving))
         {
             Forget(); // the player left on purpose, also when the join had not finished
+            JoinEnded?.Invoke();
             Left();
         }
         else if (line.Contains(Disconnected))
         {
             // during a teleport the old server disconnects while the next join is already on its way
             if (!_inGame && !_teleporting) Forget();
+            if (_pending is null) JoinEnded?.Invoke();
             Left();
         }
     }

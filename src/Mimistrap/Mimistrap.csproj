@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Blimpstrap</AssemblyName>
     <RootNamespace>Mimistrap</RootNamespace>
-    <Version>0.10.4</Version>
+    <Version>0.10.5</Version>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Product>Blimpstrap</Product>
     <ApplicationIcon>Assets\mimistrap.ico</ApplicationIcon>
@@ -35,6 +35,7 @@
     <EmbeddedResource Include="Assets\Previews\*.png" LogicalName="Previews/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Shaders\*" LogicalName="Shaders/%(Filename)%(Extension)" />
     <Resource Include="Assets\Icons\*.ico" />
+    <Resource Include="Assets\Loading\*.png;Assets\Loading\*.ttf" />
     <Resource Include="Assets\mimistrap.ico" />
   </ItemGroup>
 

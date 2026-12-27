@@ -8,6 +8,32 @@ public static class RobloxApi
 {
     private static readonly Dictionary<long, GameInfo> Cache = new();
 
+    /// <summary>A picture from Roblox, or null when it can't be loaded.</summary>
+    public static async Task<System.Windows.Media.ImageSource?> GetPictureAsync(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return null;
+        try
+        {
+            using var data = new MemoryStream(await Http.Client.GetByteArrayAsync(url));
+            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(data, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            frame.Freeze();
+            return frame;
+        }
+        catch (Exception ex) { Logger.Write(ex, "A game picture could not be loaded"); return null; }
+    }
+
+    /// <summary>The address of the wide picture on a game's page.</summary>
+    public static async Task<string?> GetWidePictureAsync(long universeId)
+    {
+        try
+        {
+            using var t = JsonDocument.Parse(await Http.Client.GetStringAsync(
+                $"https://thumbnails.roblox.com/v1/games/multiget/thumbnails?universeIds={universeId}&countPerUniverse=1&defaults=true&size=768x432&format=Png&isCircular=false"));
+            return t.RootElement.GetProperty("data")[0].GetProperty("thumbnails")[0].GetProperty("imageUrl").GetString();
+        }
+        catch (Exception ex) { Logger.Write(ex, "Wide picture lookup failed"); return null; }
+    }
+
     public static async Task<GameInfo?> GetGameInfoAsync(long placeId)
     {
         if (Cache.TryGetValue(placeId, out var cached)) return cached;

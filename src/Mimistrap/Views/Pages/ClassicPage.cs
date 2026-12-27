@@ -18,20 +18,19 @@ public class ClassicPage : PresetPage
     private static readonly Dictionary<string, string> SideNames = new()
         { ["bk"] = "Back", ["dn"] = "Down", ["ft"] = "Front", ["lf"] = "Left", ["rt"] = "Right", ["up"] = "Up" };
 
-    /// <summary>Names and pictures for the options of the "Classic menus" presets, in their order.</summary>
-    public static readonly Dictionary<string, (string Title, (string Label, string Picture)[] Options)> Menus = new()
+    /// <summary>The rows for <see cref="OldMenus.Presets"/>. One without options is a plain switch, because a picture of it would show nothing.</summary>
+    public static readonly Dictionary<string, (string Title, string Line, (string Label, string Picture)[] Options)> Menus = new()
     {
-        ["old-menu"] = ("Escape menu", [(Own, "esc-current"), ("2020 side menu", "esc-2020"), ("2023 menu", "esc-2023")]),
-        ["old-topbar"] = ("Top bar", [(Own, "topbar-new"), ("2020 top bar", "topbar-old")]),
-        ["old-leaderboard"] = ("Leaderboard", [(Own, "leaderboard-new"), ("2020 to 2025", "leaderboard-old")]),
-        ["old-chatbar"] = ("Chat bar", [(Own, "chat-new"), ("2022 chat bar", "chat-old")]),
-        ["old-home"] = ("Home screen", [(Own, "home-new"), ("Older Home", "home-old")]),
-        ["old-chat-tabs"] = ("Chat tabs", [(Own, ""), ("No Global tab", "")]),
-        ["old-hurt"] = ("Red flash when hurt", [(Own, ""), ("Before 2026", "")]),
-        ["old-inspect"] = ("Inspect window", [(Own, ""), ("2019 to 2025", "")]),
-        ["old-shop"] = ("Shop button", [(Own, ""), ("Shop building", "")]),
-        ["old-green"] = ("Play buttons", [(Own, ""), ("Green", "")]),
-        ["old-backpack"] = ("Tool bar", [(Own, "backpack-new"), ("Numbered boxes", "backpack-old")]),
+        ["old-menu"] = ("Escape menu", "What opens when you press Esc.", [(Own, "esc-current"), ("2020 side menu", "esc-2020"), ("2023 menu", "esc-2023")]),
+        ["old-leaderboard"] = ("Leaderboard", "The list of players in the top right corner.", [(Own, "leaderboard-new"), ("2020 to 2025", "leaderboard-old")]),
+        ["old-chatbar"] = ("Chat box", "Where you type your messages.", [(Own, "chat-new"), ("2022 to 2025", "chat-old")]),
+        ["old-hurt"] = ("Red flash when hurt", "The red edges when your character takes damage.", [(Own, "hurt-new"), ("Before 2026", "hurt-old")]),
+        ["old-inspect"] = ("Inspect window", "Shows what another player is wearing.", [(Own, "inspect-new"), ("2019 to 2025", "inspect-old")]),
+        ["old-home"] = ("Home screen", "The first page of the Roblox app. The games on it stay today's.", [(Own, "home-new"), ("Before 2026", "home-old")]),
+        ["old-chat-tabs"] = ("Hide the Global chat tab", "Only the chat of the game, like before 2025. You can't talk to other servers then.", []),
+        ["old-backpack"] = ("Keep the old tool bar", "The numbered boxes for your items. Roblox is testing a rebuilt one that looks almost the same.", []),
+        ["old-shop"] = ("Old shop icon", "A little shop building instead of the basket.", []),
+        ["old-green"] = ("Green play buttons", "Only while you use Roblox's own Classic theme, which you pick in Roblox's settings.", []),
     };
 
     private event Action? Refresh;
@@ -59,9 +58,8 @@ public class ClassicPage : PresetPage
             .Help("Your own cursor is a PNG picture. It is resized to 64 x 64 pixels for you. The middle of the picture is the point that clicks.");
         Pick("Avatar editor background", "The old one is the dressing room from before 2020.", ModPresets.AvatarBackground,
             [new(null, Own, () => Pictures.Embedded("avatar-new")), new("old", "Old (before 2020)", () => Pictures.Embedded("avatar-old"))], null, "old avatar editor 2020");
-        Toggle("Old character sounds", "Walking and jumping sound like before 2014.",
-            () => Settings.Mods.Presets.ContainsKey(ModPresets.CharacterSounds), v => ModPresets.Set(Settings.Mods, ModPresets.CharacterSounds, v ? "old" : null), "footsteps jump walk swim")
-            .Help("Falling, landing and swimming are silent, as they were back then.");
+        Toggle("Old character sounds", "Walking and jumping sound like before 2014. Falling, landing and swimming are silent, as they were back then.",
+            () => Settings.Mods.Presets.ContainsKey(ModPresets.CharacterSounds), v => ModPresets.Set(Settings.Mods, ModPresets.CharacterSounds, v ? "old" : null), "footsteps jump walk swim");
         Pick("Emoji", "The emoji you see in Roblox.", ModPresets.Emoji,
             [new(null, Own, () => Pictures.Embedded("emoji-roblox")),
              new("windows11.ttf", "Windows 11", () => EmojiSet("windows11.ttf", 22000, int.MaxValue)),
@@ -71,25 +69,29 @@ public class ClassicPage : PresetPage
             .Help("The Windows emoji are downloaded once from GitHub when you choose them. Your own emoji font must be a TTF file.");
 
         Section("Old menus");
-        Refresh += JoiningRow();
-        Refresh += TopBarRow();
-        var menus = EnginePresets.All.Where(p => p.Section == "Classic menus").ToList();
+        EraRow();
         var on = Ui.Button("Turn on", SetUpFleasion, accent: true);
-        var needs = Row("The ones below need Fleasion", "", on, "fleasion locked");
+        var needs = Row("Most old menus need Fleasion", "", on, "fleasion locked");
         Refresh += () =>
         {
-            needs.Shown = menus.Any(p => !p.Supported) && !FleasionReady;
-            needs.Description = "Turn it on here and pick your menus. Blimpstrap does the rest" + (Fleasion.IsInstalled ? "." : ", and downloads it once (75 MB) when Roblox starts.");
+            needs.Shown = OldMenus.Presets.Any(p => !p.Supported) && !FleasionReady;
+            needs.Description = "It is off, so only the joining screen, the wide top bar and the letters change. " + (Fleasion.IsInstalled ? "Turn it on here." : "Turn it on here, and Blimpstrap downloads it once (75 MB) when Roblox starts.");
         };
-        foreach (var p in menus.Where(p => p.Id != "old-topbar")) AddMenu(p);
+        Fold("Change single things", "Joining screen, top bar, Escape menu, leaderboard, chat, Home and more.", () =>
+        {
+            Refresh += JoiningRow();
+            Refresh += TopBarRow();
+            var rows = OldMenus.Presets.ToList();
+            foreach (var p in rows.Where(p => !IsPlain(p))) AddMenu(p);
+            Pick("Menu font", "The letters in Roblox's menus and Home. Works without Fleasion.", ModPresets.MenuFont,
+                [new(null, Own, () => Pictures.Embedded("font-now")), new("2020", "2020 to 2024", () => Pictures.Embedded("font-2020")), new("2014", "2014 to 2020", () => Pictures.Embedded("font-2014"))],
+                null, "text letters gotham montserrat source sans old builder");
+            foreach (var p in rows.Where(IsPlain)) AddSwitch(p);
+        }, "Old menus");
 
         Section("Miscellaneous");
-        Pick("Menu font", "The letters in Roblox's menus and Home.", ModPresets.MenuFont,
-            [new(null, Own, () => Pictures.Embedded("font-now")), new("2020", "2020 to 2024", () => Pictures.Embedded("font-2020")), new("2014", "2014 to 2020", () => Pictures.Embedded("font-2014"))],
-            null, "text letters gotham montserrat source sans old builder")
-            .Help("This works without Fleasion. A custom font below wins over it.");
         var font = new FontPicker(Settings.Mods);
-        Row("Custom font", "Replaces the Roblox fonts.", font, "text typeface ttf otf installed preview custom")
+        Row("Custom font", "Replaces all Roblox fonts, also the menu font above.", font, "text typeface ttf otf installed preview custom")
             .Help("Use a font from this PC, or a TTF or OTF file. Fonts that a game uploaded itself stay as they are.");
         Refresh += font.Refresh;
         Fold("Skybox", "Your own sky, for games that don't have one.", () =>
@@ -103,6 +105,39 @@ public class ClassicPage : PresetPage
     }
 
     public override void OnShown() { base.OnShown(); Refresh?.Invoke(); }
+
+    private static bool IsPlain(EnginePreset p) => Menus.TryGetValue(p.Id, out var m) && m.Options.Length == 0;
+
+    /// <summary>The one question that sets every row under "Old menus".</summary>
+    private void EraRow()
+    {
+        var tiles = new PreviewTiles("Which Roblox do you want?", OldMenus.Eras.Select(e => new PreviewChoice(e.Id, e.Name, () => Pictures.Embedded("era-" + e.Id))));
+        var (name, text, gone) = (Ui.Text("", 14, FontWeights.SemiBold), Ui.Text("", 13), Ui.Muted("", 12.5));
+        name.Margin = new Thickness(0, 10, 0, 1);
+        gone.Margin = new Thickness(0, 3, 0, 0);
+        AutomationProperties.SetLiveSetting(name, AutomationLiveSetting.Polite);
+        _showEra = () =>
+        {
+            var era = OldMenus.Active(Settings);
+            tiles.Show(era?.Id ?? "");
+            name.Text = era?.Name ?? "Your own mix";
+            text.Text = era?.Text ?? "The single things below don't belong to one year. Pick a year to set them all at once.";
+            gone.Text = era?.Gone ?? "";
+            gone.Visibility = gone.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        };
+        tiles.Chosen += id =>
+        {
+            Editor.Remember();
+            OldMenus.Apply(Settings, OldMenus.Eras.First(e => e.Id == id));
+            Refresh?.Invoke();
+        };
+        Row("Which Roblox do you want?", "One click sets all menus to that time, as close as Blimpstrap can get.", null, "era year old look everything " + string.Join(' ', OldMenus.Eras.Select(e => e.Name)))
+            .Below(new StackPanel { Children = { tiles, name, text, gone } });
+        Refresh += _showEra;
+        _showEra();
+    }
+
+    private Action? _showEra;
 
     private bool FleasionReady => Fleasion.IsOn(Settings);
 
@@ -131,12 +166,12 @@ public class ClassicPage : PresetPage
         void Fill() => picker.Show(choices, ModPresets.JoiningStyle(Settings));
         picker.Chosen += style =>
         {
-            ModPresets.Set(Settings.Mods, ModPresets.Joining, style);
-            if (Settings.FastFlags.ContainsKey(ModPresets.TiltFlag)) { Editor.Remember(); Settings.FastFlags.Remove(ModPresets.TiltFlag); }
+            if (Settings.FastFlags.ContainsKey(ModPresets.TiltFlag)) Editor.Remember();
+            OldMenus.SetJoining(Settings, style);
             Fill();
+            _showEra?.Invoke();
         };
-        Row("Joining screen", "What you see while a game loads.", picker, "old loading join 2015 2016 2017 2018 2019 2020 2021 2022 tilt " + string.Join(' ', choices.Select(c => c.Label)))
-            .Help("Blimpstrap draws the old screens over the game window, with the name and picture of the game. They work without Fleasion.");
+        Row("Joining screen", "What you see while a game loads. Works without Fleasion.", picker, "old loading join 2015 2016 2017 2018 2019 2020 2021 2022 tilt " + string.Join(' ', choices.Select(c => c.Label)));
         Fill();
         return Fill;
     }
@@ -145,11 +180,9 @@ public class ClassicPage : PresetPage
     {
         var picker = new PreviewPicker("Top bar");
         var preset = EnginePresets.All.First(p => p.Id == "old-topbar");
-        void Fill() => picker.Show(
-            [new(null, Own, () => Pictures.Embedded("topbar-new")),
-             new("2020", "2020 to 2023" + (FleasionReady ? "" : " (needs Fleasion)"), () => Pictures.Embedded("topbar-old")),
-             new("2015", "2015 to 2020", () => Pictures.Embedded("topbar-2015"))],
-            ModPresets.HasWideTopBar(Settings) ? "2015" : preset.Current(Settings.FastFlags) switch { 0 => null, 1 => "2020", _ => "custom" });
+        PreviewChoice[] choices = [new(null, Own, () => Pictures.Embedded("topbar-new")), new("2020", "2020 to 2023", () => Pictures.Embedded("topbar-old")),
+            new("2015", "2015 to 2020", () => Pictures.Embedded("topbar-2015"))];
+        void Fill() => picker.Show(choices, OldMenus.TopBar(Settings));
         picker.Chosen += choice =>
         {
             if (choice == "2020" && !FleasionReady)
@@ -157,19 +190,20 @@ public class ClassicPage : PresetPage
                 SetUpFleasion();
                 if (!FleasionReady) { Fill(); return; }
             }
-            if (preset.Current(Settings.FastFlags) != (choice == "2020" ? 1 : 0)) { Editor.Remember(); preset.Set(Settings.FastFlags, choice == "2020" ? 1 : 0); }
-            ModPresets.Set(Settings.Mods, ModPresets.TopBar, choice == "2015" ? "2015" : null);
+            if (preset.Current(Settings.FastFlags) != (choice == "2020" ? 1 : 0)) Editor.Remember();
+            OldMenus.SetTopBar(Settings, choice);
             Fill();
+            _showEra?.Invoke();
         };
-        Row("Top bar", "The buttons at the top of a game.", picker, "old wide full width topbar unibar chrome hamburger 2015 2016 2017 2018 2019 2020 " + preset.Keywords)
-            .Help("The one from 2015 is drawn over the game and covers today's buttons. They still work through it: the three lines open the menu, the backpack opens the list with your inventory, and the bubble opens the chat. " + preset.Description + " That one needs Fleasion.");
+        Row("Top bar", "The buttons at the top of a game. Only the one from 2020 to 2023 needs Fleasion.", picker, "old wide full width topbar unibar chrome hamburger 2015 2016 2017 2018 2019 2020 " + preset.Keywords)
+            .Help("The one from 2015 is drawn over the game and covers today's buttons. They still work through it: the three lines open the menu, the backpack opens the list with your inventory, and the bubble opens the chat. The one from 2020 also has the shiny logo from 2021 and the thin health bar.");
         Fill();
         return Fill;
     }
 
     private void AddMenu(EnginePreset p)
     {
-        var (title, names) = Menus.GetValueOrDefault(p.Id, (p.Title, []));
+        var (title, line, names) = Menus.GetValueOrDefault(p.Id, (p.Title, p.Description, []));
         var picker = new PreviewPicker(title);
         var choices = p.Options.Select((o, i) => i < names.Length
             ? new PreviewChoice(i.ToString(), names[i].Label, () => Pictures.Embedded(names[i].Picture)) : new PreviewChoice(i.ToString(), o.Label)).ToList();
@@ -182,13 +216,32 @@ public class ClassicPage : PresetPage
         {
             Editor.Remember();
             p.Set(Settings.FastFlags, int.Parse(option!));
-            // today's buttons would still open today's menu
-            var bar = EnginePresets.All.First(b => b.Id == "old-topbar");
-            if (p.Id == "old-menu" && option == "1" && !ModPresets.HasWideTopBar(Settings) && bar.Current(Settings.FastFlags) == 0) { bar.Set(Settings.FastFlags, 1); Refresh?.Invoke(); }
+            if (p.Id == "old-menu" && option == "1" && OldMenus.TopBar(Settings) is null) { OldMenus.SetTopBar(Settings, "2020"); Refresh?.Invoke(); } // today's buttons would still open today's menu
             Fill();
+            _showEra?.Invoke();
         };
-        Row(title, "", picker, $"{p.Title} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}")
-            .Help(p.Description + (p.Id == "old-menu" ? " It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages." : "") + (p.Supported ? "" : " Needs Fleasion."));
+        var row = Row(title, line, picker, $"{p.Title} {p.Description} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}");
+        if (p.Id == "old-menu") row.Help("The 2020 side menu can miss some newer settings. It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages.");
+        Refresh += Fill;
+        Fill();
+    }
+
+    private void AddSwitch(EnginePreset p)
+    {
+        var (title, line, _) = Menus[p.Id];
+        var box = new CheckBox { Style = (Style)Application.Current.Resources["Switch"] };
+        void Fill()
+        {
+            box.IsChecked = p.Current(Settings.FastFlags) == 1;
+            box.IsEnabled = p.Supported || FleasionReady || Screenshots.Active;
+        }
+        box.Click += (_, _) =>
+        {
+            Editor.Remember();
+            p.Set(Settings.FastFlags, box.IsChecked == true ? 1 : 0);
+            _showEra?.Invoke();
+        };
+        Row(title, line, box, $"{p.Title} {p.Description} {p.Keywords} old");
         Refresh += Fill;
         Fill();
     }
@@ -229,6 +282,7 @@ public class ClassicPage : PresetPage
             row.Description = description;
             picker.IsEnabled = true;
             Fill();
+            _showEra?.Invoke();
         }
 
         async void Browse()

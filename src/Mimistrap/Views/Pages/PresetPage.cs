@@ -54,12 +54,9 @@ public abstract class PresetPage : SettingsPage
     /// <summary>Slider over the options with the chosen one next to it.</summary>
     private Panel Steps(EnginePreset p)
     {
-        var slider = new Slider { Width = 200, Maximum = p.Options.Length - 1, TickFrequency = 1, IsSnapToTickEnabled = true, SmallChange = 1, LargeChange = 3, VerticalAlignment = VerticalAlignment.Center };
+        var slider = new Slider { Width = 200, Maximum = p.Options.Length - 1, TickFrequency = 1, IsSnapToTickEnabled = true, SmallChange = 1, LargeChange = 3 };
         System.Windows.Automation.AutomationProperties.SetName(slider, p.Title);
-        var text = Ui.Muted("");
-        text.Width = 100;
-        text.TextAlignment = TextAlignment.Right;
-        text.VerticalAlignment = VerticalAlignment.Center;
+        var text = Ui.SliderValue();
         // one drag is one step for Undo
         var moving = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
         moving.Tick += (_, _) => moving.Stop();
@@ -71,7 +68,7 @@ public abstract class PresetPage : SettingsPage
             moving.Stop();
             moving.Start();
         };
-        return Ui.Across(slider, text);
+        return Ui.Across(text, slider);
     }
 
     private void Set(EnginePreset p, int option, bool remember = true)
@@ -90,7 +87,7 @@ public abstract class PresetPage : SettingsPage
             var i = p.Current(Settings.FastFlags);
             if (c is CheckBox box) box.IsChecked = i == 1;
             else if (c is ComboBox combo) combo.SelectedIndex = i; // -1 shows empty: set by hand to another value
-            else if (c is Panel { Children: [Slider slider, TextBlock text] })
+            else if (c is Panel { Children: [TextBlock text, Slider slider] })
             {
                 slider.Value = Math.Max(0, i);
                 text.Text = i < 0 ? "Set by hand" : p.Options[i].Label;

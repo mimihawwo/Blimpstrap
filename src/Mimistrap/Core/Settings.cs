@@ -20,7 +20,7 @@ public class Settings
     public JsonObject FastFlags { get; set; } = new();
     /// <summary>Which flags the old menus are made of. See <see cref="EnginePresets.Complete"/>.</summary>
     public int MenuFlags { get; set; } = CurrentMenuFlags;
-    private const int CurrentMenuFlags = 4;
+    private const int CurrentMenuFlags = 5;
     /// <summary>Off keeps the flags in the settings, but Roblox starts without them.</summary>
     public bool ManageFastFlags { get; set; } = true;
     [System.Text.Json.Serialization.JsonIgnore]

@@ -23,6 +23,8 @@ public class ChangelogPage : SettingsPage
             "More old looks on the Mods page: the red flash when hurt, the Inspect window, the shop button, chat without the Global tab, and green play buttons for Roblox's Classic theme.",
             "The old Escape menu, top bar, leaderboard, chat bar and Home screen missed some flags, so some accounts would still have seen parts of the new ones. They are complete now, also if you picked them before.",
             "The Roblox logo opens the whole 2020 side menu when you click it. Before, only the thin strip on the left came up.",
+            "Pick a year on the Mods page, and all old menus change to it in one click. Single things can still be changed below, and every look has a picture now.",
+            "Sliders are straight again, with their number right next to them.",
             "Texture quality on the Fast Flags page. The graphics quality never controlled textures, so they could stay blurry at the highest level.",
             "Old menus did nothing when Fleasion was still open from the last game, because it never got your new choices. Fixed.",
             "Graphics quality and other Fast Flags could get lost while Fleasion was on. They are written again after it has started.",

@@ -79,7 +79,7 @@ public static class EnginePresets
         new("fullscreen-title", "Screen", "Disable full-screen title bar", "Stops it from showing when the mouse touches the top of the screen.", "alt enter titlebar no",
             [Default("Off"), On(("FIntFullscreenTitleBarTriggerDelayMillis", "3600000"))]),
         new("hide-gui", "Screen", "Enable ability to hide GUIs", "Hides game and Roblox menus with Ctrl+Shift+G, B, C or N. Your account must be in the Roblox group Corestrap, or nothing happens.", "coregui hud clean allow hiding menus",
-            [Default("Off"), On(("DFIntCanHideGuiGroupId", "32380007"))])
+            [Default("Off"), On(("DFIntCanHideGuiGroupId", "32380007")).With(("FFlagUserShowGuiHideToggles", "True"), ("FFlagUserShowGuiHideToggles2", "True"))])
             { Help = "G, B, C and N each hide a different part. Roblox only allows this to members of one group, and this setting names a group everybody can join: Corestrap, roblox.com/communities/32380007. Join it with the account you play with, then start Roblox again." },
 
         // The client has its own title bar in a test (FFlagCustomTitleBarM1Enabled9, server settings of 21 December 2026).
@@ -89,11 +89,12 @@ public static class EnginePresets
         // Names checked in client 0.751. Older eras have no flag left.
         // With TopBarSignalizeMenuOpen the top bar only notices today's menu. It then stays on top of the side menu, and its logo
         // takes the clicks meant for the one underneath. Roblox also swaps parts of the old menu for its new design system
-        // (CoreUiMigrateUIBloxToFoundation3), which leaves grey boxes behind icons; without it the menu uses the parts it was made with.
+        // (CoreUiMigrateUIBloxToFoundation3), which leaves grey boxes behind icons; without it the menu uses the parts it was made with. The three dots next to Leave open
+        // nothing in today's Roblox. With the last two flags they only show in games that have a Reset button to put in there.
         new("old-menu", "Classic menus", "Escape menu", "The narrow side menu from 2020 to 2022 can miss some newer settings.", "esc in game menu old legacy v3",
             new[] { Default("Current"), Opt("2020 to 2022 side menu", ("FIntNewInGameMenuPercentRollout3", "100")).With(("FFlagTopBarRefactor2", "False"), ("FFlagEnableSideSheet10", "False"),
                     ("FFlagTopBarSignalizeMenuOpen", "False"), ("FFlagCoreUiMigrateUIBloxToFoundation3", "False"),
-                    ("FFlagLuaMenuPerfImprovements", "True"), ("FFlagShowContextMenuWhenButtonsArePresent", "True")),
+                    ("FFlagLuaMenuPerfImprovements", "True"), ("FFlagShowContextMenuWhenButtonsArePresent", "True"), ("FFlagTakeAScreenshotOfThis", "False")),
                 Opt("Current, without the latest redesign", ("FIntNewInGameMenuPercentRollout3", "0"), ("FFlagRefactorPeoplePage9", "False"), ("FFlagRefactorHelpPage5", "False"), ("FFlagSwitchOverToAbuseReportMenuV2", "False")).With(("FFlagEnableSideSheet10", "False")) }),
         new("old-topbar", "Classic menus", "Old top bar", "Separate chat and menu buttons, like 2020 to 2023. It also brings the shiny logo from 2021 and the thin health bar.", "topbar chrome unibar",
             new[] { Default("Off"), On(("FFlagEnableInGameMenuChrome", "False")).With(("FFlagExperienceMenuGamepadExposureEnabled684", "False"), ("FFlagEnableSideSheet10", "False"), ("FFlagAddTopBarScrim", "False")) }),

@@ -13,8 +13,8 @@ public static class ModPresets
 {
     public const string Cursor = "cursor", DeathSound = "death-sound", CharacterSounds = "character-sounds",
         Font = "font", MenuFont = "menu-font", Emoji = "emoji", AvatarBackground = "avatar-background";
-    /// <summary>These two are no files: <see cref="Views.GameOverlay"/> draws them over the game.</summary>
-    public const string Joining = "joining-screen", TopBar = "top-bar";
+    /// <summary>These are no files: <see cref="Views.GameOverlay"/> draws them over the game.</summary>
+    public const string Joining = "joining-screen", TopBar = "top-bar", EscapeMenu = "escape-menu";
     public static readonly string[] JoiningStyles = ["2017", "2018", "2022"];
 
     /// <summary>One of <see cref="JoiningStyles"/>, or null for Roblox's own.</summary>
@@ -24,6 +24,9 @@ public static class ModPresets
 
     /// <summary>How the 2022 screen was chosen up to 0.10.4. It only worked with Fleasion.</summary>
     public const string TiltFlag = "FFlagEnableTiltLoadingScreen5";
+
+    /// <summary>Drawn over today's centre menu, so it goes together with option 2 of "old-menu".</summary>
+    public static bool HasOldEscapeMenu(Settings s) => s.Mods.Presets.GetValueOrDefault(EscapeMenu) == "2015";
 
     public static bool HasWideTopBar(Settings s) => s.Mods.Presets.GetValueOrDefault(TopBar) == "2015";
 

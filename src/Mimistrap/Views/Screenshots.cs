@@ -156,7 +156,7 @@ public static class Screenshots
             Save(ground, Path.Combine(folder, name + ".png"), "Dark");
             window.Close();
         }
-        foreach (var (style, w, h) in new[] { ("2017", 1080.0, 628.0), ("2018", 1651.0, 884.0), ("2022", 1503.0, 760.0), ("2017", 1280.0, 720.0), ("2018", 1280.0, 720.0), ("2022", 1280.0, 720.0) })
+        foreach (var (style, w, h) in new[] { ("2017", 1080.0, 628.0), ("2018", 1651.0, 884.0), ("2022", 1503.0, 760.0), ("2017", 1280.0, 720.0), ("2018", 1280.0, 720.0), ("2022", 1280.0, 720.0), ("2018", 1920.0, 1080.0) })
         {
             var screen = JoiningScreen.Create(style);
             if (game.Length == 4) screen.SetGame(game[2], game[3], Read(game[0]), Read(game[1]));
@@ -171,7 +171,64 @@ public static class Screenshots
         var bar = new System.Windows.Controls.Grid { Background = new ImageBrush(Pictures("sky-ft")) { Stretch = Stretch.UniformToFill } };
         bar.Children.Add(new System.Windows.Controls.Border { Child = GameOverlay.TopBarDrawing(), Height = 90, VerticalAlignment = VerticalAlignment.Top });
         await Shoot(bar, 560, 315, "topbar-2015");
+
+        // the old menu, placed by the same code that finds today's menu in a game. "background.png" in the folder can be a screenshot
+        var behind = Path.Combine(folder, "background.png");
+        foreach (var (w, h, tab, tabs, page) in new[] { (1280, 720, 1, 5, 400.0), (1920, 1080, 1, 5, 600.0), (1920, 1080, 0, 4, 600.0), (1280, 720, 0, 5, RobloxMenu.HeightIn(720, 58) - 134) })
+        {
+            System.Windows.Controls.Grid Scene() => new()
+            {
+                Background = new ImageBrush(File.Exists(behind) && page != 400 ? Read(behind) : Pictures("sky-ft")) { Stretch = Stretch.UniformToFill },
+                Children = { TodaysMenu(page, tab, tabs) },
+            };
+            var name = page == 400 ? "esc-2015" : $"escape-{w}-{tab}";
+            await Shoot(Scene(), w, h, name + "-today");
+            var picture = new FormatConvertedBitmap((BitmapSource)Read(Path.Combine(folder, name + "-today.png")), PixelFormats.Bgr32, null, 0);
+            var pixels = new int[w * h];
+            picture.CopyPixels(pixels, w * 4, 0);
+            var found = RobloxMenu.Find(w, h, 1, (x, y, cw, ch) => new(cw, ch, Enumerable.Range(0, cw * ch).Select(i => pixels[(y + i / cw) * w + x + i % cw] & 0xFFFFFF).ToArray()));
+            if (found is not { } spot) { Logger.Write($"[WARN] {name}: the menu was not found"); continue; }
+            (int Left, int Top, int Width, int Height) at = spot.Pixels;
+            spot = spot with { Left = at.Left, Top = at.Top, Width = at.Width, Height = at.Height };
+            var skin = new EscapeMenuSkin(GameOverlay.Icon) { Width = spot.Width, Height = spot.Height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(spot.Left, spot.Top, 0, 0) };
+            skin.Show(spot.Height, spot.Tab, spot.Tabs);
+            var scene = Scene();
+            scene.Children.Add(new System.Windows.Shapes.Path
+            {
+                Fill = Look.Solid(EscapeMenuSkin.ShadeColour), Opacity = EscapeMenuSkin.ShadeAlpha,
+                Data = Geometry.Combine(new RectangleGeometry(new Rect(0, 0, w, h)), new RectangleGeometry(new Rect(spot.Left, spot.Top, spot.Width, spot.Height)), GeometryCombineMode.Exclude, null),
+            });
+            scene.Children.Add(skin);
+            if (page == 400) // for the Mods page
+            {
+                (scene.Width, scene.Height) = (w, h);
+                await Shoot(new System.Windows.Controls.Viewbox { Child = scene }, 560, 315, name);
+            }
+            else await Shoot(scene, w, h, name + "-2015");
+        }
         static ImageSource? Pictures(string name) => Pages.Pictures.Embedded(name);
+    }
+
+    /// <summary>Roblox's centre menu as its scripts lay it out, see <see cref="RobloxMenu"/>. Only for pictures.</summary>
+    private static FrameworkElement TodaysMenu(double page, int tab, int tabs)
+    {
+        static System.Windows.Controls.TextBlock Text(string text, double size, double opacity = 1) => new()
+            { Text = text, FontSize = size, Opacity = opacity, Foreground = Brushes.White, FontFamily = new FontFamily(new Uri("pack://application:,,,/Blimpstrap;component/Assets/Loading/"), "./#Montserrat"), FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
+        var c = new System.Windows.Controls.Canvas { Width = RobloxMenu.PanelWidth, Height = page + 2 * RobloxMenu.Row + RobloxMenu.Below };
+        void Add(FrameworkElement e, double x, double y) { System.Windows.Controls.Canvas.SetLeft(e, x); System.Windows.Controls.Canvas.SetTop(e, y); c.Children.Add(e); }
+        var names = tabs == 5 ? new[] { "People", "Settings", "Captures", "Report", "Help" } : ["People", "Settings", "Report", "Help"];
+        for (int i = 0; i < tabs; i++) Add(Text(names[i], 17.5, i == tab ? 1 : 0.5), 20 + i * 800 / tabs + 55, 18);
+        Add(new System.Windows.Controls.Border { Width = 800 / tabs - 2, Height = 2, Background = Brushes.White }, 20 + tab * 800 / tabs + 3, 58);
+        for (int i = 0; i < (int)((page - 16) / 56); i++)
+        {
+            Add(new System.Windows.Controls.Border { Width = 777, Height = 48, CornerRadius = new(8), Background = new SolidColorBrush(Color.FromArgb(60, 57, 59, 61)) }, 32, 76 + i * 56);
+            Add(Text(new[] { "Shift Lock Switch", "Camera Mode", "Camera Sensitivity", "Movement Mode", "Volume", "Full Screen", "Graphics Mode", "Graphics Quality", "Performance Stats", "Micro Profiler" }[i % 10], 16), 48, 90 + i * 56);
+            Add(Text(new[] { "Off", "Default (Classic)", "0.5", "Default (Keyboard)", "10", "On", "Manual", "10", "Off", "Off" }[i % 10], 15, 0.8), 600, 90 + i * 56);
+        }
+        var keys = new[] { "L    Leave", "R    Respawn", "ESC    Resume" };
+        for (int i = 0; i < 3; i++)
+            Add(new System.Windows.Controls.Border { Width = 784 / 3.0, Height = 48, CornerRadius = new(8), Background = new SolidColorBrush(Color.FromArgb(36, 255, 255, 255)), Child = new System.Windows.Controls.Grid { Children = { Text(keys[i], 17) }, HorizontalAlignment = HorizontalAlignment.Center } }, 20 + i * (784 / 3.0 + 8), page + 66);
+        return new System.Windows.Controls.Border { Background = new SolidColorBrush(Color.FromArgb(179, 0, 0, 0)), CornerRadius = new(10), Child = c, Margin = new Thickness(0, 20, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     }
 
     /// <summary>Far outside every screen and not in the taskbar, so nobody at the PC is disturbed.</summary>

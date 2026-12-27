@@ -173,22 +173,25 @@ public class ClassicPage : PresetPage
         var picker = new PreviewPicker(title);
         var choices = p.Options.Select((o, i) => i < names.Length
             ? new PreviewChoice(i.ToString(), names[i].Label, () => Pictures.Embedded(names[i].Picture)) : new PreviewChoice(i.ToString(), o.Label)).ToList();
+        if (p.Id == "old-menu") choices.Add(new("2015", "2015 to 2020 (drawn)", () => Pictures.Embedded("esc-2015"))); // over option 2, see GameOverlay
         void Fill()
         {
-            picker.Show(choices, p.Current(Settings.FastFlags).ToString()); // -1 when the flags were set by hand
+            var now = p.Current(Settings.FastFlags);
+            picker.Show(choices, p.Id == "old-menu" && now == 2 && ModPresets.HasOldEscapeMenu(Settings) ? "2015" : now.ToString()); // -1 when the flags were set by hand
             picker.IsEnabled = p.Supported || FleasionReady || Screenshots.Active;
         }
         picker.Chosen += option =>
         {
             Editor.Remember();
-            p.Set(Settings.FastFlags, int.Parse(option!));
+            if (p.Id == "old-menu") ModPresets.Set(Settings.Mods, ModPresets.EscapeMenu, option == "2015" ? "2015" : null);
+            p.Set(Settings.FastFlags, option == "2015" ? 2 : int.Parse(option!));
             // today's buttons would still open today's menu
             var bar = EnginePresets.All.First(b => b.Id == "old-topbar");
             if (p.Id == "old-menu" && option == "1" && !ModPresets.HasWideTopBar(Settings) && bar.Current(Settings.FastFlags) == 0) { bar.Set(Settings.FastFlags, 1); Refresh?.Invoke(); }
             Fill();
         };
         Row(title, "", picker, $"{p.Title} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}")
-            .Help(p.Description + (p.Id == "old-menu" ? " It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages." : "") + (p.Supported ? "" : " Needs Fleasion."));
+            .Help(p.Description + (p.Id == "old-menu" ? " It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages. The one from 2015 is drawn over it, with the same buttons in the same places. It only shows while Blimpstrap sees that menu on the screen, and it is not in screenshots or recordings." : "") + (p.Supported ? "" : " Needs Fleasion."));
         Refresh += Fill;
         Fill();
     }

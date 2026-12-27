@@ -15,6 +15,7 @@ Dates refer to the post or recording. Confidence describes the visual match. All
 | chat-old.png | [Roblox TextChatService release](https://devforum.roblox.com/t/new-in-experience-text-chat-system-public-release/1848837) · 2022-06-27 | sure | The original rectangular TextChatService input has the click or slash prompt and arrow. |
 | joining-new.png | Local recording at 14m32.3s · 2026-12-21 | sure | Tilted Build an AI icon with a second angled outline and title underneath. |
 | joining-2017.png, joining-2018.png, joining-2022.png, topbar-2015.png | Drawn by Blimpstrap itself (`--game-pictures`) · 2026-12-23 | sure | What the overlay shows in a game, measured from screenshots of 2017, 2018, 2022 and about 2019 supplied by Mimi. |
+| esc-2015.png | Drawn by Blimpstrap itself (`--game-pictures`) · 2026-12-28 | sure | The drawn menu over a rebuilt centre menu, measured from two screenshots of about 2020 supplied by Mimi. |
 | avatar-new.png | [Published decal of the dark room](https://create.roblox.com/store/asset/7267168442/) | likely | Same block scene, no character. Not a verified capture of the Windows editor. |
 | avatar-old.png | [Empty dressing room, a published game picture](https://www.roblox.com/games/6378174547/) | likely | Shelves, clothes, divider and lit platform, no character. |
 | backpack-old.png | [2020 top bar announcement](https://devforum.roblox.com/t/480226) · 2020 | sure | Numbered translucent tool boxes. There is no confirmed picture of the 2026 test version. |

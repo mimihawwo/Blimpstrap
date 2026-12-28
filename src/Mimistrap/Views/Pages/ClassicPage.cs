@@ -21,7 +21,7 @@ public class ClassicPage : PresetPage
     /// <summary>The rows for <see cref="OldMenus.Presets"/>. One without options is a plain switch, because a picture of it would show nothing.</summary>
     public static readonly Dictionary<string, (string Title, string Line, (string Label, string Picture)[] Options)> Menus = new()
     {
-        ["old-menu"] = ("Escape menu", "What opens when you press Esc. The one from 2015 has tabs on top and big buttons below.", [(Own, "esc-current"), ("2020 side menu", "esc-2020"), ("2023 menu", "esc-2023")]),
+        ["old-menu"] = ("Escape menu", "What opens when you press Esc. The 2015 one has three big buttons.", [(Own, "esc-current"), ("2020 side menu", "esc-2020"), ("2023 menu", "esc-2023")]),
         ["old-leaderboard"] = ("Leaderboard", "The list of players in the top right corner.", [(Own, "leaderboard-new"), ("2020 to 2025", "leaderboard-old")]),
         ["old-chatbar"] = ("Chat box", "Where you type your messages.", [(Own, "chat-new"), ("2022 to 2025", "chat-old")]),
         ["old-hurt"] = ("Red flash when hurt", "The red edges when your character takes damage.", [(Own, "hurt-new"), ("Before 2026", "hurt-old")]),
@@ -207,7 +207,7 @@ public class ClassicPage : PresetPage
         var picker = new PreviewPicker(title);
         var choices = p.Options.Select((o, i) => i < names.Length
             ? new PreviewChoice(i.ToString(), names[i].Label, () => Pictures.Embedded(names[i].Picture)) : new PreviewChoice(i.ToString(), o.Label)).ToList();
-        if (p.Id == "old-menu") choices.Add(new("2015", "2015 to 2020 (drawn)", () => Pictures.Embedded("esc-2015"))); // see OldMenus.EscapeMenu
+        if (p.Id == "old-menu") choices.Add(new("2015", "2015 to 2020", () => Pictures.Embedded("esc-2015"))); // see OldMenus.EscapeMenu
         void Fill()
         {
             picker.Show(choices, p.Id == "old-menu" ? OldMenus.EscapeMenu(Settings) : p.Current(Settings.FastFlags).ToString()); // -1 when the flags were set by hand

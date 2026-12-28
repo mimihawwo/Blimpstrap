@@ -205,7 +205,7 @@ public static class Screenshots
             ScreenPicture Cut(int x, int y, int cw, int ch) => new(cw, ch, Enumerable.Range(0, cw * ch).Select(i => pixels[(y + i / cw) * w + x + i % cw] & 0xFFFFFF).ToArray());
             var scene = new System.Windows.Controls.Grid { Background = new ImageBrush(picture) };
             if (RobloxMenu.Find(w, h, 1, Cut) is { } spot) Cover(scene, spot, w, h, RobloxMenu.CanReset(spot, 1, Cut));
-            else if (ClosingQuestion.IsThere(Cut(left, top, 540, 392), 1))
+            else if (ClosingQuestion.IsThere(Cut(left, top + 200, 540, 192), 1))
             {
                 var buttons = ClosingQuestion.Buttons();
                 (buttons.Width, buttons.Height, buttons.Margin) = (540, ClosingQuestion.Height, new Thickness(left, top + ClosingQuestion.Top, 0, 0));

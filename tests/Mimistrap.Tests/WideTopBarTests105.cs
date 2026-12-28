@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -81,6 +82,48 @@ public class WideTopBarTests105
         Assert.True(WideTopBar.HasChat(Corner(1, 0x402010, chat: true), 1));
         Assert.False(WideTopBar.HasChat(Corner(1, 0x402010), 1));
         Assert.True(WideTopBar.HasChat(Corner(1.5, 0x402010, chat: true), 1.5));
+    }
+
+    /// <summary>The screen is read with the strip on it, so it must not hide what it looks for.</summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    [InlineData(2.0)]
+    public void The_strip_leaves_free_what_it_looks_for(double scale)
+    {
+        ExceptionDispatchInfo? failed = null;
+        var thread = new Thread(() => { try { Check(); } catch (Exception ex) { failed = ExceptionDispatchInfo.Capture(ex); } });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failed?.Throw();
+
+        void Check()
+        {
+            Action<DrawingContext> Strip(bool cut) => dc =>
+            {
+                var strip = WideTopBar.Strip(400, cut);
+                (strip.Width, strip.Height) = (400 * scale, WideTopBar.Height * scale);
+                strip.Measure(new Size(400 * scale, 100));
+                strip.Arrange(new Rect(0, 0, 400 * scale, WideTopBar.Height * scale));
+                strip.UpdateLayout();
+                var picture = new RenderTargetBitmap((int)(400 * scale), (int)(WideTopBar.Height * scale), 96, 96, PixelFormats.Pbgra32);
+                picture.Render(strip);
+                dc.DrawImage(picture, new Rect(-WideTopBar.LookX, -WideTopBar.LookY, picture.PixelWidth / scale, picture.PixelHeight / scale));
+            };
+            foreach (uint behind in new uint[] { 0x000000, 0x402010, 0x80A0C0, 0xFFFFFF })
+            {
+                foreach (var chat in new[] { false, true })
+                    Assert.True(WideTopBar.IsThere(Corner(scale, behind, chat: chat, more: Strip(chat)), scale, strip: true), $"{behind:X6}");
+                Assert.False(WideTopBar.IsThere(Corner(scale, behind, lines: 0, more: Strip(false)), scale, strip: true), $"{behind:X6}"); // the bar goes away under it
+            }
+            Assert.True(WideTopBar.HasChat(Corner(scale, 0x402010, chat: true, more: Strip(true)), scale));
+            Assert.True(WideTopBar.HasChat(Corner(scale, 0x402010, chat: true, more: Strip(false)), scale, covered: true)); // the chat is turned on later
+            Assert.False(WideTopBar.HasChat(Corner(scale, 0x402010, more: Strip(true)), scale)); // and off again
+            Assert.False(WideTopBar.HasChat(Corner(scale, 0x402010, more: Strip(false)), scale, covered: true));
+        }
     }
 
     [Fact]

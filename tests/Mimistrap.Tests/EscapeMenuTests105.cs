@@ -1,7 +1,11 @@
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Mimistrap.Core;
 using Mimistrap.Views;
 using Mimistrap.Views.Pages;
@@ -217,15 +221,14 @@ public class EscapeMenuTests105
     private static ScreenPicture Question(Action<int[]>? change = null)
     {
         var lower = Read("real-question.png");
-        var pixels = new int[540 * 200].Concat(lower.Pixels).ToArray();
-        change?.Invoke(pixels);
-        return new(540, 392, pixels);
+        change?.Invoke(lower.Pixels);
+        return lower;
     }
 
     [Fact]
     public void The_closing_question_gets_names_only_while_they_are_broken()
     {
-        static void Letters(int[] p, int x, int colour) { for (int y = 342; y < 356; y++) for (int i = 0; i < 90; i += 3) p[y * 540 + x + i] = colour; }
+        static void Letters(int[] p, int x, int colour) { for (int y = 142; y < 156; y++) for (int i = 0; i < 90; i += 3) p[y * 540 + x + i] = colour; }
         Assert.True(ClosingQuestion.IsThere(Question(), 1));
         Assert.False(ClosingQuestion.IsThere(Question(p => { Letters(p, 100, 0xF7F7F8); Letters(p, 350, 0x272930); }), 1)); // once Roblox has fixed it
         Assert.False(ClosingQuestion.IsThere(Question(p => Letters(p, 350, 0x272930)), 1));
@@ -238,6 +241,48 @@ public class EscapeMenuTests105
         EnginePresets.All.Single(p => p.Id == "old-menu").Set(s.FastFlags, 2);
         Assert.False(GameOverlay.IsNeeded(s));
     }
+
+    /// <summary>A small window at the very back for a moment, with a white one of ours over it.</summary>
+    [Fact]
+    public void A_capture_shows_the_window_and_not_what_lies_on_it() => OnUiThread(() =>
+    {
+        static void Wait(int ms)
+        {
+            var frame = new DispatcherFrame();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+            t.Tick += (_, _) => { t.Stop(); frame.Continue = false; };
+            t.Start();
+            Dispatcher.PushFrame(frame);
+        }
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, int flags);
+        static Window Show(Brush colour)
+        {
+            var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = 0, Top = 0, Width = 240, Height = 160, Background = colour };
+            w.Show();
+            SetWindowPos(new WindowInteropHelper(w).Handle, 1 /* behind all others */, 0, 0, 0, 0, 0x13);
+            return w;
+        }
+        var cover = Show(Brushes.White);
+        var game = Show(Brushes.Red);
+        try
+        {
+            Wait(200);
+            using var capture = WindowCapture.Start(new WindowInteropHelper(game).Handle, TimeSpan.FromMilliseconds(20));
+            if (capture is null) return; // no graphics card or an old Windows. The game's overlay then draws nothing
+            for (int i = 0; i < 50 && !capture.Next(); i++) Wait(20);
+            Assert.All(capture.Read(20, 20, 60, 30)!.Pixels, p => Assert.Equal(0xFF0000, p));
+            Assert.All(capture.Spread(200, 100, 6, 4)!.Pixels, p => Assert.Equal(0xFF0000, p));
+            Assert.Null(capture.Read(0, 0, 5000, 10)); // outside
+            Assert.False(capture.WindowChanged());
+            game.Width += 60;
+            for (int i = 0; i < 50 && !capture.WindowChanged(); i++) { Wait(20); capture.Next(); }
+            Assert.True(capture.WindowChanged());
+            game.Close();
+            Wait(50);
+            capture.Refresh(); // a window that is gone is not an error
+        }
+        finally { game.Close(); cover.Close(); }
+    });
 
     private static void OnUiThread(Action test)
     {

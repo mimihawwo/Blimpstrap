@@ -2,31 +2,29 @@ using System.Runtime.InteropServices;
 
 namespace Mimistrap.Views;
 
-/// <summary>A few pixels of the screen, as 0xRRGGBB. Our own windows are not in it once <see cref="OverlayWindow.KeepOutOfPictures"/> was called.</summary>
+/// <summary>A few pixels of the game, as 0xRRGGBB.</summary>
 public sealed record ScreenPicture(int Width, int Height, int[] Pixels)
 {
     public int this[int x, int y] => Pixels[y * Width + x];
 
-    /// <summary>Copies a part of the screen. A smaller <paramref name="toWidth"/> and <paramref name="toHeight"/> take single pixels spread over it.</summary>
-    public static ScreenPicture? Take(int x, int y, int w, int h, int toWidth = 0, int toHeight = 0)
+    /// <summary>Copies a part of the screen, with everything that lies on it. See <see cref="WindowCapture"/> for the game alone.</summary>
+    public static ScreenPicture? Take(int x, int y, int w, int h)
     {
-        if (toWidth <= 0) (toWidth, toHeight) = (w, h);
-        if (w <= 0 || h <= 0 || toHeight <= 0) return null;
+        if (w <= 0 || h <= 0) return null;
         IntPtr screen = GetDC(IntPtr.Zero), memory = CreateCompatibleDC(screen), bitmap = IntPtr.Zero, before = IntPtr.Zero;
         try
         {
-            var info = new BitmapInfo { Size = 40, Width = toWidth, Height = -toHeight, Planes = 1, Bits = 32 };
+            var info = new BitmapInfo { Size = 40, Width = w, Height = -h, Planes = 1, Bits = 32 };
             bitmap = CreateDIBSection(memory, ref info, 0, out var bits, IntPtr.Zero, 0);
             if (bitmap == IntPtr.Zero) return null;
             before = SelectObject(memory, bitmap);
-            const int copy = 0x00CC0020, singlePixels = 3;
-            SetStretchBltMode(memory, singlePixels);
-            if (!StretchBlt(memory, 0, 0, toWidth, toHeight, screen, x, y, w, h, copy)) return null;
+            const int copy = 0x00CC0020;
+            if (!BitBlt(memory, 0, 0, w, h, screen, x, y, copy)) return null;
             GdiFlush();
-            var pixels = new int[toWidth * toHeight];
+            var pixels = new int[w * h];
             Marshal.Copy(bits, pixels, 0, pixels.Length);
             for (int i = 0; i < pixels.Length; i++) pixels[i] &= 0xFFFFFF;
-            return new(toWidth, toHeight, pixels);
+            return new(w, h, pixels);
         }
         finally
         {
@@ -52,8 +50,7 @@ public sealed record ScreenPicture(int Width, int Height, int[] Pixels)
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
     [DllImport("gdi32.dll")] private static extern bool GdiFlush();
-    [DllImport("gdi32.dll")] private static extern int SetStretchBltMode(IntPtr dc, int mode);
-    [DllImport("gdi32.dll")] private static extern bool StretchBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int fw, int fh, int operation);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, int operation);
 }
 
 /// <summary>
@@ -65,11 +62,13 @@ public sealed class LoadingEnd
     /// <summary>The screen can still be fading in before the first look.</summary>
     public static readonly TimeSpan FirstLook = TimeSpan.FromSeconds(0.9), Longest = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(0.07);
-    private const int Columns = 48, Rows = 27;
+    public const int Columns = 48, Rows = 27;
 
     private DateTime? _arrived;
     private DateTime _next;
     private int _gone;
+
+    public bool Began => _arrived is not null;
 
     /// <summary>The log says that the game's data arrives. Only the first time counts, so nothing can make it wait for longer.</summary>
     public void Arrived(DateTime now)
@@ -90,8 +89,6 @@ public sealed class LoadingEnd
         _gone = there ? 0 : _gone + 1;
         return _gone >= 2; // one odd picture is not the end
     }
-
-    public static bool? Look(int x, int y, int w, int h) => ScreenPicture.Take(x, y, w, h, Columns, Rows) is { } p ? IsLoadingScreen(p) : null;
 
     /// <summary>
     /// One flat colour, almost black, rgb(8,8,8). Only the middle (picture, name), the button in the corner and the lowest part (text, moving line)

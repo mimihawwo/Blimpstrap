@@ -20,7 +20,7 @@ public static class ClosingQuestion
     public const string Close = "Close Roblox", Home = "Back to Home";
 
     /// <summary>Needs the exact colours of the panel and of both buttons, and nothing in the middle of them: with names that work, it is left alone.</summary>
-    /// <param name="p">The whole panel, from its corner.</param>
+    /// <param name="p">The panel below its picture, from <see cref="PictureHeight"/> on.</param>
     public static bool IsThere(ScreenPicture p, double scale)
     {
         bool Flat(double x, double y, double w, double h, int colour)
@@ -28,16 +28,16 @@ public static class ClosingQuestion
             int all = 0, same = 0;
             for (double py = y; py < y + h; py += 1 / scale)
                 for (double px = x; px < x + w; px += 2 / scale, all++)
-                    if ((int)(px * scale) is var ix && (int)(py * scale) is var iy && ix < p.Width && iy < p.Height && Near(p[ix, iy], colour)) same++;
+                    if ((int)(px * scale) is var ix && (int)((py - PictureHeight) * scale) is var iy && ix < p.Width && iy < p.Height && Near(p[ix, iy], colour)) same++;
             return same >= all * 0.97; // the mouse pointer may be on it
         }
         bool Edge(double x)
         {
             for (double px = x - 1.5; px <= x + 1.5; px += 0.5 / scale)
-                if ((int)(px * scale) is var ix && ix >= 0 && ix < p.Width && Near(p[ix, (int)((ButtonTop + 16) * scale)], Line)) return true;
+                if ((int)(px * scale) is var ix && ix >= 0 && ix < p.Width && Near(p[ix, (int)((ButtonTop + 16 - PictureHeight) * scale)], Line)) return true;
             return false;
         }
-        return p.Width >= (int)(PanelWidth * scale) && p.Height >= (int)(PanelHeight * scale)
+        return p.Width >= (int)(PanelWidth * scale) && p.Height >= (int)((PanelHeight - PictureHeight) * scale)
             && Flat(4, PictureHeight + 4, PanelWidth - 8, 16, Panel) && Flat(8, ButtonTop + 40, PanelWidth - 16, 12, Panel)
             && Flat(Side + 20, ButtonTop + 10, ButtonWidth - 40, 18, Panel) && Edge(Side) && Edge(Side + ButtonWidth)
             && Flat(SecondButton + 50, ButtonTop + 3, ButtonWidth - 60, 26, Light) && Flat(SecondButton + 6, ButtonTop + 10, ButtonWidth - 12, 18, Light);

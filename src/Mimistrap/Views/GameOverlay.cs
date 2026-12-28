@@ -30,6 +30,8 @@ public sealed class GameOverlay : IDisposable
     private DateTime _hideAt;
     private LoadingEnd _loading = new();
     private bool? _stillLoading;
+    private string _loadingInfo = "";
+    private bool _fadeLogged;
     private readonly Func<IntPtr, bool> _inFront;
     private readonly Func<int, int, int, int, ScreenPicture?> _look;
     private bool _inGame;
@@ -67,6 +69,9 @@ public sealed class GameOverlay : IDisposable
         if (_style is null) return;
         CloseJoining();
         _loading = new();
+        _stillLoading = null;
+        _loadingInfo = "";
+        _fadeLogged = false;
         _screen = JoiningScreen.Create(_style);
         _joining = new OverlayWindow(_screen, seeThrough: false);
         _hideAt = DateTime.UtcNow + LongestWait;
@@ -146,9 +151,18 @@ public sealed class GameOverlay : IDisposable
         bool picture = NewPicture(roblox, now);
         if (_joining is not null)
         {
-            if (picture && _capture!.Spread(size.Right, size.Bottom, LoadingEnd.Columns, LoadingEnd.Rows) is { } p) _stillLoading = LoadingEnd.IsLoadingScreen(p);
+            if (picture && _capture!.Spread(size.Right, size.Bottom, LoadingEnd.Columns, LoadingEnd.Rows) is { } p)
+                (_stillLoading, _loadingInfo) = LoadingEnd.Check(p);
             // without a capture the end is guessed. While another window is in front it stays until the player is back
-            if (_loading.IsOver(now, () => { var seen = _stillLoading; _stillLoading = null; return _blind ? false : seen; }) && now + Fade < _hideAt) _hideAt = now + Fade;
+            if (_loading.IsOver(now, () => { var seen = _stillLoading; _stillLoading = null; return _blind ? false : seen; }) && now + Fade < _hideAt)
+            {
+                _hideAt = now + Fade;
+                if (!_fadeLogged)
+                {
+                    _fadeLogged = true;
+                    Logger.Write($"Joining screen ending ({(_blind ? "capture unavailable" : string.IsNullOrEmpty(_loadingInfo) ? "timeout" : _loadingInfo)})");
+                }
+            }
         }
         StepMenu(roblox, corner, size, now, picture);
         StepQuestion(roblox, corner, size, now, picture);

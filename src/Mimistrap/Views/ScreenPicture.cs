@@ -91,21 +91,34 @@ public sealed class LoadingEnd
     }
 
     /// <summary>
-    /// One flat colour, almost black, rgb(8,8,8). Only the middle (picture, name), the button in the corner and the lowest part (text, moving line)
-    /// have something on them. Pure black is not it: that is what many games show while they fade in.
+    /// One flat colour, almost black: Roblox's loading screen is around rgb(8,8,8) to rgb(9,9,11), and shaders such as ReShade can nudge it
+    /// slightly brighter, darker, or tinted. Only the middle (picture, name), the button in the corner and the lowest part (text, moving line)
+    /// have something on them. Pure black and near-black fade-to-black (rgb &lt;= 3) are not it: games use those while fading.
     /// </summary>
-    public static bool IsLoadingScreen(ScreenPicture p)
+    public static bool IsLoadingScreen(ScreenPicture p) => Check(p).Loading;
+
+    public static (bool Loading, string Info) Check(ScreenPicture p)
     {
-        int all = 0, flat = 0;
+        var rs = new List<int>(p.Width * p.Height);
+        var gs = new List<int>(p.Width * p.Height);
+        var bs = new List<int>(p.Width * p.Height);
         for (int y = 0; y < p.Height; y++)
             for (int x = 0; x < p.Width; x++)
             {
                 double fx = (x + 0.5) / p.Width, fy = (y + 0.5) / p.Height;
                 if (fy > 0.9 || fx is > 0.3 and < 0.7 && fy > 0.2 || fx < 0.12 && fy < 0.2) continue;
-                all++;
                 var (r, g, b) = ScreenPicture.Split(p[x, y]);
-                if (Math.Min(r, Math.Min(g, b)) >= 4 && Math.Max(r, Math.Max(g, b)) <= 14 && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= 4) flat++;
+                rs.Add(r); gs.Add(g); bs.Add(b);
             }
-        return flat >= all * 0.97; // the mouse pointer may be on it
+        int all = rs.Count;
+        if (all == 0) return (false, "empty");
+        var sr = rs.Order().ToArray(); var sg = gs.Order().ToArray(); var sb = bs.Order().ToArray();
+        int mr = sr[all / 2], mg = sg[all / 2], mb = sb[all / 2];
+        int flat = 0;
+        for (int i = 0; i < all; i++)
+            if (Math.Abs(rs[i] - mr) <= 5 && Math.Abs(gs[i] - mg) <= 5 && Math.Abs(bs[i] - mb) <= 5) flat++;
+        int max = Math.Max(mr, Math.Max(mg, mb)), min = Math.Min(mr, Math.Min(mg, mb));
+        bool loading = max >= 4 && max <= 22 && max - min <= 8 && flat >= all * 0.97;
+        return (loading, $"median=({mr},{mg},{mb}) flat={flat}/{all}");
     }
 }

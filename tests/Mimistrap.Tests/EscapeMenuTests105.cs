@@ -146,8 +146,11 @@ public class EscapeMenuTests105
         static int Loading(double x, double y) => x is > 0.44 and < 0.56 && y is > 0.35 and < 0.61 ? 0xA06040 : y > 0.95 ? 0xC0C0C0 : 0x080808;
         Assert.True(LoadingEnd.IsLoadingScreen(Screen(Loading)));
         Assert.True(LoadingEnd.IsLoadingScreen(Screen((x, y) => x is > 0.8 and < 0.82 && y is > 0.5 and < 0.55 ? 0xFFFFFF : Loading(x, y)))); // the mouse pointer
+        Assert.True(LoadingEnd.IsLoadingScreen(Screen((x, y) => x is > 0.44 and < 0.56 && y is > 0.35 and < 0.61 ? 0xA06040 : 0x09090B))); // 2026 loading screen
+        Assert.True(LoadingEnd.IsLoadingScreen(Screen((x, y) => x is > 0.44 and < 0.56 && y is > 0.35 and < 0.61 ? 0xA06040 : 0x111015))); // nudged slightly brighter/tinted by ReShade
         Assert.False(LoadingEnd.IsLoadingScreen(Screen((x, y) => 0x181818 + (int)(x * 40) * 0x010101)));
         Assert.False(LoadingEnd.IsLoadingScreen(Screen((_, _) => 0))); // a game that fades in from black
+        Assert.False(LoadingEnd.IsLoadingScreen(Screen((_, _) => 0x030303))); // fade-to-black in game
         Assert.False(LoadingEnd.IsLoadingScreen(Screen((_, _) => 0x2D2D2D))); // our own
         Assert.False(LoadingEnd.IsLoadingScreen(Screen((x, y) => x > 0.75 ? 0x204060 : Loading(x, y)))); // half gone
     }

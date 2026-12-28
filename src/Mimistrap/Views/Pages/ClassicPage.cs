@@ -207,7 +207,7 @@ public class ClassicPage : PresetPage
         var picker = new PreviewPicker(title);
         var choices = p.Options.Select((o, i) => i < names.Length
             ? new PreviewChoice(i.ToString(), names[i].Label, () => Pictures.Embedded(names[i].Picture)) : new PreviewChoice(i.ToString(), o.Label)).ToList();
-        if (p.Id == "old-menu") choices.Add(new("2015", "2015 to 2020", () => Pictures.Embedded("esc-2015"))); // see OldMenus.EscapeMenu
+        if (p.Id == "old-menu") choices.Add(new("2015", "2015 to 2020 (broken)", () => Pictures.Embedded("esc-2015"))); // see OldMenus.EscapeMenu
         void Fill()
         {
             picker.Show(choices, p.Id == "old-menu" ? OldMenus.EscapeMenu(Settings) : p.Current(Settings.FastFlags).ToString()); // -1 when the flags were set by hand
@@ -223,7 +223,7 @@ public class ClassicPage : PresetPage
             _showEra?.Invoke();
         };
         var row = Row(title, line, picker, $"{p.Title} {p.Description} {p.Keywords} old {string.Join(' ', choices.Select(c => c.Label))}");
-        if (p.Id == "old-menu") row.Help("The 2020 side menu can miss some newer settings. It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages. The one from 2015 is drawn over that one while it is open, so its buttons keep today's order.");
+        if (p.Id == "old-menu") row.Help("The 2020 side menu can miss some newer settings. It brings the 2020 top bar with it, because today's buttons don't open it. The 2023 one is today's menu without its newest pages. The one from 2015 is drawn over that one while it is open, so its buttons keep today's order — it works, but is currently broken/rough around the edges.");
         Refresh += Fill;
         Fill();
     }

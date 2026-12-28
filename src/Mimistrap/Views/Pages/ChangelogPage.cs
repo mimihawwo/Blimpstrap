@@ -13,12 +13,14 @@ public class ChangelogPage : SettingsPage
 
     public static readonly (string Version, string[] Changes)[] Versions =
     [
-        ("0.10.5",
+        ("0.11.0",
         [
-            "Old joining screens are back, right over Roblox's own while a game loads: 2015 to 2017, 2018 to 2020 and 2021 to 2025, with the name and picture of the game. You find them on the Mods page, and they don't need Fleasion.",
-            "The wide top bar from 2015 to 2020, with the three lines that open the menu, the chat button and the dark strip behind them. It hides by itself in Roblox's menus and while a game loads. It needs Fleasion.",
-            "The Escape menu from 2015 to 2020 with its tabs on top and three big buttons below, drawn over today's menu, so everything in it works. It needs Fleasion.",
-            "Your old joining screen now stays until the game is there. Before, Roblox's own black screen showed for a moment.",
+            "BlimpShade: loads real ReShade inside Roblox with real D3D11 depth capture (requires a patched Roblox build; confirms once and resets automatically on Roblox updates). Includes 12 curated RoShade/Zeal presets (Depth Cinematic and Depth Glossy renamed to drop \"(no Vividity)\").",
+            "ReShade keybinds changed inside ReShade are kept across launches instead of resetting to defaults. MSAA is automatically turned off on launch while ReShade is active so depth capture stays direct, without changing your saved MSAA choice.",
+            "Old joining screens are back, right over Roblox's own while a game loads: 2015 to 2017, 2018 to 2020 and 2021 to 2025, with the name and picture of the game. They don't need Fleasion, stay over shaded Roblox loading screens until the game is ready, and keep checking while Alt+Tabbed.",
+            "The wide top bar from 2015 to 2020 uses Roblox's real 2020 buttons with a dark strip behind them. It hides in Roblox's menus, while loading, and when Alt+Tabbed. It needs Fleasion.",
+            "The Escape menu from 2015 to 2020 is included as a drawn overlay, but is currently broken/rough around the edges (it works, with visual quirks). Its shade now uses four border strips so the Settings text and buttons stay bright and readable, and detection works under ReShade.",
+            "Overlays now show up in screenshots and recordings (switched to Windows Graphics Capture).",
             "The \"Ouch\" death sound was not put in place. Fixed.",
             "Fleasion needs no setup anymore. Turn it on once, pick your old menus, done. Blimpstrap starts it without a window or an icon next to the clock, gives it the right flags, and closes it together with Roblox. The official app is still there as a choice.",
             "Fleasion is off until you turn it on, and first tells you clearly that it can get your account banned. If you had it on before, you are asked once.",
@@ -31,7 +33,7 @@ public class ChangelogPage : SettingsPage
             "Texture quality on the Fast Flags page. The graphics quality never controlled textures, so they could stay blurry at the highest level.",
             "Old menus did nothing when Fleasion was still open from the last game, because it never got your new choices. Fixed.",
             "Graphics quality and other Fast Flags could get lost while Fleasion was on. They are written again after it has started.",
-            "The picture of the 2006 cursor has the right shape now. The cursor in the game was already right.",
+            "The picture of the 2006 cursor has the right shape now, and the hide-GUI setting explains that Ctrl+Shift+G/B/C/N requires joining the Corestrap group.",
         ]),
         ("0.10.4",
         [

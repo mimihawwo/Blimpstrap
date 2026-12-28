@@ -9,7 +9,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Blimpstrap</AssemblyName>
     <RootNamespace>Mimistrap</RootNamespace>
-    <Version>0.10.5</Version>
+    <Version>0.11.0</Version>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <Product>Blimpstrap</Product>
     <ApplicationIcon>Assets\mimistrap.ico</ApplicationIcon>

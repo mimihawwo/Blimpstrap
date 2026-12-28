@@ -15,7 +15,7 @@ public class ChangelogPage : SettingsPage
     [
         ("0.11.0",
         [
-            "BlimpShade: loads real ReShade inside Roblox with real D3D11 depth capture (requires a patched Roblox build; confirms once and resets automatically on Roblox updates). Includes 12 curated RoShade/Zeal presets (Depth Cinematic and Depth Glossy renamed to drop \"(no Vividity)\").",
+            "BlimpShade: loads real ReShade inside Roblox with real D3D11 depth capture (requires a patched Roblox build; confirms once and resets automatically on Roblox updates). Includes 12 curated RoShade/Zeal presets.",
             "ReShade keybinds changed inside ReShade are kept across launches instead of resetting to defaults. MSAA is automatically turned off on launch while ReShade is active so depth capture stays direct, without changing your saved MSAA choice.",
             "Old joining screens are back, right over Roblox's own while a game loads: 2015 to 2017, 2018 to 2020 and 2021 to 2025, with the name and picture of the game. They don't need Fleasion, stay over shaded Roblox loading screens until the game is ready, and keep checking while Alt+Tabbed.",
             "The wide top bar from 2015 to 2020 uses Roblox's real 2020 buttons with a dark strip behind them. It hides in Roblox's menus, while loading, and when Alt+Tabbed. It needs Fleasion.",

@@ -77,8 +77,8 @@ public static class RobloxMenu
                 double wide = Inner / tabs, start = Side + tab * wide + 3;
                 int a = (int)Math.Ceiling(start * scale) + 1, b = (int)Math.Floor((start + wide - 2) * scale) - 1, on = 0;
                 for (int x = a; x < b && x < p.Width; x++) if (IsWhite(p[x, y])) on++;
-                // the mouse pointer may be on the line
-                if (on >= (b - a) * 0.86 && all - on <= 4 * scale + 4) return (tab, tabs);
+                // the mouse pointer may be on the line, and ReShade can soften the ends of the tab underline
+                if (on >= (b - a) * 0.78 && all - on <= 4 * scale + 4) return (tab, tabs);
             }
         return null;
     }

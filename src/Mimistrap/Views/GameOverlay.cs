@@ -192,7 +192,8 @@ public sealed class GameOverlay : IDisposable
     /// </summary>
     private bool NewPicture(IntPtr roblox, DateTime now)
     {
-        if (_blind || !_inFront(roblox) || !(_menuFound || _questionFound || _joining is not null && _loading.Began)) { StopCapture(); return false; }
+        bool waitingToJoin = _joining is not null && _loading.Began;
+        if (_blind || !waitingToJoin && !_inFront(roblox) || !(_menuFound || _questionFound || waitingToJoin)) { StopCapture(); return false; }
         if (_capture is not null && (_captureOf != roblox || _capture.WindowChanged()))
         {
             StopCapture(); // another size: everything is somewhere else now, so look again from the start
@@ -297,6 +298,7 @@ public sealed class GameOverlay : IDisposable
     private (double X, double Y, double Scale) _menuAt;
     /// <summary>Roblox's menu is there, and ours is drawn over it. The first time the capture has to see it too.</summary>
     private bool _menuFound, _menuOpen, _captureAgrees, _canReset = true;
+    private int _menuMisses, _menuHideLogs;
 
     /// <summary>
     /// Looks at a narrow strip of the game, five times a second, and only while the player is in a game that is in front.
@@ -305,10 +307,13 @@ public sealed class GameOverlay : IDisposable
     private void StepMenu(IntPtr roblox, Point corner, Rect size, DateTime now, bool picture)
     {
         if (!_oldMenu || _blind) return;
-        if (!_inGame || _joining is not null || !_inFront(roblox)) { MenuAway(); return; }
+        if (!_inGame) { MenuAway("not-in-game"); return; }
+        if (_joining is not null) { MenuAway("joining"); return; }
+        if (!_inFront(roblox)) { MenuAway("not-in-front"); return; }
         double scale = Scale(roblox);
+        bool viaCapture = _menuFound;
         Func<int, int, int, int, ScreenPicture?> look;
-        if (_menuFound)
+        if (viaCapture)
         {
             if (!picture) return;
             look = _capture!.Read;
@@ -319,7 +324,13 @@ public sealed class GameOverlay : IDisposable
             _nextLook = now + TimeSpan.FromMilliseconds(180);
             look = (x, y, w, h) => _look(corner.X + x, corner.Y + y, w, h);
         }
-        if (RobloxMenu.Find(size.Right, size.Bottom, scale, look) is not { } spot) { MenuAway(); return; }
+        if (RobloxMenu.Find(size.Right, size.Bottom, scale, look) is not { } spot)
+        {
+            if (_menuOpen && ++_menuMisses < 2) return;
+            MenuAway(viaCapture ? "capture-no-match" : "screen-no-match");
+            return;
+        }
+        _menuMisses = 0;
         _captureAgrees |= _menuFound;
         _menuFound = true;
         if (!_captureAgrees) return;
@@ -345,10 +356,16 @@ public sealed class GameOverlay : IDisposable
         ShowPointer();
     }
 
-    private void MenuAway()
+    private void MenuAway(string reason = "")
     {
+        if (_menuOpen && _menuHideLogs < 5 && !string.IsNullOrEmpty(reason))
+        {
+            _menuHideLogs++;
+            Logger.Write($"Escape menu overlay hidden ({reason})");
+        }
         if (_menuFound) _nextLook = DateTime.UtcNow + TimeSpan.FromMilliseconds(180); // ours may still be on the screen for a moment
         _menuFound = _menuOpen = false;
+        _menuMisses = 0;
         _nextResetLook = default;
         _menu?.Away();
         _shade?.Away();

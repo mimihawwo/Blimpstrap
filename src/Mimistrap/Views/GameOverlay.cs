@@ -291,7 +291,8 @@ public sealed class GameOverlay : IDisposable
 
     // --- the menu of 2015 ---
 
-    private OverlayWindow? _shade, _menu;
+    private OverlayWindow[]? _shades;
+    private OverlayWindow? _menu;
     private EscapeMenuSkin? _skin;
     private DateTime _nextLook;
     private DateTime _nextResetLook;
@@ -337,7 +338,7 @@ public sealed class GameOverlay : IDisposable
 
         if (_menu is null)
         {
-            _shade = new OverlayWindow(new Border { Background = Look.Solid(EscapeMenuSkin.ShadeColour) }, seeThrough: false) { Alpha = EscapeMenuSkin.ShadeAlpha };
+            _shades = Enumerable.Range(0, 4).Select(_ => new OverlayWindow(new Border { Background = Look.Solid(EscapeMenuSkin.ShadeColour) }, seeThrough: false) { Alpha = EscapeMenuSkin.ShadeAlpha }).ToArray();
             _menu = new OverlayWindow(_skin = new EscapeMenuSkin(Icon), seeThrough: true);
             Logger.Write($"Escape menu overlay shown ({spot.Tabs} tabs, active={spot.Tab}, size={spot.Width:0}x{spot.Height:0})");
         }
@@ -349,11 +350,22 @@ public sealed class GameOverlay : IDisposable
         _skin!.Show(spot.Height / scale, spot.Tab, spot.Tabs, _canReset);
         _menuAt = (corner.X + spot.Left, corner.Y + spot.Top, scale);
         var (left, top, width, height) = spot.Pixels;
+        // Four plain strips around the menu avoid SetWindowRgn, which DWM ignores on layered windows (it shaded the menu text and tabs).
+        int r = Math.Clamp(left + width, 0, size.Right), b = Math.Clamp(top + height, 0, size.Bottom);
+        int l = Math.Clamp(left, 0, size.Right), t = Math.Clamp(top, 0, size.Bottom);
+        PlaceShade(_shades![0], roblox, corner.X, corner.Y, size.Right, t);
+        PlaceShade(_shades[1], roblox, corner.X, corner.Y + b, size.Right, size.Bottom - b);
+        PlaceShade(_shades[2], roblox, corner.X, corner.Y + t, l, b - t);
+        PlaceShade(_shades[3], roblox, corner.X + r, corner.Y + t, size.Right - r, b - t);
         _menu.Follow(roblox, corner.X + left, corner.Y + top, width, height);
-        _shade!.Follow(roblox, corner.X, corner.Y, size.Right, size.Bottom);
-        _shade.Leave(size.Right, size.Bottom, (left, top, width, height));
         _menuOpen = true;
         ShowPointer();
+    }
+
+    private static void PlaceShade(OverlayWindow shade, IntPtr roblox, int x, int y, int w, int h)
+    {
+        if (w > 0 && h > 0) shade.Follow(roblox, x, y, w, h);
+        else shade.Away();
     }
 
     private void MenuAway(string reason = "")
@@ -368,15 +380,15 @@ public sealed class GameOverlay : IDisposable
         _menuMisses = 0;
         _nextResetLook = default;
         _menu?.Away();
-        _shade?.Away();
+        if (_shades is not null) foreach (var s in _shades) s.Away();
     }
 
     private void CloseMenu()
     {
         _menuFound = _menuOpen = false;
         _menu?.Close();
-        _shade?.Close();
-        (_menu, _shade, _skin) = (null, null, null);
+        if (_shades is not null) foreach (var s in _shades) s.Close();
+        (_menu, _shades, _skin) = (null, null, null);
     }
 
     // --- the broken buttons of the closing question ---
@@ -559,19 +571,6 @@ internal sealed class OverlayWindow : Window
         ShowWindow(Handle, 0);
     }
 
-    /// <summary>Leaves this part of the window out, from its corner.</summary>
-    public void Leave(int w, int h, (int X, int Y, int W, int H) part)
-    {
-        if (_left == (w, h, part)) return;
-        _left = (w, h, part);
-        var region = CreateRectRgn(0, 0, w, h);
-        var hole = CreateRectRgn(part.X, part.Y, part.X + part.W, part.Y + part.H);
-        CombineRgn(region, region, hole, 4 /* the first without the second */);
-        DeleteObject(hole);
-        if (SetWindowRgn(Handle, region, true) == 0) DeleteObject(region); // otherwise it belongs to the window now
-    }
-    private (int, int, (int, int, int, int)) _left;
-
     /// <summary>Above everything while the other window is in front, and otherwise only just above that window.</summary>
     public void Follow(IntPtr other, int x, int y, int w, int h)
     {
@@ -604,10 +603,6 @@ internal sealed class OverlayWindow : Window
     [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern int SetWindowLong(IntPtr h, int index, int value);
     [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr h, int key, byte alpha, int flags);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, int flags);
-    [DllImport("user32.dll")] private static extern int SetWindowRgn(IntPtr h, IntPtr region, bool redraw);
-    [DllImport("gdi32.dll")] private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
-    [DllImport("gdi32.dll")] private static extern int CombineRgn(IntPtr to, IntPtr a, IntPtr b, int how);
-    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int command);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, int which);

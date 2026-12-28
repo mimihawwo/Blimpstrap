@@ -130,4 +130,30 @@ public sealed class BlimpShadeTests : IDisposable
         settings.ShadersEnabled = false;
         Assert.Equal("2", settings.LaunchFastFlags()["FIntDebugForceMSAASamples"]?.ToString());
     }
+
+    [Fact]
+    public void Configure_keeps_keybinds_changed_inside_reshade()
+    {
+        var settings = new Settings { ShadersVersion = "Mimi", BlimpShadeMenuKey = "Home", BlimpShadeSwitchKey = "Ctrl+F8" };
+        Directory.CreateDirectory(BlimpShade.Folder);
+        Directory.CreateDirectory(BlimpShade.PresetFolder);
+        File.WriteAllText(Path.Combine(BlimpShade.PresetFolder, ".preset-revision"), "4");
+        var iniPath = Path.Combine(BlimpShade.Folder, "ReShade.ini");
+        File.WriteAllText(iniPath, "[INPUT]\r\nKeyOverlay=122,0,0,0\r\nKeyEffects=123,1,0,0\r\n"); // F11, Ctrl+F12
+
+        BlimpShade.Configure(settings);
+
+        var after = File.ReadAllText(iniPath);
+        Assert.Contains("KeyOverlay=122,0,0,0", after);
+        Assert.Contains("KeyEffects=123,1,0,0", after);
+        Assert.Equal("F11", BlimpShade.KeyNameFromData(BlimpShade.ReadKeyData("KeyOverlay", settings.BlimpShadeMenuKey)));
+        Assert.Equal("Ctrl+F12", BlimpShade.KeyNameFromData(BlimpShade.ReadKeyData("KeyEffects", settings.BlimpShadeSwitchKey)));
+
+        // Missing keys are filled from Blimpstrap's defaults without disturbing the one that exists.
+        File.WriteAllText(iniPath, "[INPUT]\r\nKeyOverlay=122,0,0,0\r\n");
+        BlimpShade.Configure(settings);
+        var filled = File.ReadAllText(iniPath);
+        Assert.Contains("KeyOverlay=122,0,0,0", filled);
+        Assert.Contains("KeyEffects=119,1,0,0", filled);
+    }
 }

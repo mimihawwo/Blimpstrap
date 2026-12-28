@@ -64,7 +64,8 @@ public static class BlimpShade
                 try { File.Delete(Path.Combine(PresetFolder, name)); } catch (IOException) { }
             WritePresetRevision();
         }
-        Configure(settings);
+        UpdateBundledPresets();
+        ApplyKeys(settings);
         Logger.Write("BlimpShade installed");
     }
 
@@ -82,9 +83,25 @@ public static class BlimpShade
     public static void Configure(Settings settings)
     {
         if (!Directory.Exists(Folder)) return;
-        if (!File.Exists(ReShadeIni)) Unpack("ReShade.ini", ReShadeIni);
+        bool created = !File.Exists(ReShadeIni);
+        if (created) Unpack("ReShade.ini", ReShadeIni);
         UpdateBundledPresets();
-        ApplyKeys(settings);
+        // Only write default keys when creating ReShade.ini or when a key entry is missing,
+        // so keybinds changed inside ReShade's own Settings tab are never overwritten on launch.
+        if (created) { ApplyKeys(settings); return; }
+        var ini = File.ReadAllText(ReShadeIni);
+        bool changed = false;
+        if (string.IsNullOrWhiteSpace(GetIniValue(ini, "INPUT", "KeyOverlay")))
+        {
+            ini = SetIniValue(ini, "INPUT", "KeyOverlay", KeyData(settings.BlimpShadeMenuKey));
+            changed = true;
+        }
+        if (string.IsNullOrWhiteSpace(GetIniValue(ini, "INPUT", "KeyEffects")))
+        {
+            ini = SetIniValue(ini, "INPUT", "KeyEffects", KeyData(settings.BlimpShadeSwitchKey));
+            changed = true;
+        }
+        if (changed) File.WriteAllText(ReShadeIni, ini);
     }
 
     private static string ReadPresetRevision()
@@ -181,16 +198,61 @@ public static class BlimpShade
         return (vk, ctrl, shift, alt);
     }
 
+    /// <summary>Reads a key tuple from ReShade.ini, falling back to Blimpstrap's setting when missing.</summary>
+    public static string ReadKeyData(string iniKey, string fallback)
+    {
+        if (File.Exists(ReShadeIni))
+        {
+            var raw = GetIniValue(File.ReadAllText(ReShadeIni), "INPUT", iniKey);
+            if (!string.IsNullOrWhiteSpace(raw) && TryParseKeyData(raw, out _)) return raw.Trim();
+        }
+        return KeyData(fallback);
+    }
+
+    /// <summary>Turns a ReShade key value like 36,0,0,0 into a readable name like Home when known.</summary>
+    public static string? KeyNameFromData(string data)
+    {
+        if (!TryParseKeyData(data, out var parsed) || parsed.Vk == 0) return null;
+        var baseName = parsed.Vk switch
+        {
+            0x24 => "Home", 0x23 => "End", 0x2D => "Insert", 0x2E => "Delete",
+            0x21 => "PageUp", 0x22 => "PageDown", 0x13 => "Pause", 0x91 => "ScrollLock",
+            0x71 => "F2", 0x73 => "F4", 0x75 => "F6", 0x76 => "F7", 0x77 => "F8", 0x78 => "F9", 0x79 => "F10",
+            >= 0x70 and <= 0x7B => $"F{parsed.Vk - 0x6F}",
+            >= 0x41 and <= 0x5A => ((char)parsed.Vk).ToString(),
+            >= 0x30 and <= 0x39 => ((char)parsed.Vk).ToString(),
+            _ => null,
+        };
+        if (baseName is null) return null;
+        var parts = new List<string>();
+        if (parsed.Ctrl) parts.Add("Ctrl");
+        if (parsed.Shift) parts.Add("Shift");
+        if (parsed.Alt) parts.Add("Alt");
+        parts.Add(baseName);
+        return string.Join('+', parts);
+    }
+
+    private static bool TryParseKeyData(string data, out (int Vk, bool Ctrl, bool Shift, bool Alt) parsed)
+    {
+        parsed = default;
+        var parts = data.Split(',', StringSplitOptions.TrimEntries);
+        if (parts.Length < 4 || !int.TryParse(parts[0], out var vk) || vk < 0 || vk > 255) return false;
+        parsed = (vk, parts[1] == "1", parts[2] == "1", parts[3] == "1");
+        return true;
+    }
+
     /// <summary>Opens or closes ReShade's menu over the game, the same as pressing the menu key.</summary>
-    public static void OpenMenu(Settings settings) => Press(settings.BlimpShadeMenuKey);
+    public static void OpenMenu(Settings settings) => PressData(ReadKeyData("KeyOverlay", settings.BlimpShadeMenuKey));
 
     /// <summary>Turns all effects on or off, the same as pressing the effects key.</summary>
-    public static void Switch(Settings settings) => Press(settings.BlimpShadeSwitchKey);
+    public static void Switch(Settings settings) => PressData(ReadKeyData("KeyEffects", settings.BlimpShadeSwitchKey));
 
-    private static void Press(string key)
+    private static void PressData(string data)
     {
+        if (!TryParseKeyData(data, out var key) || key.Vk == 0)
+            throw new InvalidOperationException("No key is set in ReShade.");
         var (pid, window) = RobloxWindow();
-        var (vk, ctrl, shift, alt) = ParseKey(key);
+        var (vk, ctrl, shift, alt) = key;
         AllowSetForegroundWindow(pid);
         // ReShade notices shortcuts during Present. Hold the key for a few frames so one is always seen,
         // then release it in the order a real keyboard would.
@@ -348,6 +410,22 @@ public static class BlimpShade
         using var from = assembly.GetManifestResourceStream(name)!;
         using var to = File.Create(target);
         from.CopyTo(to);
+    }
+
+    public static string? GetIniValue(string ini, string section, string key)
+    {
+        var lines = ini.Replace("\r\n", "\n").Split('\n');
+        int start = Array.FindIndex(lines, l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        if (start < 0) return null;
+        int end = Array.FindIndex(lines, start + 1, l => l.TrimStart().StartsWith('['));
+        if (end < 0) end = lines.Length;
+        for (int i = start + 1; i < end; i++)
+        {
+            var eq = lines[i].IndexOf('=');
+            if (eq > 0 && lines[i][..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+                return lines[i][(eq + 1)..].Trim();
+        }
+        return null;
     }
 
     public static string SetIniValue(string ini, string section, string key, string value)

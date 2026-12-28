@@ -168,8 +168,8 @@ public class ShadersPage : SettingsPage
         _preset.ItemsSource = official ? Shaders.Presets() : BlimpShade.Presets();
         _preset.SelectedItem = official ? Shaders.Preset : null;
         ((ComboBox)_speedRow.Control!).SelectedIndex = Array.IndexOf(["Best", "Balanced", "Fast"], Shaders.Speed);
-        Show(_menuKey, official ? Shaders.MenuKey : Settings.BlimpShadeMenuKey);
-        Show(_switchKey, official ? Shaders.SwitchKey : Settings.BlimpShadeSwitchKey);
+        Show(_menuKey, official ? Shaders.MenuKey : BlimpShade.KeyNameFromData(BlimpShade.ReadKeyData("KeyOverlay", Settings.BlimpShadeMenuKey)) ?? Settings.BlimpShadeMenuKey);
+        Show(_switchKey, official ? Shaders.SwitchKey : BlimpShade.KeyNameFromData(BlimpShade.ReadKeyData("KeyEffects", Settings.BlimpShadeSwitchKey)) ?? Settings.BlimpShadeSwitchKey);
         _filling = false;
     }
 

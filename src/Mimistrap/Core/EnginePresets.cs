@@ -58,7 +58,7 @@ public static class EnginePresets
             { IsSlider = true, Help = "Roblox has 21 levels, but its own menu only has 10 steps. 1 is the fastest and 21 looks best. Roblox removed the flags for lighting, shadows and effects, but a low level still turns most of that off." },
         new("textures", "Graphics", "Texture quality", "How sharp the surfaces are. The graphics quality above does not control this.", "blurry sharp low high resolution level",
             [Default("Automatic"), Texture("Lowest", 0), Texture("Low", 1), Texture("Medium", 2), Texture("High", 3)]),
-        new("msaa", "Graphics", "Anti-aliasing quality (MSAA)", "Smooths the edges of things. More costs more graphics power.", "edge smoothing anti aliasing antialiasing",
+        new("msaa", "Graphics", "Anti-aliasing quality (MSAA)", "Smooths the edges of things. More costs more graphics power. Turned off automatically while ReShade is on, because MSAA blocks real depth.", "edge smoothing anti aliasing antialiasing",
             [Default("Automatic"), Opt("Off (1x)", ("FIntDebugForceMSAASamples", "1")), Opt("2x", ("FIntDebugForceMSAASamples", "2")), Opt("4x", ("FIntDebugForceMSAASamples", "4"))]),
         new("terrain", "Graphics", "Disable terrain textures", "Flat colours instead of terrain detail.", "performance low end no",
             [Default("Off"), On(("FIntTerrainArraySliceSize", "0"))]),

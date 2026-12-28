@@ -26,6 +26,17 @@ public class Settings
     [System.Text.Json.Serialization.JsonIgnore]
     public JsonObject ActiveFastFlags => ManageFastFlags ? FastFlags : new();
 
+    /// <summary>
+    /// FastFlags written to Roblox on launch. Forces MSAA off while shaders are enabled and ready so ReShade/BlimpShade
+    /// gets the main single-sampled depth buffer, without modifying the user's saved MSAA choice.
+    /// </summary>
+    public JsonObject LaunchFastFlags()
+    {
+        var flags = (JsonObject)ActiveFastFlags.DeepClone();
+        if (ShaderFrameLimit.ShadersReady(this)) flags["FIntDebugForceMSAASamples"] = "1";
+        return flags;
+    }
+
     public bool ConfirmSecondLaunch { get; set; } = true;
     /// <summary>Allow several Roblox windows at once.</summary>
     public bool MultiInstance { get; set; } = false;

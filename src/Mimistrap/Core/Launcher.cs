@@ -74,7 +74,10 @@ public class Launcher
         ct.ThrowIfCancellationRequested();
         Status?.Invoke("Applying settings...");
         ProgressChanged?.Invoke(null);
-        Modifications.WriteFastFlags(versionGuid, _settings.ActiveFastFlags);
+        var launchFlags = _settings.LaunchFastFlags();
+        if (ShaderFrameLimit.ShadersReady(_settings))
+            Logger.Write("MSAA turned off (FIntDebugForceMSAASamples=1) while shaders are active");
+        Modifications.WriteFastFlags(versionGuid, launchFlags);
         Modifications.Apply(versionGuid, _state, _settings);
         _state.Save();
         return versionGuid;
@@ -87,14 +90,17 @@ public class Launcher
 
         // BlimpShade needs a patched Roblox, which Blimpstrap cannot detect. When Roblox installs a new
         // build, switch the confirmation off so an unpatched build is never injected into or flagged.
+        bool wasPatched = _settings.ShadersPatched;
         BlimpShade.ConfirmPatchedForLaunch(_settings, _state, versionGuid);
+        if (wasPatched && !_settings.ShadersPatched)
+            Modifications.WriteFastFlags(versionGuid, _settings.LaunchFastFlags());
 
         if (_settings.ShadersVersion != "Official" && BlimpShade.IsInstalled)
             try { BlimpShade.Configure(_settings); } catch (Exception ex) { Logger.Write(ex, "BlimpShade settings could not be written"); }
 
         var fleasion = await Fleasion.PrepareAsync(_settings, _state, versionGuid, s => Status?.Invoke(s), ct);
         // it has a page for the same file and may have put its own version there while it closed or started
-        if (fleasion.InUse) Modifications.WriteFastFlags(versionGuid, _settings.ActiveFastFlags);
+        if (fleasion.InUse) Modifications.WriteFastFlags(versionGuid, _settings.LaunchFastFlags());
         _state.Save();
         ct.ThrowIfCancellationRequested();
 

@@ -110,4 +110,21 @@ public sealed class BlimpShadeTests : IDisposable
         Assert.True(BlimpShade.ConfirmPatchedForLaunch(settings, state, next));
         Assert.Equal(next, state.BlimpShadePatchedVersion);
     }
+
+    [Fact]
+    public void Launch_flags_turn_msaa_off_while_blimpshade_is_active_without_changing_saved_choice()
+    {
+        var settings = new Settings { ShadersVersion = "Mimi", ShadersEnabled = true, ShadersPatched = true };
+        settings.FastFlags["FIntDebugForceMSAASamples"] = "2";
+        // Create the sentinel files in the temp folder so this test runs even while Roblox is open.
+        Directory.CreateDirectory(Path.Combine(BlimpShade.Folder, "reshade-shaders", "Shaders"));
+        foreach (var f in new[] { "BlimpShadeLoader.exe", "BlimpShadeRuntime.dll", "BlimpShadeReShadeRuntime.dll", "ReShade.ini" })
+            File.WriteAllText(Path.Combine(BlimpShade.Folder, f), "");
+
+        Assert.Equal("1", settings.LaunchFastFlags()["FIntDebugForceMSAASamples"]?.ToString());
+        Assert.Equal("2", settings.FastFlags["FIntDebugForceMSAASamples"]?.ToString());
+
+        settings.ShadersEnabled = false;
+        Assert.Equal("2", settings.LaunchFastFlags()["FIntDebugForceMSAASamples"]?.ToString());
+    }
 }

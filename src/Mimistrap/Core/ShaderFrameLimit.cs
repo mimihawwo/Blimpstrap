@@ -17,14 +17,16 @@ public static class ShaderFrameLimit
         return (int)Math.Round(rate / (double)parts);
     }
 
+    /// <summary>True when shaders are switched on and the chosen backend is ready to run.</summary>
+    public static bool ShadersReady(Settings settings) => settings.ShadersEnabled && (settings.ShadersVersion == "Official"
+        ? Shaders.IsInstalled
+        : BlimpShade.IsInstalled ? settings.ShadersPatched : Shaders.IsInstalled);
+
     /// <summary>Right before Roblox starts, while none is open.</summary>
     public static void Apply(Settings settings)
     {
         Restore(); // a session that was cut off, or the shaders were turned off since
-        bool ready = settings.ShadersVersion == "Official"
-            ? Shaders.IsInstalled
-            : BlimpShade.IsInstalled ? settings.ShadersPatched : Shaders.IsInstalled;
-        int limit = settings.ShadersEnabled && ready ? settings.ShadersFrameLimit : 0;
+        int limit = ShadersReady(settings) ? settings.ShadersFrameLimit : 0;
         if (limit == -1) limit = ForScreen(Shaders.ScreenRate());
         if (limit <= 0) return;
         try

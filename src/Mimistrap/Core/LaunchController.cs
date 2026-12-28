@@ -100,9 +100,20 @@ public class LaunchController
         });
         // on its own thread, so neither Roblox nor the session waits until it is read
         var message = result.Fleasion.ChangedWhileOpen ? Task.Run(() => Ui.Warn(ChangedWhileOpen)) : Task.CompletedTask;
-        if (_settings.ShadersEnabled)
+        if (_settings.ShadersEnabled && _settings.ShadersVersion == "Official")
             try { Shaders.Start(minimized: true); } catch (Exception ex) { Logger.Write(ex, "Shaders could not start"); }
         if (result.Fleasion.InUse) result = await FollowRestartAsync(result);
+        if (_settings.ShadersEnabled && _settings.ShadersVersion != "Official" && _settings.ShadersPatched && BlimpShade.IsInstalled)
+        {
+            var roblox = result.Process;
+            _ = Task.Run(async () =>
+            {
+                var (ok, error) = await BlimpShade.InjectWhenReadyAsync(roblox);
+                if (ok) return;
+                Logger.Write($"BlimpShade injection failed: {error}");
+                Ui.Warn($"BlimpShade could not be injected:\n\n{error}");
+            });
+        }
         letGoOfFleasion();
         using var ended = new CancellationTokenSource();
         var reached = result.Fleasion.LogFrom is { } from ? Fleasion.ReachedAsync(from, result.Process, ended.Token) : Task.FromResult<bool?>(null);
@@ -116,7 +127,7 @@ public class LaunchController
         };
         await session.RunAsync();
         await JudgeFleasionAsync(reached, ended);
-        if (_settings.ShadersEnabled && RunningClients() == 0) Shaders.Stop();
+        if (_settings.ShadersEnabled && _settings.ShadersVersion == "Official" && RunningClients() == 0) Shaders.Stop();
         if (RunningClients() == 0) ShaderFrameLimit.Restore();
         if (SessionWatcher.IsNeeded(_settings) && RunningClients() == 0) Companions.Close(_settings);
         await maintenance;

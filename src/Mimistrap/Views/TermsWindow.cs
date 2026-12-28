@@ -13,7 +13,7 @@ public class TermsWindow : Window
         ("Not made by Roblox", "This is an unofficial launcher. It is not connected to Roblox Corporation. Roblox's own Terms of Use still apply to you."),
         ("No guarantees", "The launcher comes as it is. Roblox updates can break any feature at any time."),
         ("Your account stays yours", "The launcher never asks for your password and never sends your login anywhere except to Roblox."),
-        ("Programs by other people", "Fleasion, Unishade and ReShade are made by others and have their own licences. They are only downloaded from their official pages."),
+        ("Programs by other people", "BlimpShade (based on Luminex), Unishade and ReShade are made by others and have their own licences. RoShade presets, shaders and textures keep the licences of their authors."),
     };
 
     private TermsWindow(bool ask)

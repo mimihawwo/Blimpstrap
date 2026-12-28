@@ -13,7 +13,7 @@
 - [~] Mods: several packs from ZIP or folder, order, conflicts, originals restored. Presets with pictures: cursor, sounds, font, emoji, avatar background, skybox. Not yet seen in a real game
 - [~] Fleasion without setup: Blimpstrap's version is the official program started without a window or tray icon. It gets the flags, starts and closes with Roblox, and stays off until the ban warning is accepted. The official app or your own Fleasion.exe can be picked instead. Tested on files, not yet seen with a real game
 - [~] Fleasion is paused after a kick by Roblox (error 268) or when it can't reach Roblox, until Roblox or Fleasion gets an update. Recognised in recorded logs, not yet seen live
-- [~] ReShade over the game (not native: Roblox's anti-cheat blocks that). Eight RoShade presets and the dark blue RoShade menu. Depth is guessed from the picture. Drawing over a test window works
+- [~] ReShade over the game: BlimpShade (based on Luminex) loads real ReShade inside Roblox with real depth, plus the RoShade presets, shaders, textures and dark blue menu. Needs a patched Roblox, confirmed by the user and switched off after every Roblox update. Official Unishade stays as the second option. Real depth verified with DisplayDepth; still to see in a full game
 - [ ] Vividity's own effects (`VividityFloorSSR.fx`, `VividityDepthGuard.fx`): no licence to copy them, so `BlimpFloor.fx` replaces the reflections
 - [~] Title bar from Windows or Roblox's own (`FFlagCustomTitleBarM1Enabled9`), needs Fleasion
 - [x] Own window frame, remembered place, colour themes, background picture

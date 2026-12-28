@@ -21,7 +21,10 @@ public static class ShaderFrameLimit
     public static void Apply(Settings settings)
     {
         Restore(); // a session that was cut off, or the shaders were turned off since
-        int limit = settings.ShadersEnabled && Shaders.IsInstalled ? settings.ShadersFrameLimit : 0;
+        bool ready = settings.ShadersVersion == "Official"
+            ? Shaders.IsInstalled
+            : BlimpShade.IsInstalled ? settings.ShadersPatched : Shaders.IsInstalled;
+        int limit = settings.ShadersEnabled && ready ? settings.ShadersFrameLimit : 0;
         if (limit == -1) limit = ForScreen(Shaders.ScreenRate());
         if (limit <= 0) return;
         try

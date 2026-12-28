@@ -35,6 +35,7 @@
     <EmbeddedResource Include="Assets\Mods\*" LogicalName="Mods/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Previews\*.png" LogicalName="Previews/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Shaders\*" LogicalName="Shaders/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\BlimpShade\**\*" LogicalName="BlimpShade/%(RecursiveDir)%(Filename)%(Extension)" />
     <Resource Include="Assets\Icons\*.ico" />
     <Resource Include="Assets\Loading\*.png;Assets\Loading\*.ttf" />
     <Resource Include="Assets\mimistrap.ico" />

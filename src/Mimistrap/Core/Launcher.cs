@@ -6,6 +6,7 @@ public record LaunchResult(Process Process, HashSet<string> LogsBefore, bool Onl
 {
     /// <summary>The game in the link that started Roblox.</summary>
     public long? Place { get; init; }
+    public string VersionGuid { get; init; } = "";
     public FleasionStart Fleasion { get; init; } = new(false);
 }
 
@@ -84,6 +85,13 @@ public class Launcher
         var versionGuid = await PrepareAsync(ct);
         ct.ThrowIfCancellationRequested();
 
+        // BlimpShade needs a patched Roblox, which Blimpstrap cannot detect. When Roblox installs a new
+        // build, switch the confirmation off so an unpatched build is never injected into or flagged.
+        BlimpShade.ConfirmPatchedForLaunch(_settings, _state, versionGuid);
+
+        if (_settings.ShadersVersion != "Official" && BlimpShade.IsInstalled)
+            try { BlimpShade.Configure(_settings); } catch (Exception ex) { Logger.Write(ex, "BlimpShade settings could not be written"); }
+
         var fleasion = await Fleasion.PrepareAsync(_settings, _state, versionGuid, s => Status?.Invoke(s), ct);
         // it has a page for the same file and may have put its own version there while it closed or started
         if (fleasion.InUse) Modifications.WriteFastFlags(versionGuid, _settings.ActiveFastFlags);
@@ -103,6 +111,6 @@ public class Launcher
         if (onlyClient) ShaderFrameLimit.Apply(_settings);
         var logs = ActivityWatcher.ExistingLogs();
         var process = Process.Start(start) ?? throw new InvalidOperationException("Failed to start Roblox");
-        return new LaunchResult(process, logs, onlyClient) { Fleasion = fleasion };
+        return new LaunchResult(process, logs, onlyClient) { Fleasion = fleasion, VersionGuid = versionGuid };
     }
 }

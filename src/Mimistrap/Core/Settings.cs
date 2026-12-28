@@ -100,10 +100,16 @@ public class Settings
     public string FleasionVersion { get; set; } = "Blimpstrap";
     /// <summary>The user has read that Fleasion can get an account banned, and accepted that. Without it, Fleasion never starts.</summary>
     public bool FleasionAccepted { get; set; } = false;
-    /// <summary>Mimi (with ReShade's own menu) or Official.</summary>
+    /// <summary>Mimi (BlimpShade, built from Luminex) or Official (Unishade).</summary>
     public string ShadersVersion { get; set; } = "Mimi";
     /// <summary>Start the ReShade overlay together with Roblox.</summary>
     public bool ShadersEnabled { get; set; } = false;
+    /// <summary>The user confirmed that their installed Roblox is patched by a Hyperion-emulating executor, so BlimpShade may be injected.</summary>
+    public bool ShadersPatched { get; set; } = false;
+    /// <summary>BlimpShade menu key. ReShade format is written from this when shaders start.</summary>
+    public string BlimpShadeMenuKey { get; set; } = "Home";
+    /// <summary>BlimpShade effects on/off key.</summary>
+    public string BlimpShadeSwitchKey { get; set; } = "Ctrl+F8";
     /// <summary>Highest frame rate of Roblox while the shaders are on. 0 = as chosen in Roblox, -1 = matched to the screen. See <see cref="ShaderFrameLimit"/>.</summary>
     public int ShadersFrameLimit { get; set; } = -1;
 
@@ -178,6 +184,9 @@ public class Settings
         if (s.FleasionMode is not ("Off" or "Auto" or "Always")) s.FleasionMode = d.FleasionMode;
         if (s.FleasionVersion is not ("Blimpstrap" or "Official")) s.FleasionVersion = d.FleasionVersion;
         if (s.ShadersVersion is not ("Mimi" or "Official")) s.ShadersVersion = d.ShadersVersion;
+        if (string.IsNullOrEmpty(s.BlimpShadeMenuKey) || !Shaders.Keys.Contains(s.BlimpShadeMenuKey)) s.BlimpShadeMenuKey = d.BlimpShadeMenuKey;
+        if (string.IsNullOrEmpty(s.BlimpShadeSwitchKey) || !Shaders.Keys.Contains(s.BlimpShadeSwitchKey)) s.BlimpShadeSwitchKey = d.BlimpShadeSwitchKey;
+        if (s.BlimpShadeMenuKey == s.BlimpShadeSwitchKey) s.BlimpShadeSwitchKey = d.BlimpShadeSwitchKey;
         if (s.ShadersFrameLimit is not (0 or -1) && s.ShadersFrameLimit is < 30 or > 1000) s.ShadersFrameLimit = d.ShadersFrameLimit;
         if (!Builds.IsId(s.RobloxVersion)) s.RobloxVersion = null;
         if (s.Updates is not ("Auto" or "Ask" or "Off")) s.Updates = d.Updates;
@@ -284,6 +293,8 @@ public class State
     public List<string> FleasionFlags { get; set; } = new();
     /// <summary>Set after a kick, or when Fleasion could not reach Roblox.</summary>
     public FleasionPause? FleasionPause { get; set; }
+    /// <summary>The Roblox build for which the user last confirmed their patched client. When a new build starts, BlimpShade auto-inject is switched off until they confirm again.</summary>
+    public string? BlimpShadePatchedVersion { get; set; }
     /// <summary>Written up to 0.2. <see cref="Modifications"/> takes it over once.</summary>
     public List<string> AppliedModFiles { get; set; } = new();
 

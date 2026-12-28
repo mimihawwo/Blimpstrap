@@ -30,9 +30,12 @@ public sealed class BlimpShadeTests : IDisposable
         Assert.True(File.Exists(Path.Combine(BlimpShade.Folder, "reshade-shaders", "Shaders", "qUINT", "qUINT_ssr.fx")));
         Assert.True(File.Exists(Path.Combine(BlimpShade.Folder, "reshade-shaders", "Shaders", "iMMERSE", "MartysMods_MXAO.fx")));
         Assert.True(File.Exists(Path.Combine(BlimpShade.Folder, "reshade-shaders", "Textures", "RoShade", "BlueNoise-64frames128x128.png")));
-        Assert.Contains("RoShade Depth Glossy (no Vividity).ini", BlimpShade.Presets());
+        Assert.Contains("RoShade Depth Glossy.ini", BlimpShade.Presets());
+        Assert.Contains("RoShade Depth Cinematic.ini", BlimpShade.Presets());
         Assert.Contains("RoShade Very Glossy.ini", BlimpShade.Presets());
         Assert.Contains("Zeal Ultra.ini", BlimpShade.Presets());
+        Assert.DoesNotContain("RoShade Depth Glossy (no Vividity).ini", BlimpShade.Presets());
+        Assert.DoesNotContain("RoShade Depth Cinematic (no Vividity).ini", BlimpShade.Presets());
         Assert.DoesNotContain("Original Very Glossy.ini", BlimpShade.Presets());
         Assert.DoesNotContain("Older RoShade High.ini", BlimpShade.Presets());
         Assert.Equal(12, BlimpShade.Presets().Count);

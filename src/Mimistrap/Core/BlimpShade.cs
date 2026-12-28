@@ -21,7 +21,7 @@ public static class BlimpShade
     public static string PresetFolder => Path.Combine(Folder, "presets");
     private const string ResourcePrefix = "BlimpShade/";
     /// <summary>Bump when the bundled RoShade preset files change, so existing installs receive them once.</summary>
-    private const string PresetRevision = "3";
+    private const string PresetRevision = "4";
     private static string PresetRevisionFile => Path.Combine(PresetFolder, ".preset-revision");
     /// <summary>Presets bundled by older builds that were duplicates or unused. Removed once when the preset revision changes.</summary>
     private static readonly string[] RetiredPresets =
@@ -29,6 +29,7 @@ public static class BlimpShade
         "Older RoShade High.ini", "Older RoShade Low.ini", "Older RoShade Medium.ini",
         "Original Glossy.ini", "Original Greenscreen.ini", "Original RoShade High.ini",
         "Original RoShade Low.ini", "Original RoShade Medium.ini", "Original Snow.ini", "Original Very Glossy.ini",
+        "RoShade Depth Cinematic (no Vividity).ini", "RoShade Depth Glossy (no Vividity).ini",
     ];
 
     public static bool IsInstalled => File.Exists(Loader) && File.Exists(RuntimeDll) && File.Exists(ReShadeDll)

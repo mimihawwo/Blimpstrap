@@ -24,8 +24,8 @@ public static class RobloxMenu
     public const double PanelWidth = 840, Side = 20, Inner = 800, Row = 60, Below = 14, LowerThanMiddle = 10, LineHeight = 2;
     /// <summary>Free of icons and text: this far above the line.</summary>
     private const double EmptyFrom = 11, EmptyTo = 3;
-    /// <summary>The panel lets 30% of the game through. White snow behind it is still darker than this.</summary>
-    private const int Dark = 92, White = 236;
+    /// <summary>The panel lets 30% of the game through. White snow behind it is still darker than this. ReShade can dim and tint the white tab line slightly.</summary>
+    private const int Dark = 92, White = 180, WhiteTint = 50;
 
     /// <summary>All of the menu, for a window this high. The strip that Roblox keeps free at the top is 36 or 58 high, and other values are possible.</summary>
     public static double HeightIn(double window, double topStrip) => Row * 2 + Below + Math.Clamp((window - topStrip) * 0.9 - Row * 4, 150, 600);
@@ -62,7 +62,7 @@ public static class RobloxMenu
     {
         double button = (Inner - 16) / 3;
         return take((int)(spot.Left + (Side + button + 8 + 60) * scale), (int)(spot.Top + spot.Height - (Below + Row / 2 + 12) * scale), (int)((button - 120) * scale), (int)(24 * scale)) is not { } p
-            || p.Pixels.Any(c => ScreenPicture.Split(c) is var (r, g, b) && Math.Min(r, Math.Min(g, b)) >= 205);
+            || p.Pixels.Any(c => ScreenPicture.Split(c) is var (r, g, b) && Math.Min(r, Math.Min(g, b)) >= White);
     }
 
     /// <summary>White under exactly one tab and nowhere else in this row of pixels.</summary>
@@ -98,7 +98,9 @@ public static class RobloxMenu
         return dark >= all * 0.9;
     }
 
-    private static bool IsWhite(int c) => ScreenPicture.Split(c) is var (r, g, b) && Math.Min(r, Math.Min(g, b)) >= White;
+    private static bool IsWhite(int c) => ScreenPicture.Split(c) is var (r, g, b)
+        && Math.Min(r, Math.Min(g, b)) >= White
+        && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= WhiteTint;
     private static bool IsDark(int c) => ScreenPicture.Split(c) is var (r, g, b) && Math.Max(r, Math.Max(g, b)) <= Dark;
 }
 

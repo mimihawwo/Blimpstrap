@@ -328,6 +328,7 @@ public sealed class GameOverlay : IDisposable
         {
             _shade = new OverlayWindow(new Border { Background = Look.Solid(EscapeMenuSkin.ShadeColour) }, seeThrough: false) { Alpha = EscapeMenuSkin.ShadeAlpha };
             _menu = new OverlayWindow(_skin = new EscapeMenuSkin(Icon), seeThrough: true);
+            Logger.Write($"Escape menu overlay shown ({spot.Tabs} tabs, active={spot.Tab}, size={spot.Width:0}x{spot.Height:0})");
         }
         if (now >= _nextResetLook)
         {

@@ -210,6 +210,19 @@ public class EscapeMenuTests105
     }
 
     [Fact]
+    public void The_menu_is_found_when_reshade_dims_and_tints_the_tab_line()
+    {
+        var game = new Game(1920, 1080, 1, tabs: 5, tab: 1, topStrip: 58);
+        // Simulate RoShade Depth Glossy: white underline dimmed to ~rgb(233,229,228) with softened edges
+        game.Fill(20 + 160 + 3, 58, 158, 2, _ => 0xE9E5E4);
+        game.Fill(20 + 160 + 3, 58, 8, 2, _ => 0xA39B98);
+        game.Fill(20 + 160 + 3 + 152, 58, 6, 2, _ => 0x8A8380);
+        var spot = Assert.NotNull(game.Find());
+        Assert.Equal((1, 5), (spot.Tab, spot.Tabs));
+        Assert.Equal((540, 183, 840, 734), spot.Pixels);
+    }
+
+    [Fact]
     public void Reset_looks_turned_off_when_the_game_turned_it_off()
     {
         static ScreenPicture Button(int letters) => new(100, 24, Enumerable.Range(0, 2400).Select(i => i % 9 == 0 ? letters : 0x302E31).ToArray());
